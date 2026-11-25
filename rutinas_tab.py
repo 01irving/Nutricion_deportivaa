@@ -557,6 +557,50 @@ PLANTILLAS_SEMANA = (
             "Domingo": None,
         },
     },
+    {
+        # Seo et al. 2023, Rev Cardiovasc Med 24(8) (PMC11262441) —
+        # "Effects of 12 Weeks of Resistance Training on Body
+        # Composition, Muscle Hypertrophy and Function, Blood Lipid
+        # Level, and Hemorheological Properties in Middle-Aged Obese
+        # Women": mujeres obesas de mediana edad (50±6 años, IMC 25-30)
+        # sin entrenamiento previo; fuerza 12 semanas, 3 días/semana
+        # (sesión de 80 min: 10 de calentamiento dinámico, 60 de fuerza
+        # y 10 de estiramientos estáticos). 8 ejercicios (4 del tren
+        # superior + 4 del inferior) en cuerpo completo: 3-4 series de
+        # 8-10 reps al 70-80% del 1RM con 1-2 min de descanso entre
+        # ejercicios; series y repeticiones suben cada 3 semanas
+        # (sobrecarga progresiva). Mejoró la función muscular (par de
+        # fuerza y trabajo total), la deformabilidad eritrocitaria y la
+        # masa grasa frente al control. El artículo no fija el orden de
+        # los ejercicios ni los días exactos: aquí van de grande a
+        # pequeño, lunes-miércoles-viernes (48 h entre sesiones).
+        "nivel": "Principiante",
+        "nombre": "Cuerpo completo 3 días · Mujeres obesas de mediana edad (Seo 2023)",
+        "series": "3-4",
+        "repeticiones": "8-10",
+        "descanso_series": "60-120",
+        "sesiones": {
+            "Cuerpo completo": (
+                ("piernas", "04", ""),        # Barbell squat (sentadilla)
+                ("pectorales", "02", ""),     # Bench press
+                ("espalda", "16", ""),        # Deadlift (peso muerto)
+                ("espalda", "11", ""),        # Barbell row (remo con barra)
+                ("hombros", "03", ""),        # Dumbbell shoulder press
+                ("piernas", "09", ""),        # Leg extension (máquina)
+                ("piernas", "10", ""),        # Lying leg curl (femoral tumbado)
+                ("brazos", "09", ""),         # Preacher curl (banco Scott)
+            ),
+        },
+        "semana": {
+            "Lunes": "Cuerpo completo",
+            "Martes": None,
+            "Miércoles": "Cuerpo completo",
+            "Jueves": None,
+            "Viernes": "Cuerpo completo",
+            "Sábado": None,
+            "Domingo": None,
+        },
+    },
 )
 
 

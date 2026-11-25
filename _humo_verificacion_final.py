@@ -570,16 +570,16 @@ chequear("mesociclo: sin semanas diseñadas avisa",
          "están vacías" in rt.lbl_estado.cget("text"))
 rt._sem_semanas = _semanas_originales
 
-# 7e) Rutinas por nivel: 11 plantillas del estudio etiquetadas (3
+# 7e) Rutinas por nivel: 12 plantillas del estudio etiquetadas (4
 # principiante, 5 intermedio, 3 avanzado) y, al elegir la avanzada
 # (Helms 2018), la app arma el mesociclo desde los 1RM del paciente
 # (Semana 4 = deloading)
 niveles_plantillas = [p.get("nivel") for p in PLANTILLAS_SEMANA]
-chequear("rutinas por nivel: 11 plantillas etiquetadas (3 principiante / 5 intermedio / 3 avanzado)",
-         len(niveles_plantillas) == 11
+chequear("rutinas por nivel: 12 plantillas etiquetadas (4 principiante / 5 intermedio / 3 avanzado)",
+         len(niveles_plantillas) == 12
          and (niveles_plantillas.count("Principiante"),
               niveles_plantillas.count("Intermedio"),
-              niveles_plantillas.count("Avanzado")) == (3, 5, 3))
+              niveles_plantillas.count("Avanzado")) == (4, 5, 3))
 helms = next(p for p in PLANTILLAS_SEMANA if "Helms" in p["nombre"])
 chequear("rutinas por nivel: prescripciones por sesión (8/6/4 reps en Helms)",
          helms["prescripciones"]["Completo pesado (8 reps)"]["repeticiones"]
