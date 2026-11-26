@@ -76,6 +76,11 @@ class AntecedentesTab:
         )
         self.lbl_estado.pack(anchor="w", padx=8, pady=(0, 4))
 
+        # La barra va primero para que pack le reserve el pie de la
+        # pestaña: los paneles no pueden comprimirla ni taparla aunque
+        # su contenido sea más alto que la ventana.
+        self._crear_barra_acciones(self.marco)
+
         paned = ttk.PanedWindow(self.marco, orient=tk.HORIZONTAL)
         paned.pack(fill=tk.BOTH, expand=True, padx=5, pady=5)
 
@@ -83,6 +88,23 @@ class AntecedentesTab:
         self._crear_panel_nopatologicos(paned)
         self._crear_panel_evaluacion(paned)
         self._crear_panel_estilo(paned)
+
+    def _crear_barra_acciones(self, parent):
+        """Barra GUARDAR · EDITAR · IMPRIMIR · LIMPIAR al pie de la
+        pestaña, fuera de los paneles y siempre visible."""
+        barra = ttk.Frame(parent, style="Gym.TFrame")
+        barra.pack(side=tk.BOTTOM, fill="x", padx=8, pady=(2, 6))
+        for texto, cmd, fg, bg, act_bg, act_fg in (
+            ("💾 GUARDAR", self.guardar, NEGRO, NARANJA, NEON, NEGRO),
+            ("✏ EDITAR", self.editar, BLANCO, GRIS, NEON, NEGRO),
+            ("🖨 IMPRIMIR", self.imprimir, NEGRO, NEON, NARANJA, BLANCO),
+            ("🧹 LIMPIAR", self.limpiar, NEON, GRIS, NARANJA, BLANCO),
+        ):
+            tk.Button(
+                barra, text=texto, command=cmd, font=("Impact", 12),
+                fg=fg, bg=bg, activebackground=act_bg, activeforeground=act_fg,
+                relief="flat", padx=18, pady=6, cursor="hand2",
+            ).pack(side="left", padx=4)
 
     # ------------------------------------------------------------------
     def _crear_panel_patologicos(self, paned):
@@ -136,28 +158,6 @@ class AntecedentesTab:
         # --- Campos de texto ---
         for clave, etiqueta, alto in CAMPOS_NOPATOLOGICOS_TEXTO:
             self._crear_area_texto(right, clave, etiqueta, alto)
-
-        # --- Acciones ---
-        barra = ttk.Frame(right, style="Gym.TFrame")
-        barra.pack(fill="x", pady=(8, 0))
-        for texto, cmd in (
-            ("GUARDAR", self.guardar),
-            ("IMPRIMIR", self.imprimir),
-            ("LIMPIAR", self.limpiar),
-        ):
-            es_guardar = texto == "GUARDAR"
-            es_imprimir = texto == "IMPRIMIR"
-            if es_guardar:
-                fg, bg, act_bg, act_fg = NEGRO, NARANJA, NEON, NEGRO
-            elif es_imprimir:
-                fg, bg, act_bg, act_fg = NEGRO, NEON, NARANJA, BLANCO
-            else:
-                fg, bg, act_bg, act_fg = NEON, GRIS, NARANJA, BLANCO
-            tk.Button(
-                barra, text=texto, command=cmd, font=("Impact", 11),
-                fg=fg, bg=bg, activebackground=act_bg, activeforeground=act_fg,
-                relief="flat", padx=16, pady=5, cursor="hand2",
-            ).pack(side="left", padx=2)
 
     def _crear_panel_evaluacion(self, paned):
         """Panel de valoración para el ejercicio: selección múltiple
@@ -328,6 +328,25 @@ class AntecedentesTab:
         messagebox.showinfo(
             "Antecedentes",
             "Antecedentes patológicos y no patológicos guardados.",
+        )
+
+    def editar(self):
+        """Trae de la BD los antecedentes guardados del paciente activo
+        y los deja en el formulario para modificarlos."""
+        if self.paciente_id is None:
+            messagebox.showwarning(
+                "Antecedentes", "Selecciona un paciente antes de editar."
+            )
+            return
+        registro = database.get_antecedentes(self.paciente_id) or {}
+        self._escribir(registro)
+        self.lbl_estado.configure(
+            text=f"Editando antecedentes del paciente {self.paciente_id}"
+        )
+        messagebox.showinfo(
+            "Antecedentes",
+            "Antecedentes guardados del paciente cargados en el formulario: "
+            "modifica lo que necesites y pulsa GUARDAR.",
         )
 
     def cargar(self, paciente_id):

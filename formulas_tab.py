@@ -239,7 +239,9 @@ class FormulasTab:
 
         # Nivel de actividad para Valencia/Mifflin (GET = GEB x factor).
         # Cada fórmula recuerda su propio factor: cambiar de fórmula no
-        # hereda la selección de la otra.
+        # hereda la selección de la otra. Con Schofield-METs la fila se
+        # QUITA de Datos del sujeto: su GET sale del Compendio METs y
+        # del PAL, no de un factor (_on_formula la oculta/restaura).
         self.actividad_var = tk.StringVar(
             value="Actividad moderada (1.55)"
         )
@@ -247,7 +249,10 @@ class FormulasTab:
             "Valencia": "Actividad moderada (1.55)",
             FORMULA_MIFFLIN: "Actividad moderada (1.55)",
         }
-        ttk.Label(datos, text="Actividad:", style="Gym.TLabel").grid(
+        self.lbl_actividad_sujeto = ttk.Label(
+            datos, text="Actividad:", style="Gym.TLabel"
+        )
+        self.lbl_actividad_sujeto.grid(
             row=5, column=0, sticky="e", padx=4, pady=5
         )
         combo_actividad = ttk.Combobox(
@@ -255,6 +260,7 @@ class FormulasTab:
             values=list(FACTORES_ACTIVIDAD), state="readonly", width=24,
             style="Gym.TCombobox",
         )
+        self.combo_actividad_sujeto = combo_actividad
         combo_actividad.grid(row=5, column=1, sticky="w", padx=4, pady=5)
         combo_actividad.bind(
             "<<ComboboxSelected>>", self._guardar_factor_formula
@@ -597,11 +603,17 @@ class FormulasTab:
         volver a Schofield-METs todo se restaura. Cada fórmula con
         factor recupera su propia selección de actividad. Limpia
         resultados previos para no mezclar cálculos de fórmulas
-        distintas.
+        distintas. Con Schofield-METs se QUITA la fila Actividad de
+        Datos del sujeto: ese GET no usa factor de actividad.
         """
         con_factor = self.formula_var.get() in FORMULAS_CON_FACTOR
         for marco in (self.frame_mets, self.frame_pal):
             (marco.grid_remove if con_factor else marco.grid)()
+        # Actividad de Datos del sujeto: solo Valencia/Mifflin la usan
+        (self.lbl_actividad_sujeto.grid if con_factor
+         else self.lbl_actividad_sujeto.grid_remove)()
+        (self.combo_actividad_sujeto.grid if con_factor
+         else self.combo_actividad_sujeto.grid_remove)()
         for clave in ("gee", "eee", "ea"):
             for widget in (self.lbl_rows[clave], self.res_labels[clave]):
                 (widget.grid_remove if con_factor else widget.grid)()

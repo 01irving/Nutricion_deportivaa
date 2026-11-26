@@ -1109,6 +1109,160 @@ try:
 finally:
     rutinas_tab.messagebox.askyesno = _askyesno_original
 
+# 13) Antecedentes: barra GUARDAR · EDITAR · IMPRIMIR · LIMPIAR al pie
+# de la pestaña (fuera de los paneles: el contenido ya no la comprime)
+# y EDITAR que trae de la BD lo guardado del paciente
+import antecedentes_print  # noqa: E402
+import antecedentes_tab  # noqa: E402
+
+_info_ant = []
+_warn_ant = []
+antecedentes_tab.messagebox.showinfo = lambda *a, **k: _info_ant.append(a)
+antecedentes_tab.messagebox.showwarning = (
+    lambda *a, **k: _warn_ant.append(a))
+
+at = antecedentes_tab.AntecedentesTab(App())
+at.create(nb)
+nb.select(at.marco)
+raiz.update_idletasks()
+raiz.update()
+
+botones_ant = {}
+
+
+def _botones_ant(widget):
+    for hijo in widget.winfo_children():
+        if isinstance(hijo, tk.Button):
+            botones_ant[str(hijo.cget("text"))] = hijo
+        _botones_ant(hijo)
+
+
+_botones_ant(at.marco)
+chequear("antecedentes: barra con 💾 GUARDAR, ✏ EDITAR, 🖨 IMPRIMIR y "
+         "🧹 LIMPIAR en la pestaña",
+         all(n in botones_ant for n in (
+             "💾 GUARDAR", "✏ EDITAR", "🖨 IMPRIMIR", "🧹 LIMPIAR")))
+barra_ant = botones_ant["💾 GUARDAR"].master
+chequear("antecedentes: la barra cuelga del marco de la pestaña al pie "
+         "(side=bottom, empaquetada antes que los paneles)",
+         barra_ant.master is at.marco
+         and barra_ant.pack_info().get("side") == "bottom")
+
+# ventana chica (900x600): la barra del pie debe seguir completa
+raiz.geometry("900x600+40+40")
+raiz.deiconify()
+raiz.update_idletasks()
+raiz.update()
+chequear("antecedentes: con ventana de 900x600 los 4 botones SIGUEN "
+         "visibles (los paneles ya no los tapan)",
+         all(botones_ant[n].winfo_ismapped()
+             and botones_ant[n].winfo_height() >= 20
+             for n in ("💾 GUARDAR", "✏ EDITAR", "🖨 IMPRIMIR",
+                       "🧹 LIMPIAR"))
+         and barra_ant.winfo_rooty() + barra_ant.winfo_height()
+         <= raiz.winfo_rooty() + raiz.winfo_height())
+raiz.withdraw()
+raiz.geometry("1200x800+40+40")
+raiz.update_idletasks()
+raiz.update()
+
+# sin paciente: EDITAR e IMPRIMIR avisan y no tocan la BD ni generan PDF
+at_sin = antecedentes_tab.AntecedentesTab(App())
+at_sin.editar()
+at_sin.imprimir()
+chequear("antecedentes: EDITAR e IMPRIMIR sin paciente solo avisan "
+         "(2 avisos)",
+         len(_warn_ant) == 2)
+
+# flujo completo con paciente de la BD temporal
+pid_ant = database.guardar_paciente({"nombre": "Humo Antecedentes"})
+at.paciente_id = pid_ant
+at.textos["pat_familiares"].insert("1.0", "Diabetes tipo 2 (madre)")
+at.habitos["nopat_tabaco"].set("A diario")
+at.desplegables["estilo_lugar_entrenamiento"].set("Gimnasio")
+for opcion, var in at.selecciones["eval_condiciones_medicas"].items():
+    var.set(opcion == "Ninguna")
+at.guardar()
+guardados = database.get_antecedentes(pid_ant) or {}
+chequear("antecedentes: GUARDAR manda los 4 tipos de campo a la BD "
+         "(texto, hábito, desplegable y selección múltiple)",
+         guardados.get("pat_familiares") == "Diabetes tipo 2 (madre)"
+         and guardados.get("nopat_tabaco") == "A diario"
+         and guardados.get("estilo_lugar_entrenamiento") == "Gimnasio"
+         and guardados.get("eval_condiciones_medicas") == "Ninguna")
+at.limpiar()
+chequear("antecedentes: LIMPIAR vacía el formulario",
+         at.textos["pat_familiares"].get("1.0", "end").strip() == ""
+         and at.habitos["nopat_tabaco"].get() == "")
+at.editar()
+chequear("antecedentes: EDITAR trae de la BD lo guardado al formulario",
+         at.textos["pat_familiares"].get("1.0", "end").strip()
+         == "Diabetes tipo 2 (madre)"
+         and at.habitos["nopat_tabaco"].get() == "A diario"
+         and "Editando antecedentes" in at.lbl_estado.cget("text")
+         and len(_info_ant) >= 1)
+
+# IMPRIMIR: PDF real en TMP y sin abrir el visor externo
+impresas = []
+antecedentes_print.abrir_para_imprimir = (
+    lambda ruta: impresas.append(ruta))
+antecedentes_print.ruta_temporal_pdf = lambda nombre: str(
+    TMP / "humo_antecedentes.pdf")
+at.imprimir()
+pdf_ant = TMP / "humo_antecedentes.pdf"
+chequear("antecedentes: IMPRIMIR genera el PDF (membrete, paciente y "
+         "secciones) y lo manda a abrir",
+         pdf_ant.is_file() and pdf_ant.stat().st_size > 10000
+         and impresas == [str(pdf_ant)])
+
+# 14) Fórmulas predictivas: al elegir Schofield-METs la fila Actividad
+# se QUITA de Datos del sujeto (su GET sale del Compendio METs + PAL);
+# con Valencia/Mifflin vuelve, cada una con su factor propio
+import formulas_tab  # noqa: E402
+
+ft = formulas_tab.FormulasTab(App())
+ft.create(nb)
+nb.select(nb.tabs()[-1])
+raiz.update_idletasks()
+raiz.update()
+
+
+def _manejada(widget):
+    """'' si el widget no está en la grilla (grid_remove), 'grid' si sí."""
+    return widget.winfo_manager()
+
+
+chequear("fórmulas: con Schofield-METs (inicial) la fila Actividad NO "
+         "está en Datos del sujeto",
+         _manejada(ft.lbl_actividad_sujeto) == ""
+         and _manejada(ft.combo_actividad_sujeto) == "")
+ft.formula_var.set("Valencia")
+raiz.update()
+chequear("fórmulas: con Valencia la fila Actividad VUELVE (y METs+PAL "
+         "siguen contraídos)",
+         _manejada(ft.lbl_actividad_sujeto) == "grid"
+         and _manejada(ft.combo_actividad_sujeto) == "grid"
+         and _manejada(ft.frame_mets) == ""
+         and _manejada(ft.frame_pal) == "")
+ft.combo_actividad_sujeto.set("Actividad ligera (1.375)")
+ft._guardar_factor_formula()
+ft.formula_var.set(formulas_tab.FORMULA_MIFFLIN)
+raiz.update()
+chequear("fórmulas: con Mifflin la fila Actividad está y recupera SU "
+         "propio factor (moderada)",
+         _manejada(ft.combo_actividad_sujeto) == "grid"
+         and ft.actividad_var.get() == "Actividad moderada (1.55)")
+ft.formula_var.set("Valencia")
+raiz.update()
+chequear("fórmulas: Valencia recuerda su factor (ligera) al volver",
+         ft.actividad_var.get() == "Actividad ligera (1.375)")
+ft.formula_var.set("Schofield-METs")
+raiz.update()
+chequear("fórmulas: volver a Schofield-METs QUITA la fila Actividad de "
+         "Datos del sujeto otra vez",
+         _manejada(ft.lbl_actividad_sujeto) == ""
+         and _manejada(ft.combo_actividad_sujeto) == "")
+
 # limpiar BD temporal
 raiz.destroy()
 fallos = [n for n, ok in chequeos if not ok]
