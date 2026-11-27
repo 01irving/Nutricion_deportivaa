@@ -32,12 +32,9 @@ CAMPOS_ANTROPOMETRIA = [
     "imc",
     "grasa",
     "grasa_abdominal_kg",
-    "metodo",
-    "clasificacion_peso",
     "masa_muscular",
     "metabolismo_basal",
     "edad_metabolica",
-    "problemas_soluciones",
 ]
 
 
@@ -122,18 +119,28 @@ def init_db():
         )
 
         # Migración de antropometría en bases creadas con versiones
-        # anteriores: quitar la columna sobrante del campo retirado
-        # ("Sum 7-8 pliegues") y agregar las columnas de campos nuevos.
+        # anteriores: quitar las columnas de campos retirados ("Sum 7-8
+        # pliegues", Método, Clasificación peso, Problemas y soluciones)
+        # y agregar las columnas de campos nuevos.
+        retiradas_antro = (
+            "sum_pliegues",
+            "metodo",
+            "clasificacion_peso",
+            "problemas_soluciones",
+        )
         existentes_antro = [
             r[1]
             for r in conn.execute("PRAGMA table_info(antropometria)").fetchall()
         ]
-        if "sum_pliegues" in existentes_antro:
-            try:
-                conn.execute("ALTER TABLE antropometria DROP COLUMN sum_pliegues")
-            except sqlite3.Error:
-                # SQLite antiguo sin DROP COLUMN: la columna queda sin uso
-                pass
+        for columna in retiradas_antro:
+            if columna in existentes_antro:
+                try:
+                    conn.execute(
+                        f"ALTER TABLE antropometria DROP COLUMN {columna}"
+                    )
+                except sqlite3.Error:
+                    # SQLite antiguo sin DROP COLUMN: la columna queda sin uso
+                    pass
         for columna in CAMPOS_ANTROPOMETRIA:
             if columna not in existentes_antro:
                 conn.execute(

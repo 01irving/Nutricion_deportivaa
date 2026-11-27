@@ -44,12 +44,9 @@ ETIQUETAS_ANTROPOMETRIA = [
     ("imc", "IMC"),
     ("grasa", "% Grasa"),
     ("grasa_abdominal_kg", "Grasa abdominal (kg)"),
-    ("metodo", "Método"),
-    ("clasificacion_peso", "Clasificación peso"),
     ("masa_muscular", "% Masa muscular"),
     ("metabolismo_basal", "Metabolismo basal (kcal)"),
     ("edad_metabolica", "Edad metabólica"),
-    ("problemas_soluciones", "Problemas y soluciones"),
 ]
 
 ISAK_ENCABEZADO = [
