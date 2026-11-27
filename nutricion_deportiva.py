@@ -443,7 +443,7 @@ class App(tk.Tk):
             self.notebook,
             "  📏 Antropometría  ",
             ETIQUETAS_ANTROPOMETRIA,
-            [("GUARDAR ANTROPOMETRÍA", self.guardar_antro)],
+            [("GUARDAR IMPEDANCIA", self.guardar_impedancia)],
             self.entries_antro,
         )
         self.marco_antro = marco_antro
@@ -1313,7 +1313,7 @@ class App(tk.Tk):
             self._asignar_paciente_activo(registro, "edicion")
         messagebox.showinfo("Guardado", accion)
 
-    def guardar_antro(self):
+    def guardar_impedancia(self):
         datos = self._leer(self.entries_antro)
         if not datos["fecha"]:
             messagebox.showwarning("Validación", "La fecha es obligatoria.")
@@ -1332,7 +1332,7 @@ class App(tk.Tk):
             messagebox.showerror("Error", f"No se pudo guardar:\n{exc}")
             return
         messagebox.showinfo(
-            "Guardado", f"Antropometría guardada (ID {id_registro})."
+            "Guardado", f"Impedancia guardada (ID {id_registro})."
         )
         self._limpiar(self.entries_antro)
 
