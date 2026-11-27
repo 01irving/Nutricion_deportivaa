@@ -41,11 +41,14 @@ ETIQUETAS_ANTROPOMETRIA = [
     ("fecha", "Fecha"),
     ("peso", "Peso"),
     ("altura", "Altura"),
-    ("sum_pliegues", "Sum 7-8 pliegues"),
+    ("imc", "IMC"),
     ("grasa", "% Grasa"),
+    ("grasa_abdominal_kg", "Grasa abdominal (kg)"),
     ("metodo", "Método"),
     ("clasificacion_peso", "Clasificación peso"),
     ("masa_muscular", "% Masa muscular"),
+    ("metabolismo_basal", "Metabolismo basal (kcal)"),
+    ("edad_metabolica", "Edad metabólica"),
     ("problemas_soluciones", "Problemas y soluciones"),
 ]
 
