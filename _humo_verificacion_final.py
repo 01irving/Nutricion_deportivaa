@@ -733,9 +733,12 @@ chequear("aplicar 1RM: genera las otras semanas con su peso "
          _ficha_semana(2, "bench")["peso"] == _exp_banca[1]
          and _ficha_semana(3, "bench")["peso"] == _exp_banca[2]
          and _ficha_semana(4, "bench")["peso"] == _exp_banca[3])
-chequear("aplicar 1RM: sin añadir nada — mismas series en las 4 semanas",
+chequear("aplicar 1RM: sin añadir nada — series iguales en S1-S3 y la "
+         "4.ª deloading a la mitad",
          all(_ficha_semana(n, "bench")["series"] == _series_antes
-             for n in (1, 2, 3, 4)))
+             for n in (1, 2, 3))
+         and _ficha_semana(4, "bench")["series"] == str(max(1, round(
+             int(_series_antes) * CIC_DELOAD_SERIES))))
 _base_sesion = re.sub(r"\s*·\s*Semana\s*\d+\s*$", "",
                       _sesion_antes).rstrip(" ·")
 chequear("aplicar 1RM: cada semana con UN solo nombre, el de su "
@@ -1022,13 +1025,14 @@ try:
     # tabla Semana 1-4 por objetivo y modo
     _f = _sem_filas_progresion("Fuerza", "Intermedio", "peso")
     chequear("progresión semanal: 4 filas (Semana 1-4) — Fuerza sube la "
-             "carga 70 → 73,5 → 77,2 % y mantiene las series",
+             "carga 70 → 73,5 → 77,2 % y mantiene las series (S1-S3; la "
+             "4.ª a la mitad)",
              [f["n"] for f in _f] == [1, 2, 3, 4]
              and _f[0]["carga"].endswith("70 %")
              and "73,5 %" in _f[1]["carga"] and "77,2 %" in _f[2]["carga"]
              and all(f["series"] == "las de la rutina" for f in _f[:3])
              and "deload" in _f[3]["semana"] and "−10 %" in _f[3]["carga"]
-             and _f[3]["series"] == "las de la rutina")
+             and _f[3]["series"] == "mitad de series")
     _r = _sem_filas_progresion("Resistencia", "Intermedio", "reps")
     chequear("progresión semanal: Resistencia con carga fija al 60 % y "
              "+2/+4 reps",
@@ -1041,12 +1045,13 @@ try:
     _d = _sem_filas_progresion("Fuerza", "Intermedio", "doble")
     _s = _sem_filas_progresion("Hipertrofia", "Intermedio", "series")
     chequear("progresión semanal: Hipertrofia sube carga y +1 serie; "
-             "doble mantiene la carga en S2 (+2 reps) y la sube en S3",
+             "doble mantiene la carga en S2 (+2 reps), la sube en S3 y "
+             "la 4.ª de todos los modos a la mitad",
              [_h[i]["series"] for i in (1, 2)] == ["+1 serie", "+2 series"]
              and _h[3]["series"] == "mitad de series"
              and _d[1]["carga"] == _d[0]["carga"]
              and _d[1]["reps"] == "+2 reps" and "73,5 %" in _d[2]["carga"]
-             and _d[3]["series"] == "las de la rutina"
+             and _d[3]["series"] == "mitad de series"
              and _s[2]["carga"] == _s[0]["carga"])
     chequear("progresión semanal: descanso, velocidad y modo recomendado "
              "por objetivo (ACSM 2009)",
@@ -1174,10 +1179,13 @@ try:
     raiz.update()
     _pesos_f = [_ficha_semana(n, "bench")["peso"] for n in (1, 2, 3, 4)]
     chequear("armar 1RM · Fuerza (intermedio): la banca sube 70 → 72,5 → "
-             "77,5 kg (regla 2-10 %) y deload 62,5 kg; series sin cambio",
+             "77,5 kg (regla 2-10 %) y deload 62,5 kg; series sin cambio "
+             "en S1-S3 y la 4.ª deloading a la mitad",
              _pesos_f == ["70 kg", "72.5 kg", "77.5 kg", "62.5 kg"]
              and all(_ficha_semana(n, "bench")["series"] == _series_banca
-                     for n in (1, 2, 3, 4))
+                     for n in (1, 2, 3))
+             and int(_ficha_semana(4, "bench")["series"]) == max(1, round(
+                 int(_series_banca) * CIC_DELOAD_SERIES))
              and "objetivo Fuerza" in rt.lbl_estado.cget("text"))
     _cerrar_ventanas("Pesos por semana")
     rt._sem_objetivo_var.set("Resistencia")

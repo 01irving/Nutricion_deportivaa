@@ -2217,22 +2217,25 @@ class RutinasTab:
                     "(mitad de series, -10 %)")
         elif modo == "ambas":
             nota = ("Progresión EN AMBAS: rampa de peso del nivel Y +1 "
-                    "serie por semana · Semana 4 deloading")
+                    "serie por semana · Semana 4 deloading (mitad de "
+                    "series, -10 %)")
         elif modo == "doble":
             nota = ("DOBLE PROGRESIÓN: Semanas 1-2 mismo peso con +2 "
                     "reps · Semana 3 un paso más de peso · Semana 4 "
-                    "deloading")
+                    "deloading (mitad de series, -10 %)")
         elif modo == "reps":
             nota = ("Progresión EN REPETICIONES: +2 reps por semana con "
-                    "la misma carga (volumen) · Semana 4 deloading")
+                    "la misma carga (volumen) · Semana 4 deloading "
+                    "(mitad de series, rango base)")
         elif objetivo == "Resistencia":
             nota = (f"Semana 1-3 = {pct_base:g} % del 1RM, carga fija "
                     f"(progresa el volumen) ({base_txt}) · Semana 4 "
-                    "deloading -10 %")
+                    "deloading: mitad de series y -10 %")
         else:
             nota = (f"Semana 1 = {pct_base:g} % del 1RM "
                     f"({base_txt}) · Semanas 2-3 "
-                    "con el paso semanal · Semana 4 deloading -10 %")
+                    "con el paso semanal · Semana 4 deloading: mitad de "
+                    "series y -10 %")
         hay_series = any(f.get("series") for f in filas)
         hay_reps = any(f.get("reps_sem") for f in filas)
         ventana = tk.Toplevel(self.marco)
@@ -2989,8 +2992,9 @@ class RutinasTab:
         semanal del nivel), "series" (+1 serie por semana con peso
         constante), "ambas" (peso y series), "doble" (S1-S2 mismo peso
         con +2 reps y la 3.ª sube un paso) o "reps" (+2 reps por semana
-        con la misma carga); la 4.ª siempre deloading. El nombre de
-        cada sesión queda con UN solo «· Semana N». Al terminar abre el
+        con la misma carga); la 4.ª siempre deloading (mitad de series
+        y carga -10 %). El nombre de cada sesión queda con UN solo
+        «· Semana N». Al terminar abre el
         reporte del cálculo por semana."""
         if not any(info["ejercicios"] for info in self._sem_datos.values()):
             self._mensaje(
@@ -3023,16 +3027,16 @@ class RutinasTab:
 
         def series_n(series_base, n):
             """series de la semana n: +1 por semana en los modos de
-            volumen (series/ambas) y deloading a la mitad en la 4.ª en
-            los modos de volumen y en reps; sin cambio en peso/doble (la
-            4.ª de esos modos solo baja la carga)."""
-            if modo not in ("series", "ambas", "reps") or n == n_actual:
+            volumen (series/ambas), sin cambio en el resto, y la 4.ª
+            SIEMPRE deloading a la mitad (salvo que sea la semana que se
+            está diseñando)."""
+            if n == n_actual:
                 return series_base
             if n == 4:
                 return max(1, round(series_base * CIC_DELOAD_SERIES))
-            if modo == "reps":
-                return series_base
-            return max(1, series_base + (n - n_actual))
+            if modo in ("series", "ambas"):
+                return max(1, series_base + (n - n_actual))
+            return series_base
 
         def reps_n(reps_base, n):
             """reps de la semana n: en el modo "reps" +2 por semana de
@@ -3062,8 +3066,9 @@ class RutinasTab:
                             f"{_discos_2_5(rm * pct / 100.0 * mult_peso(nx)):g} kg"
                             for nx in (1, 2, 3, 4)],
                     })
-                    if "series" not in entrada and modo in ("series",
-                                                            "ambas"):
+                    # Series S1-S4 en TODOS los modos: la 4.ª semana
+                    # reduce series siempre (deloading)
+                    if "series" not in entrada:
                         m_serie = re.search(r"\d+", ficha.get("series")
                                             or "")
                         if m_serie:
@@ -7272,15 +7277,17 @@ SEM_NIVELES_ACSM = {
     },
 }
 
-# modos de progresión que pregunta el botón 🏋 ARMAR DESDE 1RM
+# modos de progresión que pregunta el botón 🏋 ARMAR DESDE 1RM (la
+# Semana 4 es SIEMPRE deloading: mitad de series y carga -10 %)
 SEM_MODOS_PROGRESION = {
-    "peso": "en peso (rampa semanal del % del 1RM del nivel)",
+    "peso": "en peso (rampa semanal del % del 1RM del nivel; la 4.ª "
+            "deloading)",
     "series": "en series (+1 serie por semana; peso en el % de la "
-              "Semana 1)",
+              "Semana 1; la 4.ª deloading)",
     "ambas": "en peso y series a la vez (rampa del nivel + 1 serie "
-             "semanal)",
+             "semanal; la 4.ª deloading)",
     "doble": "doble progresión (S1-S2 mismo peso con +2 reps; la 3.ª "
-             "sube un paso de peso)",
+             "sube un paso de peso; la 4.ª deloading)",
     "reps": "en repeticiones (+2 reps por semana con la misma carga; "
             "la 4.ª deloading)",
 }
@@ -7289,7 +7296,8 @@ SEM_MODOS_PROGRESION = {
 SEM_MODOS_DIALOGO = {
     "peso": ("En peso",
              "Rampa semanal del % del 1RM del nivel (ACSM 2009: "
-             "+2,5 %/+5 %); series y reps quedan igual."),
+             "+2,5 %/+5 %); series y reps iguales en S1-S3 y la 4.ª "
+             "deloading (mitad de series)."),
     "series": ("En series",
                "Se agrega 1 serie por semana (progresión de volumen, "
                "Schoenfeld 2017); el peso queda en el % de la Semana 1 y "
@@ -7300,11 +7308,11 @@ SEM_MODOS_DIALOGO = {
     "doble": ("Doble progresión",
               "Semanas 1-2 con el mismo peso subiendo 2 reps (al llegar "
               "al tope del rango sube el peso); la 3.ª sube un paso y la "
-              "4.ª deloading."),
+              "4.ª deloading (mitad de series y -10 %)."),
     "reps": ("En repeticiones",
              "+2 reps por semana con la misma carga (progresión de "
              "volumen de la resistencia muscular, ACSM 2009); la 4.ª "
-             "deloading."),
+             "deloading (mitad de series, rango base)."),
 }
 
 # ----------------------------------------------------------------------
@@ -7618,17 +7626,15 @@ def _sem_filas_progresion(objetivo, nivel, modo=None, n_actual=1):
             "velocidad": cfg["velocidad"][nivel],
         }
         if n == 4:
-            # la 4.ª es deloading: baja la carga un 10 % siempre, y las
-            # series van a la mitad solo en los modos de volumen (así lo
-            # hace el armado desde 1RM en cada modo)
-            mitad = modo in ("series", "ambas", "reps")
+            # la 4.ª es deloading: baja la carga un 10 % y las series van
+            # a la mitad SIEMPRE (así lo hace el armado desde 1RM en
+            # todos los modos; la semana que se diseña no se toca)
             fila.update(
                 semana="Semana 4 · deload",
                 carga=f"{zona} · −10 %",
-                series="mitad de series" if mitad else "las de la rutina",
+                series="mitad de series",
                 reps="rango base",
-                que="Deload: carga −10 %" + (" · mitad de series"
-                                             if mitad else ""),
+                que="Deload: carga −10 % · mitad de series",
             )
             filas.append(fila)
             continue
