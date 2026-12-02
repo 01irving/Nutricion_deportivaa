@@ -879,6 +879,23 @@ class RutinasTab:
             padding=4,
         )
         izquierdo.pack(side="left", fill="y", padx=(0, 6))
+        # filtro por nivel del paciente (pedido del autor: «si es
+        # principiante, intermedio o avanzado poder seleccionar y
+        # escoger rutinas solo de esa categoria para hacer el
+        # mesociclo»): con la casilla marcada, la tabla muestra solo las
+        # plantillas del estudio del nivel elegido; las guardadas
+        # propias no llevan nivel y siguen en la lista (columna Origen)
+        self._sem_filtro_nivel = tk.BooleanVar(value=False)
+        self.chk_sem_filtro_nivel = tk.Checkbutton(
+            izquierdo, text="🎯 Solo rutinas del nivel del paciente "
+                            "(Principiante)",
+            variable=self._sem_filtro_nivel,
+            command=self._sem_refrescar_selector,
+            bg=GRIS_OSCURO, fg=BLANCO, selectcolor=GRIS,
+            activebackground=GRIS_OSCURO, activeforeground=NEON,
+            font=("Segoe UI", 8), anchor="w", cursor="hand2",
+        )
+        self.chk_sem_filtro_nivel.pack(side="top", fill="x", pady=(0, 3))
         cols_sel = ("nombre", "origen", "dias", "ejercicios")
         self.tree_sem_selector = ttk.Treeview(
             izquierdo, columns=cols_sel, show="headings", height=14,
@@ -961,6 +978,12 @@ class RutinasTab:
         self.menu_sem_1rm = tk.Menu(derecho, tearoff=0,
                                     font=("Segoe UI", 9))
         self._sem_nivel_var = tk.StringVar(value="Principiante")
+        # el filtro del selector sigue al nivel del paciente (menú 🏋
+        # 1RM ▾, ventana de progresión o diálogo de ARMAR): cambia el
+        # texto de la casilla y, si está marcada, re-filtra la tabla
+        self._sem_nivel_var.trace_add(
+            "write", lambda *_a: self._sem_nivel_cambiado()
+        )
         self.menu_sem_1rm.add_command(
             label="Nivel del paciente (ACSM 2009):", state="disabled",
         )
@@ -1397,15 +1420,43 @@ class RutinasTab:
     # ------------------------------------------------------------------
     # Tabla selector y carga de la rutina semanal
     # ------------------------------------------------------------------
+    def _sem_nivel_cambiado(self):
+        """Sigue al nivel del paciente (menú 🏋 1RM ▾, ventana de
+        progresión o diálogo de ARMAR DESDE 1RM): actualiza el texto de
+        la casilla del filtro del selector y, si está marcada, re-filtra
+        la tabla para dejar solo las rutinas del nivel."""
+        try:
+            self.chk_sem_filtro_nivel.configure(
+                text="🎯 Solo rutinas del nivel del paciente ("
+                     + _sem_nivel_valido(self._sem_nivel_var.get()) + ")")
+        except (tk.TclError, AttributeError):
+            return          # la app se está cerrando
+        if self._sem_filtro_nivel.get():
+            self._sem_refrescar_selector()
+
     def _sem_refrescar_selector(self):
         """Tabla selector: plantillas fijas del estudio + rutinas
-        semanales guardadas. También llena el combo de rutinas simples."""
+        semanales guardadas. Con la casilla «Solo rutinas del nivel»
+        marcada muestra solo las plantillas del nivel del paciente (las
+        guardadas propias no llevan nivel y se listan siempre). También
+        llena el combo de rutinas simples."""
         if not hasattr(self, "tree_sem_selector"):
             return
         self._sem_selector_map = {}
         for iid in self.tree_sem_selector.get_children():
             self.tree_sem_selector.delete(iid)
+        # filtro por nivel: con la casilla marcada solo entran las
+        # plantillas del estudio del nivel del paciente; las guardadas
+        # propias no llevan nivel y se listan siempre
+        var_nivel = getattr(self, "_sem_nivel_var", None)
+        solo_nivel = bool(getattr(self, "_sem_filtro_nivel", None)
+                          and self._sem_filtro_nivel.get()
+                          and var_nivel is not None)
+        nivel_sel = (_sem_nivel_valido(var_nivel.get())
+                     if var_nivel is not None else "")
         for idx, p in enumerate(PLANTILLAS_SEMANA):
+            if solo_nivel and (p.get("nivel") or "Principiante") != nivel_sel:
+                continue
             dias = sum(1 for v in p["semana"].values() if v)
             ejercicios = sum(len(e) for e in p["sesiones"].values())
             iid = f"f{idx}"
