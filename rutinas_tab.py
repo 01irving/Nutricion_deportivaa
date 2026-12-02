@@ -653,12 +653,13 @@ class RutinasTab:
         ejercicios_rutina = self._sem_ejercicios_cargada()
         nivel = getattr(self, "_sem_nivel_var", None)
         nivel = nivel.get() if nivel else "Principiante"
+        objetivo = self._sem_objetivo()
         resultado = calculadora_1rm.abrir_dialogo_1rm(
             self.marco, self.app,
             al_guardar=self._sem_aplicar_rm_guardado,
             ejercicios_rutina=ejercicios_rutina or None,
-            nivel_info=(f"Nivel {nivel}: "
-                        f"{SEM_NIVELES_ACSM[nivel]['base']}"),
+            nivel_info=(f"Nivel {nivel} · Objetivo {objetivo}: "
+                        f"{_sem_base_objetivo(objetivo, nivel)}"),
         )
         if resultado:
             self.rm_sesion = resultado
@@ -1087,6 +1088,53 @@ class RutinasTab:
             relief="flat", padx=10, pady=2, cursor="hand2",
         )
         self.btn_sem_armar_rm.pack(side="right", padx=(0, 6))
+
+        # ---------- objetivo y progresión semanal (ACSM 2009) ----------
+        # (pedido del autor: «opciones de progresión para cada semana
+        # según si son para fuerza, hipertrofia o resistencia»). El
+        # objetivo elegido decide con qué % del 1RM arranca la Semana 1,
+        # cuánto sube la carga semana a semana y cómo progresa el
+        # volumen en todo lo que calcula pesos desde el 1RM; 📈
+        # PROGRESIÓN SEMANAL muestra la tabla de las 4 semanas y permite
+        # aplicarla. Una sola fila (sin botones a la derecha) para que
+        # quepa en la ventana de 960 px y no tape la tabla de ejercicios.
+        fila_objetivo = ttk.Frame(derecho, style="Gym.TFrame")
+        self.fila_sem_objetivo = fila_objetivo
+        fila_objetivo.pack(fill="x", pady=(6, 0))
+        tk.Label(
+            fila_objetivo, text="Objetivo:", font=("Segoe UI", 8),
+            fg=GRIS_TEXTO, bg=GRIS_OSCURO,
+        ).pack(side="left")
+        self._sem_objetivo_var = tk.StringVar(value=SEM_OBJETIVO_DEFECTO)
+        self.combo_sem_objetivo = ttk.Combobox(
+            fila_objetivo, textvariable=self._sem_objetivo_var,
+            values=SEM_OBJETIVOS, state="readonly", width=11,
+            style="Gym.TCombobox",
+        )
+        self.combo_sem_objetivo.pack(side="left", padx=(4, 6))
+        self.btn_sem_progresion = tk.Button(
+            fila_objetivo, text="📈 PROGRESIÓN SEMANAL",
+            command=self._sem_abrir_progresion,
+            font=("Segoe UI", 8, "bold"), fg=NEON, bg=GRIS,
+            activebackground=NARANJA, activeforeground=BLANCO,
+            relief="flat", padx=10, pady=2, cursor="hand2",
+        )
+        self.btn_sem_progresion.pack(side="left")
+        # prescripción corta del ACSM 2009 para el objetivo, a la derecha
+        # de la misma fila; si el panel es angosto y no cabe entera se
+        # oculta (nunca se corta)
+        self.lbl_sem_objetivo = tk.Label(
+            fila_objetivo, text="", font=("Segoe UI", 8, "italic"),
+            fg=GRIS_TEXTO, bg=GRIS_OSCURO,
+        )
+        self.lbl_sem_objetivo.pack(side="right", padx=(8, 0))
+        self._sem_objetivo_var.trace_add(
+            "write", lambda *_a: self._sem_actualizar_resumen_objetivo()
+        )
+        fila_objetivo.bind(
+            "<Configure>", lambda _e: self._sem_ajustar_resumen_objetivo()
+        )
+        self._sem_actualizar_resumen_objetivo()
 
         # ---------- tabla de la semana (7 días, Lunes primero) -----------
         marco_semana = ttk.LabelFrame(
@@ -2065,17 +2113,15 @@ class RutinasTab:
 
     def _sem_pesos_desde_1rm(self, todas_las_semanas=False):
         """Llena la columna Peso desde el 1RM registrado del paciente
-        según su NIVEL (menú 🏋 1RM ▾: principiante 65 %, intermedio
-        75 %, avanzado 85 % — ACSM 2009), limitado por el cuadro 18.8
-        del NSCA para las repeticiones del ejercicio, y ajustado por
-        semana del mesociclo: Semana 1 = % base del nivel, Semanas 2-3
-        +2,5 %/+5 % semanal (regla ACSM 2-10 %) y Semana 4 deloading
-        con la carga -10 %, redondeado a discos de 2.5 kg. Recalculo
-        explícito: sobrescribe los pesos existentes.
+        según su NIVEL y su OBJETIVO (menú 🏋 1RM ▾ y selector de
+        objetivo: ACSM 2009), limitado por el cuadro 18.8 del NSCA para
+        las repeticiones del ejercicio, y ajustado por semana del
+        mesociclo: Semana 1 = % base del nivel, Semanas 2-3 con el paso
+        semanal (regla ACSM 2-10 %; sin subir en resistencia) y Semana 4
+        deloading con la carga -10 %, redondeado a discos de 2.5 kg.
+        Recalculo explícito: sobrescribe los pesos existentes.
         `todas_las_semanas` extiende el llenado a las 4 ranuras del
         mesociclo; si no, solo la ranura que se está diseñando."""
-        import calculadora_1rm
-
         mapa = self._rm_mapa()
         if not mapa:
             messagebox.showinfo(
@@ -2087,7 +2133,8 @@ class RutinasTab:
             )
             return
         nivel = self._sem_nivel_var.get()
-        pct_base, mults = _sem_rampa_nivel(nivel)
+        objetivo = self._sem_objetivo()
+        pct_base, mults = _sem_rampa_nivel(nivel, objetivo)
         # si piden el mesociclo y las ranuras 2-4 están vacías, se arman
         # desde la semana diseñada con los 1RM del paciente (prioridad 1RM)
         if todas_las_semanas and not any(
@@ -2107,10 +2154,9 @@ class RutinasTab:
                 for ej in datos[dia]["ejercicios"]:
                     nombre = _normalizar(ej.get("nombre"))
                     rm = mapa.get(nombre)
-                    pct_cuadro = calculadora_1rm.pct_para_reps(
-                        ej.get("repeticiones"))
-                    if rm and pct_cuadro:
-                        pct = min(float(pct_base), pct_cuadro)
+                    pct = _sem_pct_reps(ej.get("repeticiones"), nivel,
+                                        objetivo)
+                    if rm and pct:
                         peso = _discos_2_5(
                             rm * pct / 100.0 * mults[n - 1])
                         ej["peso"] = f"{peso:g} kg"
@@ -2135,9 +2181,10 @@ class RutinasTab:
                        + ("…" if len(sin_rm) > 5 else "")
                        + ". Regístralos con 🏋 1RM ▾.")
         self._mensaje(
-            f"Pesos desde 1RM · {alcance} · nivel {nivel}: {llenados} "
-            f"ejercicios; Semana 1 al {pct_base:g} % del 1RM "
-            f"({SEM_NIVELES_ACSM[nivel]['base']}), Semana 4 deloading "
+            f"Pesos desde 1RM · {alcance} · nivel {nivel} · objetivo "
+            f"{objetivo}: {llenados} ejercicios; Semana 1 al "
+            f"{pct_base:g} % del 1RM "
+            f"({_sem_base_objetivo(objetivo, nivel)}), Semana 4 deloading "
             "-10 % (cuadro 18.8 NSCA)." + detalle
         )
         if todas_las_semanas and reporte:
@@ -2147,19 +2194,23 @@ class RutinasTab:
                 for v in reporte.values()
             ]
             filas.sort(key=lambda r: (-(r["rm"] or 0), r["nombre"] or ""))
-            self._sem_reporte_pesos(filas, nivel)
+            self._sem_reporte_pesos(filas, nivel, objetivo=objetivo)
 
-    def _sem_reporte_pesos(self, filas, nivel, modo=None):
+    def _sem_reporte_pesos(self, filas, nivel, modo=None, objetivo=None):
         """Ventana con el cálculo por ejercicio tras aplicar los 1RM:
         1RM, % usado y peso de la Semana 1 a la 4 (deloading en la
-        4.ª). Con `modo` (peso/series/ambas/doble) la nota superior
-        describe la progresión elegida y aparece la columna de series
+        4.ª) para el nivel y el objetivo elegidos. Con `modo`
+        (peso/series/ambas/doble/reps) la nota superior describe la
+        progresión elegida y aparece la columna de series o de reps
         cuando el modo las mueve."""
         import tkinter as tk
         from tkinter import ttk
 
-        pct_base, _mults = _sem_rampa_nivel(nivel)
+        objetivo = objetivo if objetivo in SEM_OBJETIVOS_ACSM else (
+            self._sem_objetivo())
+        pct_base, _mults = _sem_rampa_nivel(nivel, objetivo)
         rir = SEM_NIVELES_ACSM.get(nivel, {}).get("rir", "2-3")
+        base_txt = _sem_base_objetivo(objetivo, nivel)
         if modo == "series":
             nota = ("Progresión EN SERIES: +1 serie por semana con el "
                     "peso en el % de la Semana 1 · Semana 4 deloading "
@@ -2171,11 +2222,19 @@ class RutinasTab:
             nota = ("DOBLE PROGRESIÓN: Semanas 1-2 mismo peso con +2 "
                     "reps · Semana 3 un paso más de peso · Semana 4 "
                     "deloading")
+        elif modo == "reps":
+            nota = ("Progresión EN REPETICIONES: +2 reps por semana con "
+                    "la misma carga (volumen) · Semana 4 deloading")
+        elif objetivo == "Resistencia":
+            nota = (f"Semana 1-3 = {pct_base:g} % del 1RM, carga fija "
+                    f"(progresa el volumen) ({base_txt}) · Semana 4 "
+                    "deloading -10 %")
         else:
             nota = (f"Semana 1 = {pct_base:g} % del 1RM "
-                    f"({SEM_NIVELES_ACSM[nivel]['base']}) · Semanas 2-3 "
+                    f"({base_txt}) · Semanas 2-3 "
                     "con el paso semanal · Semana 4 deloading -10 %")
         hay_series = any(f.get("series") for f in filas)
+        hay_reps = any(f.get("reps_sem") for f in filas)
         ventana = tk.Toplevel(self.marco)
         ventana.title("Pesos por semana desde el 1RM")
         ventana.configure(bg=NEGRO)
@@ -2185,7 +2244,9 @@ class RutinasTab:
         except Exception:
             pass
         tk.Label(
-            ventana, text=f"📊 PESOS POR SEMANA · NIVEL {nivel.upper()}",
+            ventana,
+            text=(f"📊 PESOS POR SEMANA · NIVEL {nivel.upper()} · "
+                  f"{objetivo.upper()}"),
             font=("Impact", 14), fg=NEON, bg=NEGRO,
         ).pack(anchor="w", padx=12, pady=(10, 2))
         tk.Label(
@@ -2199,6 +2260,8 @@ class RutinasTab:
                     "s4")
         if hay_series:
             columnas += ("series",)
+        if hay_reps:
+            columnas += ("reps_sem",)
         marco = tk.Frame(ventana, bg=GRIS_OSCURO)
         marco.pack(fill="both", expand=True, padx=12)
         tabla = ttk.Treeview(marco, columns=columnas, show="headings",
@@ -2220,7 +2283,9 @@ class RutinasTab:
             ("s3", "Semana 3", 80, "center"),
             ("s4", "S4 deloading", 90, "center"),
         ) + ((("series", "Series S1-S4", 110, "center"),)
-             if hay_series else ()):
+             if hay_series else ()) + (
+                 (("reps_sem", "Reps S1-S4", 150, "center"),)
+                 if hay_reps else ()):
             tabla.heading(col, text=texto, anchor=ancla)
             tabla.column(col, width=ancho, anchor=ancla)
         barra = ttk.Scrollbar(marco, orient="vertical",
@@ -2241,6 +2306,8 @@ class RutinasTab:
             ]
             if hay_series:
                 valores.append(f.get("series", ""))
+            if hay_reps:
+                valores.append(f.get("reps_sem", ""))
             tabla.insert("", "end", values=valores)
         tk.Button(
             ventana, text="CERRAR", command=ventana.destroy,
@@ -2258,20 +2325,20 @@ class RutinasTab:
     def _sem_aplicar_rm_guardado(self, datos):
         """Al GUARDAR un 1RM en la calculadora (abierta desde la rutina
         semanal) se aplica AL EJERCICIO en las ranuras Semana 1-4:
-        peso = % del 1RM del nivel del paciente para sus repeticiones
-        (limitado por el cuadro 18.8 NSCA) ajustado por semana — Semana
-        1 = % base del nivel, Semanas 2-3 con el paso semanal y Semana
-        4 deloading con la carga -10 % — redondeado a discos de 2.5 kg.
+        peso = % del 1RM del nivel y el objetivo del paciente para sus
+        repeticiones (limitado por el cuadro 18.8 NSCA) ajustado por
+        semana — Semana 1 = % base del nivel, Semanas 2-3 con el paso
+        semanal y Semana 4 deloading con la carga -10 % — redondeado a
+        discos de 2.5 kg.
         Llena todas las apariciones del ejercicio (mismo nombre) en
         todos los días."""
-        import calculadora_1rm
-
         nombre = _normalizar(datos.get("ejercicio"))
         rm = datos.get("resultado")
         if not nombre or not rm:
             return
         nivel = self._sem_nivel_var.get()
-        pct_base, mults = _sem_rampa_nivel(nivel)
+        objetivo = self._sem_objetivo()
+        _pct_base, mults = _sem_rampa_nivel(nivel, objetivo)
         llenadas = 0
         pesos_sem = None
         reps_ref = pct_ref = None
@@ -2283,11 +2350,10 @@ class RutinasTab:
                 for ej in datos_n[dia]["ejercicios"]:
                     if _normalizar(ej.get("nombre")) != nombre:
                         continue
-                    pct_cuadro = calculadora_1rm.pct_para_reps(
-                        ej.get("repeticiones"))
-                    if not pct_cuadro:
+                    pct = _sem_pct_reps(ej.get("repeticiones"), nivel,
+                                        objetivo)
+                    if not pct:
                         continue
-                    pct = min(float(pct_base), pct_cuadro)
                     peso = _discos_2_5(rm * pct / 100.0 * mults[n - 1])
                     ej["peso"] = f"{peso:g} kg"
                     llenadas += 1
@@ -2308,7 +2374,8 @@ class RutinasTab:
         self._sem_pintar_ejercicios()
         self._mensaje(
             f"{datos.get('ejercicio')}: 1RM de {rm:g} kg GUARDADO y "
-            f"aplicado (nivel {nivel}, {pct_ref:g} % para "
+            f"aplicado (nivel {nivel} · objetivo {objetivo}, "
+            f"{pct_ref:g} % para "
             f"{reps_ref} reps, cuadro 18.8 NSCA) — S1 {pesos_sem[0]} · "
             f"S2 {pesos_sem[1]} · S3 {pesos_sem[2]} · S4 deloading "
             f"{pesos_sem[3]}."
@@ -2362,16 +2429,16 @@ class RutinasTab:
     def _sem_armar_mesociclo_1rm(self, prioridad_rm=False):
         """Arma el mesociclo (Semana 1-4) desde la semana diseñada en la
         ranura actual: clona la semana en las 4 ranuras con la progresión
-        del nivel elegido (ACSM 2009) — Semana 1 = % base del nivel sobre
-        el 1RM del paciente para sus repeticiones (cuadro 18.8 NSCA),
-        Semanas 2-3 con el paso semanal (+2,5 %/+5 %) y +1 serie en la
-        3.ª, Semana 4 deloading (mitad de series y carga -10 %). Con
-        `prioridad_rm` (botón 🏋 ARMAR DESDE 1RM) el 1RM manda sobre el
-        peso escrito a mano; si no, el peso manual es la base y el 1RM
-        entra solo donde falta. Al terminar abre el reporte del cálculo
-        por semana."""
-        import calculadora_1rm
-
+        del nivel y del OBJETIVO elegidos (ACSM 2009) — Semana 1 = % base
+        del nivel y el objetivo sobre el 1RM del paciente para sus
+        repeticiones (cuadro 18.8 NSCA), Semanas 2-3 con el paso semanal
+        (+2,5 %/+5 %) y el volumen del objetivo (+1 serie en la 3.ª en
+        hipertrofia, +2 reps por semana en resistencia, sin cambio en
+        fuerza), Semana 4 deloading (mitad de series y carga -10 %). Con
+        `prioridad_rm` (menú 🏋 1RM ▾) el 1RM manda sobre el peso escrito
+        a mano; si no, el peso manual es la base y el 1RM entra solo
+        donde falta. Al terminar abre el reporte del cálculo por
+        semana."""
         base = {
             dia: list(info["ejercicios"])
             for dia, info in self._sem_datos.items() if info["ejercicios"]
@@ -2384,7 +2451,9 @@ class RutinasTab:
             )
             return
         nivel = self._sem_nivel_var.get()
-        pct_base, mults = _sem_rampa_nivel(nivel)
+        objetivo = self._sem_objetivo()
+        pct_base, mults = _sem_rampa_nivel(nivel, objetivo)
+        volumen = _sem_cfg_objetivo(objetivo)["volumen"]
         mapa = self._rm_mapa()
         con_rm, sin_rm = set(), set()
         reporte = {}
@@ -2402,17 +2471,19 @@ class RutinasTab:
                     series = int(m.group()) if m else 3
                     if deload:
                         series = max(1, round(series * CIC_DELOAD_SERIES))
-                    elif n == 3:
+                    elif n == 3 and volumen == "series":
                         series += 1
                     ficha["series"] = str(series)
+                    if volumen == "reps" and not deload and n > 1:
+                        ficha["repeticiones"] = self._sem_reps_mas(
+                            ficha.get("repeticiones"), 2 * (n - 1))
                     nombre = _normalizar(ficha.get("nombre"))
                     rm = mapa.get(nombre)
-                    pct_cuadro = calculadora_1rm.pct_para_reps(
-                        ficha.get("repeticiones"))
+                    pct = _sem_pct_reps(ficha.get("repeticiones"), nivel,
+                                        objetivo)
                     peso_rm = None
-                    if rm and pct_cuadro:
-                        peso_rm = rm * min(
-                            float(pct_base), pct_cuadro) / 100.0
+                    if rm and pct:
+                        peso_rm = rm * pct / 100.0
                     peso_manual = self._cic_num_peso(ficha.get("peso") or "")
                     if prioridad_rm:
                         peso_base = (peso_rm if peso_rm is not None
@@ -2432,8 +2503,7 @@ class RutinasTab:
                         entrada = reporte.setdefault(nombre, {
                             "nombre": ficha.get("nombre"),
                             "reps": ficha.get("repeticiones"),
-                            "pct": (round(min(float(pct_base), pct_cuadro))
-                                    if del_1rm and pct_cuadro else None),
+                            "pct": (round(pct) if del_1rm and pct else None),
                             "rm": (rm if del_1rm else None),
                             "pesos": {},
                         })
@@ -2451,15 +2521,20 @@ class RutinasTab:
         detalle = ""
         if con_rm:
             detalle = (f" Pesos desde el 1RM en {len(con_rm)} ejercicio(s)"
-                       f" ({SEM_NIVELES_ACSM[nivel]['base']}).")
+                       f" ({_sem_base_objetivo(objetivo, nivel)}).")
         if sin_rm:
             detalle += (" Sin 1RM (pesos vacíos): " + ", ".join(
                 sorted(sin_rm)[:5]) + ("…" if len(sin_rm) > 5 else "")
                 + ". Regístralos con Abrir calculadora 1RM…")
         self._mensaje(
-            f"Mesociclo armado (nivel {nivel}): Semana 1 al {pct_base:g} "
-            "% del 1RM, Semanas 2-3 con el paso semanal (+1 serie en la "
-            "3.ª) y Semana 4 deloading (mitad de series, -10 %)."
+            f"Mesociclo armado (nivel {nivel} · objetivo {objetivo}): "
+            f"Semana 1 al {pct_base:g} % del 1RM, Semanas 2-3 "
+            + ("con la carga fija (+2 reps por semana)"
+               if volumen == "reps" else
+               "con el paso semanal (" + ("+1 serie en la 3.ª"
+                                          if volumen == "series"
+                                          else "mismas series") + ")")
+            + " y Semana 4 deloading (mitad de series, -10 %)."
             + detalle
         )
         if reporte:
@@ -2470,11 +2545,289 @@ class RutinasTab:
             ]
             filas.sort(key=lambda r: (r["rm"] is None,
                                       -(r["rm"] or 0), r["nombre"] or ""))
-            self._sem_reporte_pesos(filas, nivel)
+            self._sem_reporte_pesos(filas, nivel, objetivo=objetivo)
+
+    # ------------------------------------------------------------------
+    # Progresión de cada semana por objetivo (ACSM 2009)
+    # ------------------------------------------------------------------
+    def _sem_objetivo(self):
+        """Objetivo elegido en el panel de la rutina semanal (Fuerza /
+        Hipertrofia / Resistencia); Hipertrofia si no hay elección
+        válida."""
+        var = getattr(self, "_sem_objetivo_var", None)
+        valor = var.get() if var is not None else None
+        return valor if valor in SEM_OBJETIVOS_ACSM else SEM_OBJETIVO_DEFECTO
+
+    def _sem_actualizar_resumen_objetivo(self):
+        """Prescripción corta del ACSM 2009 para el objetivo elegido, a la
+        derecha del selector (visible solo si cabe entera)."""
+        etiqueta = getattr(self, "lbl_sem_objetivo", None)
+        if etiqueta is None:
+            return
+        etiqueta.configure(
+            text=_sem_cfg_objetivo(self._sem_objetivo())["resumen_corto"])
+        self._sem_ajustar_resumen_objetivo()
+
+    def _sem_ajustar_resumen_objetivo(self):
+        """Muestra la prescripción corta del objetivo cuando cabe entera a
+        la derecha de la fila; en un panel angosto (ventana mínima de
+        880 px) la oculta en vez de cortarla."""
+        import tkinter.font
+
+        fila = getattr(self, "fila_sem_objetivo", None)
+        etiqueta = getattr(self, "lbl_sem_objetivo", None)
+        if fila is None or etiqueta is None:
+            return
+        ancho_texto = tkinter.font.Font(
+            font=etiqueta["font"]).measure(etiqueta["text"])
+        resto = max(
+            [w.winfo_x() + w.winfo_width()
+             for w in fila.winfo_children() if w is not etiqueta] or [0])
+        cabe = fila.winfo_width() - resto - 16 >= ancho_texto
+        if cabe and not etiqueta.winfo_manager():
+            etiqueta.pack(side="right", padx=(8, 0))
+        elif not cabe and etiqueta.winfo_manager():
+            etiqueta.pack_forget()
+
+    @staticmethod
+    def _sem_tabla_progresion(padre, columnas, height=4):
+        """Treeview de la progresión semanal con las columnas pedidas de
+        _sem_filas_progresion y la semana de deload sombreada. Devuelve
+        (tabla, ancho total en px)."""
+        estilo = ttk.Style(padre)
+        estilo.configure("PG.Treeview", background=GRIS_OSCURO,
+                         fieldbackground=GRIS_OSCURO, foreground=BLANCO,
+                         rowheight=22, borderwidth=0)
+        estilo.configure("PG.Treeview.Heading", background=GRIS,
+                         foreground=NEON, font=("Segoe UI", 9, "bold"))
+        tabla = ttk.Treeview(padre, columns=columnas, show="headings",
+                             height=height, style="PG.Treeview")
+        for col in columnas:
+            texto, ancho, ancla = SEM_COLUMNAS_PROGRESION[col]
+            tabla.heading(col, text=texto, anchor=ancla)
+            tabla.column(col, width=ancho, minwidth=ancho, anchor=ancla,
+                         stretch=False)
+        tabla.tag_configure("deload", background="#3A2410",
+                            foreground="#FFB74D")
+        return tabla, sum(SEM_COLUMNAS_PROGRESION[c][1] for c in columnas)
+
+    def _sem_abrir_progresion(self):
+        """Botón 📈 PROGRESIÓN SEMANAL: ventana (no modal) con la
+        progresión de cada semana del mesociclo según el objetivo —
+        carga, series, reps, descanso, velocidad y qué progresa en la
+        Semana 1-4 (ACSM 2009) —, la regla de progresión y los modelos de
+        periodización del objetivo. Los radios cambian el objetivo y el
+        nivel del panel (son las mismas variables); ARMAR genera las
+        Semana 1-4 desde los 1RM con la progresión recomendada del
+        objetivo y DESCANSO pone en las semanas el descanso entre series
+        del objetivo."""
+        anterior = getattr(self, "_sem_ventana_progresion", None)
+        if anterior is not None and anterior.winfo_exists():
+            anterior.destroy()
+        ventana = tk.Toplevel(self.marco)
+        self._sem_ventana_progresion = ventana
+        ventana.title("Progresión semanal por objetivo · ACSM 2009")
+        ventana.configure(bg=NEGRO)
+        ventana.transient(self.marco.winfo_toplevel())
+        try:
+            ventana.iconbitmap("icono_app.ico")
+        except Exception:
+            pass
+        columnas = tuple(SEM_COLUMNAS_PROGRESION)
+        ancho = sum(SEM_COLUMNAS_PROGRESION[c][1] for c in columnas)
+
+        def _pintar():
+            objetivo = self._sem_objetivo()
+            nivel = _sem_nivel_valido(self._sem_nivel_var.get())
+            cfg = _sem_cfg_objetivo(objetivo)
+            for iid in tabla.get_children():
+                tabla.delete(iid)
+            for fila in _sem_filas_progresion(objetivo, nivel, cfg["modo"],
+                                              getattr(self, "_sem_n", 1)):
+                tabla.insert(
+                    "", "end", values=[fila[c] for c in columnas],
+                    tags=("deload",) if fila["n"] == 4 else (),
+                )
+            titulo.configure(
+                text=f"📈 PROGRESIÓN SEMANAL · {objetivo.upper()}")
+            lbl_base.configure(text=(
+                f"Nivel {nivel}: {cfg['base'][nivel]}. Reps "
+                f"{cfg['reps'][nivel]} · series {cfg['series'][nivel]} · "
+                f"descanso {cfg['descanso'][nivel]} · velocidad "
+                f"{cfg['velocidad'][nivel]} · frecuencia "
+                f"{cfg['frecuencia'][nivel]}."))
+            lbl_regla.configure(text=cfg["regla"])
+            lbl_modelos.configure(text=cfg["modelos"])
+            boton_armar.configure(text=(
+                "✔ ARMAR SEMANA 1-4 DESDE 1RM · "
+                + SEM_MODOS_DIALOGO[cfg["modo"]][0].upper()))
+
+        titulo = tk.Label(ventana, text="", font=("Impact", 14), fg=NEON,
+                          bg=NEGRO)
+        titulo.pack(anchor="w", padx=12, pady=(10, 2))
+        fila_op = tk.Frame(ventana, bg=NEGRO)
+        fila_op.pack(fill="x", padx=12, pady=(0, 2))
+        tk.Label(
+            fila_op, text="Objetivo (ACSM 2009):",
+            font=("Segoe UI", 9, "bold"), fg=BLANCO, bg=NEGRO,
+        ).pack(side="left", padx=(0, 6))
+        for objetivo in SEM_OBJETIVOS:
+            tk.Radiobutton(
+                fila_op, text=objetivo, variable=self._sem_objetivo_var,
+                value=objetivo, command=_pintar,
+                font=("Segoe UI", 9, "bold"), fg=NEON, bg=NEGRO,
+                selectcolor=NEGRO, activebackground=NEGRO,
+                activeforeground=BLANCO, cursor="hand2",
+            ).pack(side="left", padx=(0, 10))
+        ttk.Combobox(
+            fila_op, textvariable=self._sem_nivel_var,
+            values=tuple(SEM_NIVELES_ACSM), state="readonly", width=11,
+            style="Gym.TCombobox",
+        ).pack(side="right")
+        tk.Label(
+            fila_op, text="Nivel del paciente:", font=("Segoe UI", 9),
+            fg=GRIS_TEXTO, bg=NEGRO,
+        ).pack(side="right", padx=(10, 4))
+        lbl_base = tk.Label(ventana, text="", font=("Segoe UI", 9),
+                            fg=NARANJA, bg=NEGRO, wraplength=ancho,
+                            justify="left")
+        lbl_base.pack(anchor="w", padx=12, pady=(0, 4))
+        tabla, _ancho = self._sem_tabla_progresion(ventana, columnas)
+        tabla.pack(fill="x", padx=12, pady=(0, 6))
+        lbl_regla = tk.Label(ventana, text="", font=("Segoe UI", 9),
+                             fg=BLANCO, bg=NEGRO, wraplength=ancho,
+                             justify="left")
+        lbl_regla.pack(anchor="w", padx=12, pady=(0, 4))
+        lbl_modelos = tk.Label(ventana, text="", font=("Segoe UI", 9),
+                               fg=GRIS_TEXTO, bg=NEGRO, wraplength=ancho,
+                               justify="left")
+        lbl_modelos.pack(anchor="w", padx=12, pady=(0, 6))
+
+        def _armar():
+            if not any(info["ejercicios"]
+                       for info in self._sem_datos.values()):
+                self._mensaje(
+                    "La semana está vacía: carga una rutina antes de armar "
+                    "desde 1RM."
+                )
+                return
+            self._sem_armar_desde_1rm(
+                _sem_cfg_objetivo(self._sem_objetivo())["modo"])
+
+        boton_armar = tk.Button(
+            ventana, text="", command=_armar, font=("Impact", 11),
+            fg=NEGRO, bg=NEON, activebackground=NARANJA,
+            activeforeground=BLANCO, relief="flat", padx=12, pady=4,
+            cursor="hand2",
+        )
+        boton_armar.pack(side="left", padx=(12, 6), pady=(0, 10))
+        tk.Button(
+            ventana, text="⏱ DESCANSO DEL OBJETIVO EN SEMANA 1-4",
+            command=self._sem_aplicar_descanso_objetivo,
+            font=("Impact", 11), fg=NEON, bg=GRIS,
+            activebackground=NARANJA, activeforeground=BLANCO,
+            relief="flat", padx=12, pady=4, cursor="hand2",
+        ).pack(side="left", pady=(0, 10))
+        tk.Button(
+            ventana, text="CERRAR", command=ventana.destroy,
+            font=("Impact", 11), fg=BLANCO, bg=GRIS,
+            activebackground=NARANJA, activeforeground=BLANCO,
+            relief="flat", padx=12, pady=4, cursor="hand2",
+        ).pack(side="right", padx=(0, 12), pady=(0, 10))
+
+        # repinta al cambiar el objetivo o el nivel desde cualquier sitio;
+        # las trazas se retiran al cerrar para no apuntar a widgets muertos
+        trazas = [
+            (var, var.trace_add("write", lambda *_a: _pintar()))
+            for var in (self._sem_objetivo_var, self._sem_nivel_var)
+        ]
+
+        def _al_cerrar(evento):
+            if evento.widget is not ventana:
+                return
+            for var, traza in trazas:
+                try:
+                    var.trace_remove("write", traza)
+                except tk.TclError:
+                    pass   # la app entera se está cerrando
+
+        ventana.bind("<Destroy>", _al_cerrar, add="+")
+        _pintar()
+        ventana.update_idletasks()
+        x = max(0, (ventana.winfo_screenwidth()
+                    - ventana.winfo_width()) // 2)
+        y = max(0, (ventana.winfo_screenheight()
+                    - ventana.winfo_height()) // 2)
+        ventana.geometry(f"+{x}+{y}")
+
+    def _sem_aplicar_descanso_objetivo(self):
+        """Pone el descanso entre series que prescribe el ACSM 2009 para
+        el objetivo elegido en los ejercicios de las semanas Semana 1-4
+        que tengan ejercicios (columna «Desc. series»; el resto de la
+        prescripción no se toca)."""
+        objetivo = self._sem_objetivo()
+        nivel = _sem_nivel_valido(self._sem_nivel_var.get())
+        puestos = 0
+        semanas = []
+        for n in (1, 2, 3, 4):
+            datos = self._sem_semanas.get(n)
+            if not datos:
+                continue
+            antes = puestos
+            for dia in DIAS_SEMANA:
+                for ej in datos[dia]["ejercicios"]:
+                    if not ej.get("nombre"):
+                        continue
+                    ej["descanso_series"] = self._sem_descanso_objetivo_para(
+                        objetivo, ej)
+                    puestos += 1
+            if puestos > antes:
+                semanas.append(str(n))
+        if not puestos:
+            self._mensaje(
+                "No hay ejercicios en Semana 1-4: carga una rutina antes "
+                "de poner el descanso del objetivo."
+            )
+            return
+        self._sem_pintar_ejercicios()
+        self._mensaje(
+            f"Descanso del objetivo ({objetivo}, nivel {nivel}): "
+            f"{_sem_cfg_objetivo(objetivo)['descanso'][nivel]} entre "
+            f"series en {puestos} ejercicio(s) de la Semana "
+            f"{semanas[0]} a la {semanas[-1]} (ACSM 2009)."
+        )
+
+    @staticmethod
+    def _sem_descanso_objetivo_para(objetivo, ficha):
+        """Descanso entre series (texto de la columna «Desc. series») del
+        objetivo: 2-3 min en fuerza, 1-2 min en hipertrofia y, en
+        resistencia, menos de 1 min con 10-15 reps y 1-2 min cuando la
+        serie pasa de 15 reps (ACSM 2009)."""
+        if objetivo == "Resistencia":
+            m = re.search(r"\d+", str(ficha.get("repeticiones") or ""))
+            if m and int(m.group()) >= 15:
+                return "60-120"
+        return _sem_cfg_objetivo(objetivo)["descanso_app"]
+
+    @staticmethod
+    def _sem_reps_mas(reps, delta):
+        """Rango o número de reps desplazado +delta ('10-15' → '12-17',
+        '12' → '14', nunca menos de 1); si el texto no es interpretable
+        se queda igual."""
+        texto = str(reps or "").strip()
+        m = re.match(r"^(\d+)\s*-\s*(\d+)$", texto)
+        if m:
+            return "{}-{}".format(
+                max(1, int(m.group(1)) + delta),
+                max(1, int(m.group(2)) + delta))
+        if re.fullmatch(r"\d+", texto):
+            return str(max(1, int(texto) + delta))
+        return texto
 
     def _sem_armar_desde_1rm_dialogo(self):
         """Botón 🏋 ARMAR DESDE 1RM: pregunta cómo progresar (peso,
-        series, ambas o doble) y arma el mesociclo con esa elección."""
+        series, ambas, doble o repeticiones) y arma el mesociclo con esa
+        elección."""
         if not any(info["ejercicios"] for info in self._sem_datos.values()):
             self._mensaje(
                 "La semana está vacía: carga una rutina antes de armar "
@@ -2487,15 +2840,19 @@ class RutinasTab:
 
     def _sem_preguntas_armar(self):
         """Cuestionario del botón 🏋 ARMAR DESDE 1RM, con la base de la
-        bibliografía: cómo progresar (en peso, en series, en ambas o
-        doble progresión) y la regla del nivel — el principiante empieza
-        al 65 % del 1RM con 2-3 RIR (lejos del fallo) y el avanzado con
-        % mayor y menos RIR (0-1). Devuelve "peso", "series", "ambas"
-        o "doble", o None si cancela."""
-        import tkinter as tk
-
+        bibliografía: la regla del nivel — el principiante empieza más
+        lejos del fallo con % menor y el avanzado con % mayor y menos RIR
+        (0-1) —, el OBJETIVO elegido en el panel (Fuerza / Hipertrofia /
+        Resistencia, ACSM 2009), la tabla de cómo queda cada una de las 4
+        semanas con el modo elegido y cómo progresar (en peso, en series,
+        en ambas, doble progresión o en repeticiones; primero y marcado
+        el recomendado del objetivo). Devuelve el modo o None si cancela.
+        """
         nivel = self._sem_nivel_var.get()
         cfg = SEM_NIVELES_ACSM.get(nivel) or SEM_NIVELES_ACSM["Principiante"]
+        objetivo = self._sem_objetivo()
+        cfg_obj = _sem_cfg_objetivo(objetivo)
+        pct_base, _mults = _sem_rampa_nivel(nivel, objetivo)
         dialogo = tk.Toplevel(self.marco)
         dialogo.title("Armar desde 1RM · ¿cómo progresar?")
         dialogo.configure(bg=NEGRO)
@@ -2512,47 +2869,64 @@ class RutinasTab:
         ).pack(anchor="w", padx=14, pady=(12, 2))
         tk.Label(
             dialogo, text=(
-                f"Nivel {nivel}: Semana 1 al {cfg['pct']:g} % del 1RM "
+                f"Nivel {nivel}: Semana 1 al {pct_base:g} % del 1RM "
                 f"con {cfg.get('rir', '2-3')} RIR (repeticiones en "
                 "reserva). El principiante arranca más lejos del fallo "
                 "con % menor; el avanzado con % mayor y menos RIR."),
             font=("Segoe UI", 9), fg=NARANJA, bg=NEGRO,
-            wraplength=470, justify="left",
+            wraplength=740, justify="left",
+        ).pack(anchor="w", padx=14, pady=(0, 4))
+        tk.Label(
+            dialogo, text=f"Objetivo {objetivo} (ACSM 2009): "
+                          f"{cfg_obj['resumen']}.",
+            font=("Segoe UI", 9), fg=NARANJA, bg=NEGRO,
+            wraplength=740, justify="left",
         ).pack(anchor="w", padx=14, pady=(0, 8))
+        tk.Label(
+            dialogo, text="Progresión de cada semana (nivel · objetivo):",
+            font=("Segoe UI", 10, "bold"), fg=BLANCO, bg=NEGRO,
+        ).pack(anchor="w", padx=14, pady=(0, 4))
+        columnas = ("semana", "carga", "series", "reps", "que")
+        tabla, _ancho = self._sem_tabla_progresion(dialogo, columnas)
+        tabla.pack(anchor="w", padx=14, pady=(0, 8))
+
+        def _pintar():
+            for iid in tabla.get_children():
+                tabla.delete(iid)
+            for fila in _sem_filas_progresion(objetivo, nivel, var.get(),
+                                              getattr(self, "_sem_n", 1)):
+                tabla.insert(
+                    "", "end", values=[fila[c] for c in columnas],
+                    tags=("deload",) if fila["n"] == 4 else (),
+                )
+
         tk.Label(
             dialogo, text="¿Cómo progresar en las 4 semanas?",
             font=("Segoe UI", 10, "bold"), fg=BLANCO, bg=NEGRO,
         ).pack(anchor="w", padx=14, pady=(0, 4))
-        var = tk.StringVar(value="peso")
-        for valor, titulo, detalle in (
-            ("peso", "En peso",
-             "Rampa semanal del % del 1RM del nivel (ACSM 2009: "
-             "+2,5 %/+5 %); series y reps quedan igual."),
-            ("series", "En series",
-             "Se agrega 1 serie por semana (progresión de volumen, "
-             "Schoenfeld 2017); el peso queda en el % de la Semana 1 y "
-             "la 4.ª deloading a la mitad de series."),
-            ("ambas", "En ambas (peso y series)",
-             "Sube el peso con la rampa del nivel Y agrega 1 serie por "
-             "semana; deloading en la 4.ª."),
-            ("doble", "Doble progresión",
-             "Semanas 1-2 con el mismo peso subiendo 2 reps (al llegar "
-             "al tope del rango sube el peso); la 3.ª sube un paso y la "
-             "4.ª deloading."),
-        ):
+        recomendado = cfg_obj["modo"]
+        orden = [recomendado] + [m for m in SEM_MODOS_DIALOGO
+                                 if m != recomendado]
+        var = tk.StringVar(value=recomendado)
+        for valor in orden:
+            titulo, detalle = SEM_MODOS_DIALOGO[valor]
+            if valor == recomendado:
+                titulo += "  · recomendado para " + objetivo.lower()
             fila = tk.Frame(dialogo, bg=GRIS_OSCURO)
             fila.pack(fill="x", padx=14, pady=(4, 0))
             tk.Radiobutton(
                 fila, text=titulo, variable=var, value=valor,
+                command=_pintar,
                 font=("Segoe UI", 10, "bold"), fg=NEON, bg=GRIS_OSCURO,
                 selectcolor=NEGRO, activebackground=GRIS_OSCURO,
                 activeforeground=BLANCO, anchor="w",
             ).pack(fill="x")
             tk.Label(
                 fila, text=detalle, font=("Segoe UI", 8),
-                fg=GRIS_TEXTO, bg=GRIS_OSCURO, wraplength=450,
+                fg=GRIS_TEXTO, bg=GRIS_OSCURO, wraplength=720,
                 justify="left",
             ).pack(anchor="w", padx=(24, 2))
+        _pintar()
         eleccion = {"modo": None}
 
         def _armar():
@@ -2584,18 +2958,17 @@ class RutinasTab:
 
     def _sem_armar_desde_1rm(self, modo="peso"):
         """SUSTITUYE los pesos de la semana que se está diseñando por
-        los calculados desde los 1RM guardados del paciente (nivel ACSM
-        2009 con su RIR, limitado por el cuadro 18.8 NSCA) SIN añadir
-        ejercicios (los sin 1RM conservan su peso actual) y GENERA las
-        otras ranuras Semana 1-4 como esa misma semana según el MODO de
-        progresión elegido en el cuestionario: "peso" (rampa semanal del
-        nivel), "series" (+1 serie por semana con peso constante),
-        "ambas" (peso y series) o "doble" (S1-S2 mismo peso con +2 reps
-        y la 3.ª sube un paso); la 4.ª siempre deloading. El nombre de
+        los calculados desde los 1RM guardados del paciente (nivel y
+        OBJETIVO del ACSM 2009 con su RIR, limitado por el cuadro 18.8
+        NSCA) SIN añadir ejercicios (los sin 1RM conservan su peso actual)
+        y GENERA las otras ranuras Semana 1-4 como esa misma semana según
+        el MODO de progresión elegido en el cuestionario: "peso" (rampa
+        semanal del nivel), "series" (+1 serie por semana con peso
+        constante), "ambas" (peso y series), "doble" (S1-S2 mismo peso
+        con +2 reps y la 3.ª sube un paso) o "reps" (+2 reps por semana
+        con la misma carga); la 4.ª siempre deloading. El nombre de
         cada sesión queda con UN solo «· Semana N». Al terminar abre el
         reporte del cálculo por semana."""
-        import calculadora_1rm
-
         if not any(info["ejercicios"] for info in self._sem_datos.values()):
             self._mensaje(
                 "La semana está vacía: carga una rutina antes de armar "
@@ -2603,43 +2976,48 @@ class RutinasTab:
             )
             return
         nivel = self._sem_nivel_var.get()
-        pct_base, mults = _sem_rampa_nivel(nivel)
+        objetivo = self._sem_objetivo()
+        pct_base, mults = _sem_rampa_nivel(nivel, objetivo)
         mapa = self._rm_mapa()
         con_rm, sin_rm = set(), set()
         reporte = {}
 
         def calculo_1rm(ficha):
-            """(pct, rm) desde el 1RM guardado del ejercicio, o None si
-            no tiene 1RM o sus repeticiones no son interpretables
-            (cuadro 18.8 NSCA)."""
+            """(pct, rm) desde el 1RM guardado del ejercicio — % de la
+            Semana 1 del nivel y el objetivo (ACSM 2009, limitado por el
+            cuadro 18.8 NSCA) —, o None si no tiene 1RM o sus
+            repeticiones no son interpretables."""
             nombre = _normalizar(ficha.get("nombre"))
             rm = mapa.get(nombre)
-            pct_cuadro = calculadora_1rm.pct_para_reps(
-                ficha.get("repeticiones"))
-            if not (rm and pct_cuadro):
+            pct = _sem_pct_reps(ficha.get("repeticiones"), nivel, objetivo)
+            if not (rm and pct):
                 return None
-            return min(float(pct_base), pct_cuadro), rm
+            return pct, rm
 
         def mult_peso(n):
             """multiplicador de peso de la semana n según el modo."""
-            if modo in ("peso", "ambas"):
-                return mults[n - 1]
-            if modo == "doble":
-                # S1-S2 en el % base (mismo peso, +2 reps), la 3.ª un
-                # paso más y la 4.ª deloading
-                if n == 4:
-                    return mults[3]
-                return mults[1] if n == 3 else 1.0
-            return 1.0 if n < 4 else CIC_DELOAD_PESO      # series
+            return _sem_mult_peso(modo, mults, n)
 
         def series_n(series_base, n):
             """series de la semana n: +1 por semana en los modos de
-            volumen y deloading a la mitad en la 4.ª; igual en peso/doble."""
-            if modo not in ("series", "ambas") or n == n_actual:
+            volumen (series/ambas) y deloading a la mitad en la 4.ª en
+            los modos de volumen y en reps; sin cambio en peso/doble (la
+            4.ª de esos modos solo baja la carga)."""
+            if modo not in ("series", "ambas", "reps") or n == n_actual:
                 return series_base
             if n == 4:
                 return max(1, round(series_base * CIC_DELOAD_SERIES))
+            if modo == "reps":
+                return series_base
             return max(1, series_base + (n - n_actual))
+
+        def reps_n(reps_base, n):
+            """reps de la semana n: en el modo "reps" +2 por semana de
+            distancia a la base y el rango base en el deload; sin cambio
+            en los otros modos."""
+            if modo != "reps" or n == 4:
+                return str(reps_base or "")
+            return self._sem_reps_mas(reps_base, 2 * (n - n_actual))
 
         # 1) SUSTITUYE los pesos de la semana diseñada en su ranura
         n_actual = getattr(self, "_sem_n", 1)
@@ -2670,6 +3048,10 @@ class RutinasTab:
                             entrada["series"] = " · ".join(
                                 str(series_n(base_s, nx))
                                 for nx in (1, 2, 3, 4))
+                    if "reps_sem" not in entrada and modo == "reps":
+                        entrada["reps_sem"] = " · ".join(
+                            reps_n(ficha.get("repeticiones"), nx)
+                            for nx in (1, 2, 3, 4))
                 elif nombre:
                     sin_rm.add(nombre)
 
@@ -2716,6 +3098,10 @@ class RutinasTab:
                         # doble progresión: sube 2 reps con el mismo peso
                         ficha["repeticiones"] = str(
                             int(ficha["repeticiones"]) + 2)
+                    if modo == "reps":
+                        # progresión de volumen: +2 reps por semana
+                        ficha["repeticiones"] = reps_n(
+                            ficha.get("repeticiones"), n)
                     datos[dia]["ejercicios"].append(ficha)
             semanas[n] = datos
         self._sem_semanas = semanas
@@ -2725,21 +3111,22 @@ class RutinasTab:
         detalle = ""
         if con_rm:
             detalle = (f" Pesos desde el 1RM en {len(con_rm)} ejercicio(s) "
-                       f"({SEM_NIVELES_ACSM[nivel]['base']}).")
+                       f"({_sem_base_objetivo(objetivo, nivel)}).")
         if sin_rm:
             detalle += (" Sin 1RM (se conserva su peso): " + ", ".join(
                 sorted(sin_rm)[:5]) + ("…" if len(sin_rm) > 5 else "")
                 + ". Regístralos con la calculadora 1RM.")
         self._mensaje(
-            f"Mesociclo armado desde 1RM (nivel {nivel}: S1 al "
-            f"{pct_base:g} % con {SEM_NIVELES_ACSM[nivel].get('rir', '2-3')} "
-            f"RIR) — progresión {SEM_MODOS_PROGRESION.get(modo, modo)}."
+            f"Mesociclo armado desde 1RM (nivel {nivel} · objetivo "
+            f"{objetivo}: S1 al {pct_base:g} % con "
+            f"{SEM_NIVELES_ACSM[nivel].get('rir', '2-3')} RIR) — progresión "
+            f"{SEM_MODOS_PROGRESION.get(modo, modo)}."
             + detalle
         )
         if reporte:
             filas = list(reporte.values())
             filas.sort(key=lambda r: (-(r["rm"] or 0), r["nombre"] or ""))
-            self._sem_reporte_pesos(filas, nivel, modo)
+            self._sem_reporte_pesos(filas, nivel, modo, objetivo)
 
     def _sem_abrir_1rm_fila(self):
         """Calculadora de 1RM preseleccionada con el ejercicio de la fila
@@ -2764,7 +3151,9 @@ class RutinasTab:
         # con su 1RM guardado si ya existe, para el panel del diálogo
         ejercicios_rutina = self._sem_ejercicios_cargada()
         nivel = self._sem_nivel_var.get()
-        nivel_info = f"Nivel {nivel}: {SEM_NIVELES_ACSM[nivel]['base']}"
+        objetivo = self._sem_objetivo()
+        nivel_info = (f"Nivel {nivel} · Objetivo {objetivo}: "
+                      f"{_sem_base_objetivo(objetivo, nivel)}")
         resultado = calculadora_1rm.abrir_dialogo_1rm(
             self.marco, self.app, ejercicio=ejercicio,
             al_guardar=self._sem_aplicar_rm_guardado,
@@ -2789,14 +3178,15 @@ class RutinasTab:
             self._mensaje(activo)
             return
         nivel = self._sem_nivel_var.get()
-        pct = _sem_pct_reps(ej.get("repeticiones"), nivel)
+        objetivo = self._sem_objetivo()
+        pct = _sem_pct_reps(ej.get("repeticiones"), nivel, objetivo)
         if not pct:
             self._mensaje(
                 activo + " (la fila no tiene repeticiones "
                 "interpretables para el % del 1RM)."
             )
             return
-        _pct_base, mults = _sem_rampa_nivel(nivel)
+        _pct_base, mults = _sem_rampa_nivel(nivel, objetivo)
         peso = _discos_2_5(
             resultado["resultado"] * pct / 100.0 * mults[self._sem_n - 1])
         ej["peso"] = f"{peso:g} kg"
@@ -2804,7 +3194,8 @@ class RutinasTab:
         self._mensaje(
             f"{ej.get('nombre')}: 1RM {resultado['resultado']:g} kg × "
             f"{pct:g} % para {ej.get('repeticiones')} reps → "
-            f"{ej['peso']} en la Semana {self._sem_n} (nivel {nivel}; "
+            f"{ej['peso']} en la Semana {self._sem_n} (nivel {nivel} · "
+            f"objetivo {objetivo}; "
             "al GUARDAR se aplica a las 4 semanas con deloading)."
         )
 
@@ -6775,31 +7166,396 @@ SEM_MODOS_PROGRESION = {
              "semanal)",
     "doble": "doble progresión (S1-S2 mismo peso con +2 reps; la 3.ª "
              "sube un paso de peso)",
+    "reps": "en repeticiones (+2 reps por semana con la misma carga; "
+            "la 4.ª deloading)",
+}
+
+# Título y detalle de cada modo en el cuestionario de ARMAR DESDE 1RM
+SEM_MODOS_DIALOGO = {
+    "peso": ("En peso",
+             "Rampa semanal del % del 1RM del nivel (ACSM 2009: "
+             "+2,5 %/+5 %); series y reps quedan igual."),
+    "series": ("En series",
+               "Se agrega 1 serie por semana (progresión de volumen, "
+               "Schoenfeld 2017); el peso queda en el % de la Semana 1 y "
+               "la 4.ª deloading a la mitad de series."),
+    "ambas": ("En ambas (peso y series)",
+              "Sube el peso con la rampa del nivel Y agrega 1 serie por "
+              "semana; deloading en la 4.ª."),
+    "doble": ("Doble progresión",
+              "Semanas 1-2 con el mismo peso subiendo 2 reps (al llegar "
+              "al tope del rango sube el peso); la 3.ª sube un paso y la "
+              "4.ª deloading."),
+    "reps": ("En repeticiones",
+             "+2 reps por semana con la misma carga (progresión de "
+             "volumen de la resistencia muscular, ACSM 2009); la 4.ª "
+             "deloading."),
+}
+
+# ----------------------------------------------------------------------
+# Progresión de cada semana por OBJETIVO (pedido del autor: «opciones
+# de progresión para cada semana según si son para fuerza, hipertrofia o
+# resistencia»). Base: ACSM 2009, Position Stand «Progression Models in
+# Resistance Training for Healthy Adults», Med Sci Sports Exerc
+# 41(3):687-708 (el PDF que acompaña a la app): cuadro 2 y las secciones
+# «Program design recommendations» de cada objetivo. Hipertrofia conserva
+# los valores que siempre usó la app (SEM_NIVELES_ACSM): es el objetivo
+# por defecto y con él nada cambia.
+#   pct : % del 1RM de la Semana 1 por nivel, limitado por el cuadro
+#         18.8 del NSCA para las reps del ejercicio (_sem_pct_reps).
+#   paso: incremento semanal compuesto (regla 2-10 % del ACSM, cat. B:
+#         menor en principiantes y musculatura pequeña, mayor en
+#         avanzados y musculatura grande). En resistencia la carga no
+#         sube: progresa el volumen (repeticiones y series).
+#   modo: progresión recomendada del objetivo para ARMAR DESDE 1RM.
+#   volumen: cómo progresa el volumen en el armado del menú 1RM
+#         (_sem_armar_mesociclo_1rm): "series" (+1 serie en la 3.ª),
+#         "reps" (+2 reps por semana) o "igual" (la intensidad manda).
+# ----------------------------------------------------------------------
+SEM_OBJETIVOS = ("Fuerza", "Hipertrofia", "Resistencia")
+SEM_OBJETIVO_DEFECTO = "Hipertrofia"
+
+# Columnas de la tabla de progresión semanal: texto del encabezado, ancho
+# y alineación (los textos de las celdas caben en una línea: el Treeview
+# no parte líneas)
+SEM_COLUMNAS_PROGRESION = {
+    "semana": ("Semana", 110, "w"),
+    "carga": ("Carga (% 1RM)", 190, "w"),
+    "series": ("Series", 110, "center"),
+    "reps": ("Reps", 100, "center"),
+    "descanso": ("Descanso entre series", 245, "w"),
+    "velocidad": ("Velocidad", 230, "w"),
+    "que": ("Qué progresa", 290, "w"),
+}
+
+SEM_OBJETIVOS_ACSM = {
+    "Fuerza": {
+        # cat. A: novato-intermedio 60-70 % del 1RM con 8-12 reps;
+        # avanzados ciclos de 80-100 %
+        "pct": {"Principiante": 65, "Intermedio": 70, "Avanzado": 85},
+        "paso": {"Principiante": 1.025, "Intermedio": 1.05, "Avanzado": 1.05},
+        "modo": "peso",
+        "volumen": "igual",
+        "carga": {"Principiante": "60-70 % 1RM", "Intermedio": "60-70 % 1RM",
+                  "Avanzado": "80-100 % 1RM"},
+        "base": {
+            "Principiante": "65 % = ACSM 2009: 60-70 % del 1RM con 8-12 "
+                            "reps en principiantes/intermedios (punto "
+                            "medio); +2,5 % semanal (regla 2-10 %, menor "
+                            "en principiantes)",
+            "Intermedio": "70 % = ACSM 2009: 60-70 % del 1RM con 8-12 "
+                          "reps (tope del rango; 80 % si el ejercicio es "
+                          "de 6 reps o menos); +5 % semanal (regla 2-10 %)",
+            "Avanzado": "85 % = ACSM 2009: ciclos de 80-100 % del 1RM "
+                        "(mayor efecto en atletas); +5 % semanal "
+                        "(regla 2-10 %)",
+        },
+        "reps": {"Principiante": "8-12", "Intermedio": "8-12",
+                 "Avanzado": "1-6 (énfasis en cargas pesadas)"},
+        "series": {"Principiante": "1-3",
+                   "Intermedio": "múltiples, con variación sistemática",
+                   "Avanzado": "múltiples, con variación sistemática"},
+        "descanso": {
+            n: "2-3 min base · 1-2 min asistencia"
+            for n in SEM_NIVELES_ACSM
+        },
+        "descanso_app": "120-180",
+        "velocidad": {
+            "Principiante": "lenta y moderada",
+            "Intermedio": "moderada (1-2 s conc · 1-2 s exc)",
+            "Avanzado": "lenta no intencional → rápida",
+        },
+        "frecuencia": {"Principiante": "2-3 d/sem · cuerpo completo",
+                       "Intermedio": "3-4 d/sem", "Avanzado": "4-6 d/sem"},
+        "resumen": "60-70 % 1RM (avanzados 80-100 %) · 8-12 reps · "
+                   "descanso 2-3 min · la carga sube 2,5-5 % por semana "
+                   "(regla 2-10 %)",
+        "resumen_corto": "60-70 % · 8-12 reps · 2-3 min",
+        "regla": "Regla de progresión del ACSM 2009 (cat. B): al "
+                 "completar 1-2 repeticiones por encima de las objetivo "
+                 "con la carga actual en DOS sesiones consecutivas, "
+                 "subir la carga 2-10 % (menos en ejercicios de "
+                 "musculatura pequeña, más en los grandes). El novato "
+                 "empieza con 1-3 series; intermedio y avanzado trabajan "
+                 "con series múltiples variando volumen e intensidad de "
+                 "forma sistemática, sin aumentar el volumen de golpe "
+                 "(cat. A).",
+        "modelos": "Modelos del ACSM 2009: periodización LINEAL o "
+                   "clásica (mucho volumen y poca intensidad al inicio; "
+                   "el volumen baja y la intensidad sube con las "
+                   "semanas), superior al entrenamiento no periodizado "
+                   "para la fuerza máxima, y ONDULANTE (rota cargas "
+                   "pesadas, medias y ligeras, p. ej. 3-5, 8-10 y 12-15 "
+                   "RM, dentro del ciclo).",
+    },
+    "Hipertrofia": {
+        # los valores de siempre de la app (cat. A: 70-85 % del 1RM con
+        # 8-12 reps y 1-3 series en novatos/intermedios; avanzados
+        # 70-100 %, 1-12 reps y 3-6 series con mayoría de 6-12 RM)
+        "pct": {n: c["pct"] for n, c in SEM_NIVELES_ACSM.items()},
+        "paso": {n: c["paso"] for n, c in SEM_NIVELES_ACSM.items()},
+        "base": {n: c["base"] for n, c in SEM_NIVELES_ACSM.items()},
+        "modo": "peso",
+        "volumen": "series",
+        "carga": {"Principiante": "70-85 % 1RM", "Intermedio": "70-85 % 1RM",
+                  "Avanzado": "70-100 % 1RM"},
+        "reps": {"Principiante": "8-12", "Intermedio": "8-12",
+                 "Avanzado": "1-12 (mayoría 6-12 RM)"},
+        "series": {"Principiante": "1-3", "Intermedio": "1-3",
+                   "Avanzado": "3-6"},
+        "descanso": {
+            "Principiante": "1-2 min",
+            "Intermedio": "1-2 min",
+            "Avanzado": "2-3 min pesados · 1-2 min resto",
+        },
+        "descanso_app": "60-120",
+        "velocidad": {
+            "Principiante": "lenta a moderada",
+            "Intermedio": "lenta a moderada",
+            "Avanzado": "lenta, moderada o rápida",
+        },
+        "frecuencia": {
+            "Principiante": "2-3 d/sem · cuerpo completo",
+            "Intermedio": "2-3 cuerpo completo o 4 (superior/inferior)",
+            "Avanzado": "4-6 d/sem · rutinas divididas",
+        },
+        "resumen": "70-85 % 1RM · 8-12 reps · descanso 1-2 min · series "
+                   "múltiples; la carga sube 2,5-5 % por semana",
+        "resumen_corto": "70-85 % · 8-12 reps · 1-2 min",
+        "regla": "Regla de progresión del ACSM 2009: series múltiples "
+                 "(volumen moderado a alto) con 70-85 % del 1RM y 8-12 "
+                 "reps y descansos de 1-2 min (cat. A y C); a largo plazo "
+                 "hace falta aumentar el volumen poco a poco para seguir "
+                 "progresando. Avanzados: 70-100 % del 1RM, 1-12 reps en "
+                 "3-6 series periodizadas, con la mayoría del trabajo en "
+                 "6-12 RM (cat. C).",
+        "modelos": "Modelos del ACSM 2009: para hipertrofia conviene "
+                   "combinar el trabajo de fuerza (carga mecánica) con el "
+                   "de hipertrofia (carga moderada, reps altas y "
+                   "descansos cortos); la variación sistemática de "
+                   "volumen e intensidad (lineal u ondulante) es lo más "
+                   "eficaz a largo plazo.",
+    },
+    "Resistencia": {
+        # resistencia muscular local: cargas ligeras a moderadas
+        # (40-60 % del 1RM) con reps altas (≥15) y descansos ≤90 s; el
+        # nivel cambia el VOLUMEN (10-15 reps novato/intermedio; 10-25 o
+        # más en avanzado, cat. A y C), no la carga
+        "pct": {"Principiante": 50, "Intermedio": 60, "Avanzado": 60},
+        "paso": {"Principiante": 1.00, "Intermedio": 1.00, "Avanzado": 1.00},
+        "modo": "reps",
+        "volumen": "reps",
+        "carga": {"Principiante": "40-60 % 1RM", "Intermedio": "40-60 % 1RM",
+                  "Avanzado": "40-60 % 1RM"},
+        "base": {
+            "Principiante": "50 % = ACSM 2009: punto medio de 40-60 % del "
+                            "1RM (carga ligera a moderada con 15 reps o "
+                            "más y descansos ≤90 s); la carga no sube, "
+                            "progresa el volumen (10-15 reps)",
+            "Intermedio": "60 % = ACSM 2009: tope de 40-60 % del 1RM; la "
+                          "carga no sube, progresa el volumen (10-15 reps "
+                          "en series múltiples)",
+            "Avanzado": "60 % = ACSM 2009: tope de 40-60 % del 1RM; la "
+                        "carga no sube, progresa el volumen (10-25 reps o "
+                        "más, mayor volumen con intensidades ligeras)",
+        },
+        "reps": {"Principiante": "10-15", "Intermedio": "10-15",
+                 "Avanzado": "10-25 o más"},
+        "series": {"Principiante": "múltiples (volumen moderado a alto)",
+                   "Intermedio": "múltiples (volumen moderado a alto)",
+                   "Avanzado": "múltiples (mayor volumen total)"},
+        "descanso": {
+            n: "<1 min (10-15 reps) · 1-2 min (15+)"
+            for n in SEM_NIVELES_ACSM
+        },
+        "descanso_app": "30-60",
+        "velocidad": {
+            n: "lenta (10-15 reps) · mod.-rápida (15+)"
+            for n in SEM_NIVELES_ACSM
+        },
+        "frecuencia": {
+            "Principiante": "2-3 d/sem · cuerpo completo",
+            "Intermedio": "3 cuerpo completo o 4 (superior/inferior)",
+            "Avanzado": "4-6 d/sem · rutinas divididas",
+        },
+        "resumen": "carga ligera 40-60 % 1RM · 10-15 reps (15-25 o más) · "
+                   "descansos de menos de 1-2 min · progresa el volumen, "
+                   "no la carga",
+        "resumen_corto": "40-60 % · 10-25 reps · <1-2 min",
+        "regla": "Regla de progresión del ACSM 2009: cargas ligeras con "
+                 "repeticiones altas (15-25 o más) y descansos cortos "
+                 "(≤90 s) son lo más eficaz; avanzados: varias "
+                 "estrategias de carga en series múltiples (10-25 reps o "
+                 "más) periodizadas hacia un mayor volumen con "
+                 "intensidades ligeras (cat. C). Se progresa subiendo "
+                 "repeticiones y series o acortando los descansos, no la "
+                 "carga.",
+        "modelos": "Modelos del ACSM 2009: la periodización LINEAL "
+                   "INVERSA (toda la intensidad y poco volumen al inicio; "
+                   "la intensidad baja y el volumen sube) fue superior a "
+                   "los otros modelos para la resistencia muscular local "
+                   "(Rhea et al. 2003); el entrenamiento en CIRCUITO "
+                   "(descanso mínimo entre estaciones) también la "
+                   "aumenta.",
+    },
 }
 
 
-def _sem_rampa_nivel(nivel):
+def _sem_cfg_objetivo(objetivo=None):
+    """Prescripción ACSM 2009 del objetivo (Fuerza / Hipertrofia /
+    Resistencia); sin objetivo válido, la de Hipertrofia (los valores de
+    siempre de la app)."""
+    cfg = SEM_OBJETIVOS_ACSM.get(objetivo)
+    return cfg or SEM_OBJETIVOS_ACSM[SEM_OBJETIVO_DEFECTO]
+
+
+def _sem_nivel_valido(nivel):
+    return nivel if nivel in SEM_NIVELES_ACSM else "Principiante"
+
+
+def _sem_base_objetivo(objetivo, nivel):
+    """Texto bibliográfico del % de la Semana 1 para el objetivo y el
+    nivel (el que va en mensajes, reportes y la calculadora de 1RM)."""
+    cfg = _sem_cfg_objetivo(objetivo)
+    return cfg["base"][_sem_nivel_valido(nivel)]
+
+
+def _sem_pct_texto(valor):
+    """% con coma decimal y sin ceros sobrantes (66.625 → '66,6',
+    70.0 → '70')."""
+    texto = "%.1f" % float(valor)
+    if texto.endswith("0"):
+        texto = texto[:-1]
+    if texto.endswith("."):
+        texto = texto[:-1]
+    return texto.replace(".", ",")
+
+
+def _sem_rampa_nivel(nivel, objetivo=None):
     """(pct_semana1_base, (mult_s1, mult_s2, mult_s3, mult_s4_deload))
-    del nivel elegido: la Semana 1 parte del % base del nivel, las
-    semanas de carga suben el paso semanal compuesto y la 4.ª es
+    del nivel elegido y del OBJETIVO (Fuerza / Hipertrofia / Resistencia;
+    sin objetivo, Hipertrofia): la Semana 1 parte del % base del nivel,
+    las semanas de carga suben el paso semanal compuesto y la 4.ª es
     deloading (CIC_DELOAD_PESO)."""
-    cfg = SEM_NIVELES_ACSM.get(nivel) or SEM_NIVELES_ACSM["Principiante"]
-    return cfg["pct"], (1.00, cfg["paso"], cfg["paso"] ** 2,
-                        CIC_DELOAD_PESO)
+    nivel = _sem_nivel_valido(nivel)
+    cfg = _sem_cfg_objetivo(objetivo)
+    paso = cfg["paso"][nivel]
+    return cfg["pct"][nivel], (1.00, paso, paso ** 2, CIC_DELOAD_PESO)
 
 
-def _sem_pct_reps(reps, nivel="Principiante"):
-    """% del 1RM para la Semana 1 según el nivel del paciente, limitado
-    por el cuadro 18.8 del NSCA para las repeticiones del ejercicio
-    (nunca mayor): min(% nivel, % cuadro). None si las repeticiones no
-    son interpretables."""
+def _sem_pct_reps(reps, nivel="Principiante", objetivo=None):
+    """% del 1RM para la Semana 1 según el nivel del paciente y el
+    objetivo, limitado por el cuadro 18.8 del NSCA para las
+    repeticiones del ejercicio (nunca mayor): min(% nivel, % cuadro).
+    Fuerza: en intermedios y avanzados un ejercicio de 6 reps o menos
+    (fuerza pesada) entra al rango de avanzados del ACSM 2009 (80-100 %
+    del 1RM), nunca por debajo del 80 %. None si las repeticiones no son
+    interpretables."""
     import calculadora_1rm
 
-    pct_nivel, _mults = _sem_rampa_nivel(nivel)
+    nivel = _sem_nivel_valido(nivel)
+    pct_nivel, _mults = _sem_rampa_nivel(nivel, objetivo)
     pct_cuadro = calculadora_1rm.pct_para_reps(reps)
     if pct_cuadro is None:
         return None
+    m = re.search(r"\d+", str(reps or ""))
+    if (objetivo == "Fuerza" and nivel != "Principiante" and m
+            and int(m.group()) <= 6):
+        pct_nivel = max(float(pct_nivel), 80.0)
     return min(float(pct_nivel), pct_cuadro)
+
+
+def _sem_mult_peso(modo, mults, n):
+    """Multiplicador de peso de la semana n (1-4) según el modo de armado:
+    rampa completa en peso/ambas, un paso en la 3.ª en doble progresión
+    (S1-S2 con el mismo peso), carga fija en series/reps y deloading
+    (CIC_DELOAD_PESO) en la 4.ª en todos. Lo comparten la tabla de
+    progresión y el armado desde 1RM para que no discrepen."""
+    if n == 4:
+        return mults[3]
+    if modo in ("peso", "ambas"):
+        return mults[n - 1]
+    if modo == "doble":
+        return mults[1] if n == 3 else 1.0
+    return 1.0
+
+
+def _sem_filas_progresion(objetivo, nivel, modo=None, n_actual=1):
+    """Una fila por semana del mesociclo (Semana 1-4) con la progresión
+    del `objetivo` para el `nivel` y el `modo` de armado: carga, series,
+    reps y qué progresa cada semana (lo que pintan la ventana de
+    progresión semanal y el cuestionario de ARMAR DESDE 1RM). `n_actual`
+    es la semana que se está diseñando: la base desde la que cuentan
+    los cambios."""
+    nivel = _sem_nivel_valido(nivel)
+    cfg = _sem_cfg_objetivo(objetivo)
+    objetivo = objetivo if objetivo in SEM_OBJETIVOS_ACSM else SEM_OBJETIVO_DEFECTO
+    modo = modo if modo in SEM_MODOS_PROGRESION else cfg["modo"]
+    pct_base, mults = _sem_rampa_nivel(nivel, objetivo)
+    paso = (mults[1] - 1.0) * 100
+    carga_fija = abs(mults[1] - 1.0) < 1e-9
+    zona = cfg["carga"][nivel]
+    filas = []
+    for n in (1, 2, 3, 4):
+        fila = {
+            "n": n,
+            "descanso": cfg["descanso"][nivel],
+            "velocidad": cfg["velocidad"][nivel],
+        }
+        if n == 4:
+            # la 4.ª es deloading: baja la carga un 10 % siempre, y las
+            # series van a la mitad solo en los modos de volumen (así lo
+            # hace el armado desde 1RM en cada modo)
+            mitad = modo in ("series", "ambas", "reps")
+            fila.update(
+                semana="Semana 4 · deload",
+                carga=f"{zona} · −10 %",
+                series="mitad de series" if mitad else "las de la rutina",
+                reps="rango base",
+                que="Deload: carga −10 %" + (" · mitad de series"
+                                             if mitad else ""),
+            )
+            filas.append(fila)
+            continue
+        delta = n - n_actual
+        pct_n = pct_base * _sem_mult_peso(modo, mults, n)
+        fila["semana"] = f"Semana {n}" + (" · base" if delta == 0 else "")
+        sube = (pct_n / pct_base - 1.0) * 100
+        if carga_fija or abs(sube) < 0.05:
+            fila["carga"] = (f"{zona} · {_sem_pct_texto(pct_n)} %"
+                             + (" (fija)" if carga_fija else ""))
+        else:
+            fila["carga"] = (f"{zona} · {_sem_pct_texto(pct_n)} % "
+                             f"(+{_sem_pct_texto(sube)} %)")
+        if modo in ("series", "ambas") and delta:
+            fila["series"] = f"{delta:+d} serie" + ("s" if abs(delta) > 1 else "")
+        else:
+            fila["series"] = "las de la rutina"
+        if modo == "reps" and delta:
+            fila["reps"] = f"{2 * delta:+d} reps"
+        elif modo == "doble" and n == 2:
+            fila["reps"] = "+2 reps"
+        else:
+            fila["reps"] = "las de la rutina"
+        if delta == 0:
+            fila["que"] = f"Semana base ({objetivo.lower()})"
+        elif modo == "peso":
+            fila["que"] = (f"+{_sem_pct_texto(paso)} % de carga · "
+                           "volumen igual")
+        elif modo == "series":
+            fila["que"] = "+1 serie por semana · mismo peso"
+        elif modo == "ambas":
+            fila["que"] = (f"+{_sem_pct_texto(paso)} % de carga "
+                           "y +1 serie")
+        elif modo == "doble":
+            fila["que"] = ("Mismo peso · +2 reps en el rango"
+                           if n == 2 else
+                           f"Tope del rango: +{_sem_pct_texto(paso)} % "
+                           "de carga")
+        else:   # reps
+            fila["que"] = "+2 reps por semana · misma carga"
+        filas.append(fila)
+    return filas
 
 
 _SESION_SEMANA_RE = re.compile(

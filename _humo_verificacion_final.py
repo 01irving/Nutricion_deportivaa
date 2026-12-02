@@ -21,6 +21,21 @@ Y lo nuevo de la sesión del 19 (1RM → pesos de la rutina semanal):
     tiene peso manual (y respeta el manual), con nota nueva en CIC_NOTAS;
   - APLICAR MESOCICLO: las semanas EDITADAS de las ranuras Semana 1-4
     al paciente (Semana 1 como rutina activa y las 4 al historial).
+Y lo nuevo (2 dic): progresión de cada semana por OBJETIVO (ACSM 2009,
+Position Stand «Progression Models in Resistance Training for Healthy
+Adults»; pedido del autor: «opciones de progresión para cada semana
+según si son para fuerza, hipertrofia o resistencia»):
+  - selector Objetivo (Fuerza / Hipertrofia / Resistencia) y botón
+    📈 PROGRESIÓN SEMANAL en el panel de la rutina semanal, con la fila
+    nueva cabiendo en la ventana de 960 px;
+  - rampa y % del 1RM por objetivo y nivel (Hipertrofia = los valores de
+    siempre; Fuerza sube la carga; Resistencia la mantiene);
+  - tabla Semana 1-4 por objetivo y modo, ventana de progresión con
+    radio/nivel en vivo y retirada de trazas al cerrar;
+  - armado desde 1RM por objetivo (nuevo modo "reps"), armar mesociclo
+    con el volumen del objetivo, pesos desde 1RM y 1RM guardado;
+  - descanso entre series del objetivo y cuestionario ARMAR con la
+    tabla, 5 modos y el recomendado del objetivo primero.
 """
 import json
 import os
@@ -44,7 +59,9 @@ import calculadora_1rm  # noqa: E402
 import rutinas_tab  # noqa: E402
 from rutinas_tab import (  # noqa: E402
     CIC_BASE_MODEO, CIC_DELOAD_PESO, CIC_DELOAD_SERIES, CIC_MODOS,
-    CIC_SECUENCIAS, DIAS_SEMANA, PLANTILLAS_SEMANA, _discos_2_5,
+    CIC_SECUENCIAS, DIAS_SEMANA, PLANTILLAS_SEMANA, SEM_NIVELES_ACSM,
+    SEM_OBJETIVOS, SEM_OBJETIVOS_ACSM, _discos_2_5, _sem_filas_progresion,
+    _sem_mult_peso, _sem_pct_reps, _sem_rampa_nivel,
 )
 
 raiz = tk.Tk()
@@ -787,9 +804,9 @@ tk.Toplevel.wait_window = _wait_preguntas
 _modo = rt._sem_preguntas_armar()
 raiz.update()
 tk.Toplevel.wait_window = _tk_wait_preg
-chequear("armar 1RM: cuestionario de progresión (4 opciones) devuelve "
+chequear("armar 1RM: cuestionario de progresión (5 opciones) devuelve "
          "el modo elegido (ambas)",
-         _modo == "ambas" and _modos.get("radios") == 4)
+         _modo == "ambas" and _modos.get("radios") == 5)
 # modo series: peso constante y +1 serie por semana (S4 deloading)
 rt._sem_armar_desde_1rm("series")
 raiz.update()
@@ -839,6 +856,587 @@ chequear("aplicar 1RM: 'Mesociclo' con ranuras 2-4 vacías las arma desde 1RM",
              for d in rt._sem_semanas[n].values()) for n in (1, 2, 3, 4))
          and _ficha_semana(1, "bench")["peso"] == "90 kg"
          and "Mesociclo armado" in rt.lbl_estado.cget("text"))
+
+# 7i) Progresión de cada semana por OBJETIVO (ACSM 2009, Position Stand
+# «Progression Models in Resistance Training for Healthy Adults»; pedido
+# del autor: «opciones de progresión para cada semana según si son para
+# fuerza, hipertrofia o resistencia»): selector y botón en el panel,
+# rampa y % por objetivo, tabla Semana 1-4, ventana, armado desde 1RM,
+# descanso del objetivo y cuestionario ARMAR
+_niveles = tuple(SEM_NIVELES_ACSM)
+
+
+def _treeviews_de(widget):
+    salida = []
+    for hijo in widget.winfo_children():
+        if isinstance(hijo, ttk.Treeview):
+            salida.append(hijo)
+        salida.extend(_treeviews_de(hijo))
+    return salida
+
+
+def _textos_de(widget):
+    """Textos de etiquetas y radios del widget y sus hijos."""
+    salida = []
+    for hijo in widget.winfo_children():
+        if isinstance(hijo, (tk.Label, tk.Radiobutton)):
+            salida.append(str(hijo.cget("text")))
+        salida.extend(_textos_de(hijo))
+    return salida
+
+
+def _cerrar_ventanas(prefijo):
+    for w in list(rt.marco.winfo_children()):
+        if (isinstance(w, tk.Toplevel)
+                and str(w.title()).startswith(prefijo)):
+            w.destroy()
+
+
+chequear("objetivo: 3 objetivos (Fuerza · Hipertrofia · Resistencia) con "
+         "su prescripción por nivel",
+         SEM_OBJETIVOS == ("Fuerza", "Hipertrofia", "Resistencia")
+         and tuple(SEM_OBJETIVOS_ACSM) == SEM_OBJETIVOS
+         and all(set(SEM_OBJETIVOS_ACSM[o][c]) == set(_niveles)
+                 and all(SEM_OBJETIVOS_ACSM[o][c][n]
+                         for n in _niveles)
+                 for o in SEM_OBJETIVOS
+                 for c in ("pct", "paso", "carga", "base", "reps",
+                           "series", "descanso", "velocidad", "frecuencia"))
+         and all(SEM_OBJETIVOS_ACSM[o]["regla"]
+                 and SEM_OBJETIVOS_ACSM[o]["modelos"]
+                 and SEM_OBJETIVOS_ACSM[o]["resumen"]
+                 for o in SEM_OBJETIVOS))
+chequear("objetivo: Hipertrofia conserva la rampa de siempre en los 3 "
+         "niveles (y sin objetivo, la misma)",
+         all(_sem_rampa_nivel(n, "Hipertrofia") == _sem_rampa_nivel(n)
+             == (SEM_NIVELES_ACSM[n]["pct"],
+                 (1.0, SEM_NIVELES_ACSM[n]["paso"],
+                  SEM_NIVELES_ACSM[n]["paso"] ** 2, CIC_DELOAD_PESO))
+             for n in _niveles))
+chequear("objetivo: Fuerza 65/70/85 % con paso 2,5/5/5 %; Resistencia "
+         "50/60/60 % con la carga fija",
+         [_sem_rampa_nivel(n, "Fuerza") for n in _niveles]
+         == [(65, (1.0, 1.025, 1.025 ** 2, CIC_DELOAD_PESO)),
+             (70, (1.0, 1.05, 1.05 ** 2, CIC_DELOAD_PESO)),
+             (85, (1.0, 1.05, 1.05 ** 2, CIC_DELOAD_PESO))]
+         and [_sem_rampa_nivel(n, "Resistencia") for n in _niveles]
+         == [(50, (1.0, 1.0, 1.0, CIC_DELOAD_PESO)),
+             (60, (1.0, 1.0, 1.0, CIC_DELOAD_PESO)),
+             (60, (1.0, 1.0, 1.0, CIC_DELOAD_PESO))])
+chequear("objetivo: % por reps — Fuerza 70 % (intermedio), 80 % si el "
+         "ejercicio es de 6 reps o menos, 65 % en principiantes",
+         _sem_pct_reps("8-12", "Intermedio", "Fuerza") == 70
+         and _sem_pct_reps("4-6", "Intermedio", "Fuerza") == 80
+         and _sem_pct_reps("4-6", "Principiante", "Fuerza") == 65
+         and _sem_pct_reps("4-6", "Avanzado", "Fuerza") == 85
+         and _sem_pct_reps("8", "Avanzado", "Fuerza") == 80)
+chequear("objetivo: % por reps — Resistencia 60/50 % limitado por el "
+         "cuadro; Hipertrofia igual que antes",
+         _sem_pct_reps("15-20", "Intermedio", "Resistencia") == 60
+         and _sem_pct_reps("10-15", "Principiante", "Resistencia") == 50
+         and _sem_pct_reps("10-12", "Intermedio", "Hipertrofia") == 75
+         and _sem_pct_reps("10-12") == 65
+         and _sem_pct_reps("al fallo", "Intermedio", "Fuerza") is None)
+_m = (1.0, 1.05, 1.1025, CIC_DELOAD_PESO)
+chequear("objetivo: multiplicador por semana y modo (doble: mismo peso en "
+         "S2 y un paso en S3; series/reps: carga fija; deload en la 4.ª)",
+         [_sem_mult_peso("peso", _m, n) for n in (1, 2, 3, 4)] == list(_m)
+         and [_sem_mult_peso("doble", _m, n) for n in (1, 2, 3)]
+         == [1.0, 1.0, 1.05]
+         and all(_sem_mult_peso("series", _m, n) == 1.0
+                 and _sem_mult_peso("reps", _m, n) == 1.0 for n in (1, 2, 3))
+         and all(_sem_mult_peso(k, _m, 4) == CIC_DELOAD_PESO
+                 for k in ("peso", "series", "ambas", "doble", "reps")))
+
+# estado previo: el bloque trabaja con una plantilla limpia y lo devuelve
+_estado_7i = {k: getattr(rt, k, None) for k in (
+    "_sem_semanas", "_sem_datos", "_sem_n", "_sem_nombre", "_sem_origen",
+    "_sem_guardada_id", "rm_sesion", "paciente_id", "dia_actual",
+    "_sem_dia", "rutina")}
+_nivel_7i = rt._sem_nivel_var.get()
+_obj_7i = rt._sem_objetivo_var.get()
+_nombre_7i = rt.entrada_sem_nombre.get()
+_sub_7i = rt.notebook_rut.select()
+_errores_7i = []
+_reportar_7i = raiz.report_callback_exception
+try:
+    raiz.report_callback_exception = lambda *a: _errores_7i.append(a)
+    chequear("objetivo: selector en el panel (3 opciones, Hipertrofia por "
+             "defecto) y botón 📈 PROGRESIÓN SEMANAL",
+             hasattr(rt, "combo_sem_objetivo")
+             and tuple(rt.combo_sem_objetivo.cget("values")) == SEM_OBJETIVOS
+             and str(rt.combo_sem_objetivo.cget("state")) == "readonly"
+             and rt._sem_objetivo_var.get() == "Hipertrofia"
+             and rt._sem_objetivo() == "Hipertrofia"
+             and str(rt.btn_sem_progresion.cget("text"))
+             == "📈 PROGRESIÓN SEMANAL")
+    rt._sem_objetivo_var.set("Resistencia")
+    _txt_res = str(rt.lbl_sem_objetivo.cget("text"))
+    rt._sem_objetivo_var.set("Fuerza")
+    _txt_fue = str(rt.lbl_sem_objetivo.cget("text"))
+    rt._sem_objetivo_var.set("Hipertrofia")
+    chequear("objetivo: el resumen a la derecha del selector muestra la "
+             "prescripción corta del ACSM y sigue al selector",
+             _txt_res == "40-60 % · 10-25 reps · <1-2 min"
+             and _txt_fue == "60-70 % · 8-12 reps · 2-3 min"
+             and str(rt.lbl_sem_objetivo.cget("text"))
+             == "70-85 % · 8-12 reps · 1-2 min")
+    # la fila nueva cabe en la ventana de 960 px (la real de la app); en
+    # la mínima de 880 el resumen se oculta en vez de cortarse
+    rt.notebook_rut.select(1)
+    nb.select(rt.marco)
+    raiz.deiconify()
+    raiz.geometry("960x800+0+0")
+    raiz.update_idletasks()
+    raiz.update()
+    _fin = (rt.btn_sem_progresion.winfo_rootx()
+            + rt.btn_sem_progresion.winfo_width())
+    _tope = (rt.fila_sem_objetivo.winfo_rootx()
+             + rt.fila_sem_objetivo.winfo_width())
+    _fin_res = (rt.lbl_sem_objetivo.winfo_rootx()
+                + rt.lbl_sem_objetivo.winfo_width())
+    chequear("objetivo: la fila nueva cabe en la ventana de 960 px "
+             "(selector, botón y resumen dentro del panel)",
+             rt.btn_sem_progresion.winfo_ismapped()
+             and rt.btn_sem_progresion.winfo_width() >= 120
+             and _fin <= _tope
+             and rt.lbl_sem_objetivo.winfo_ismapped()
+             and _fin_res <= _tope)
+    raiz.geometry("880x800+0+0")
+    raiz.update_idletasks()
+    raiz.update()
+    _oculta_880 = (rt.lbl_sem_objetivo.winfo_manager() == ""
+                   and rt.btn_sem_progresion.winfo_ismapped())
+    raiz.geometry("1200x800+40+40")
+    raiz.update_idletasks()
+    raiz.update()
+    chequear("objetivo: en la ventana mínima de 880 px el resumen se oculta "
+             "(no se corta) y vuelve al ensanchar",
+             _oculta_880 and rt.lbl_sem_objetivo.winfo_ismapped()
+             and not _errores_7i)
+    raiz.withdraw()
+    raiz.update_idletasks()
+    raiz.update()
+    rt.notebook_rut.select(_sub_7i)
+
+    # tabla Semana 1-4 por objetivo y modo
+    _f = _sem_filas_progresion("Fuerza", "Intermedio", "peso")
+    chequear("progresión semanal: 4 filas (Semana 1-4) — Fuerza sube la "
+             "carga 70 → 73,5 → 77,2 % y mantiene las series",
+             [f["n"] for f in _f] == [1, 2, 3, 4]
+             and _f[0]["carga"].endswith("70 %")
+             and "73,5 %" in _f[1]["carga"] and "77,2 %" in _f[2]["carga"]
+             and all(f["series"] == "las de la rutina" for f in _f[:3])
+             and "deload" in _f[3]["semana"] and "−10 %" in _f[3]["carga"]
+             and _f[3]["series"] == "las de la rutina")
+    _r = _sem_filas_progresion("Resistencia", "Intermedio", "reps")
+    chequear("progresión semanal: Resistencia con carga fija al 60 % y "
+             "+2/+4 reps",
+             all("60 % (fija)" in f["carga"] for f in _r[:3])
+             and [_r[i]["reps"] for i in (1, 2)] == ["+2 reps", "+4 reps"]
+             and _r[1]["series"] == "las de la rutina"
+             and _r[3]["reps"] == "rango base"
+             and _r[3]["series"] == "mitad de series")
+    _h = _sem_filas_progresion("Hipertrofia", "Intermedio", "ambas")
+    _d = _sem_filas_progresion("Fuerza", "Intermedio", "doble")
+    _s = _sem_filas_progresion("Hipertrofia", "Intermedio", "series")
+    chequear("progresión semanal: Hipertrofia sube carga y +1 serie; "
+             "doble mantiene la carga en S2 (+2 reps) y la sube en S3",
+             [_h[i]["series"] for i in (1, 2)] == ["+1 serie", "+2 series"]
+             and _h[3]["series"] == "mitad de series"
+             and _d[1]["carga"] == _d[0]["carga"]
+             and _d[1]["reps"] == "+2 reps" and "73,5 %" in _d[2]["carga"]
+             and _d[3]["series"] == "las de la rutina"
+             and _s[2]["carga"] == _s[0]["carga"])
+    chequear("progresión semanal: descanso, velocidad y modo recomendado "
+             "por objetivo (ACSM 2009)",
+             _f[0]["descanso"].startswith("2-3 min")
+             and _h[0]["descanso"] == "1-2 min"
+             and _r[0]["descanso"].startswith("<1 min")
+             and _f[0]["velocidad"].startswith("moderada")
+             and _r[0]["velocidad"].startswith("lenta")
+             and [SEM_OBJETIVOS_ACSM[o]["modo"] for o in SEM_OBJETIVOS]
+             == ["peso", "peso", "reps"]
+             and [SEM_OBJETIVOS_ACSM[o]["volumen"] for o in SEM_OBJETIVOS]
+             == ["igual", "series", "reps"])
+    chequear("progresión semanal: la base es la semana que se diseña "
+             "(desde la Semana 2: +1/−1) y textos que caben en la celda",
+             _sem_filas_progresion("Hipertrofia", "Intermedio", "series",
+                                   n_actual=2)[0]["series"] == "-1 serie"
+             and max(len(f[c]) for o in SEM_OBJETIVOS
+                     for mm in ("peso", "series", "ambas", "doble", "reps")
+                     for f in _sem_filas_progresion(o, "Intermedio", mm)
+                     for c in ("descanso", "velocidad", "que")) <= 45)
+    chequear("reps: rango o número desplazado (+delta, nunca menos de 1; "
+             "texto raro se queda igual)",
+             rt._sem_reps_mas("10-15", 4) == "14-19"
+             and rt._sem_reps_mas("12", 2) == "14"
+             and rt._sem_reps_mas("3", -4) == "1"
+             and rt._sem_reps_mas("12-10-8", 2) == "12-10-8"
+             and rt._sem_reps_mas("", 2) == "")
+
+    # plantilla limpia (8-12 reps) sin paciente: solo un 1RM de sesión de
+    # 100 kg en la banca para leer los números redondos
+    rt.paciente_id = None
+    rt.rm_sesion = None
+    rt._sem_nivel_var.set("Intermedio")
+    rt._sem_cargar_plantilla_mesociclo(0)
+    raiz.update()
+    _banca = _ficha_semana(1, "bench")["nombre"]
+    rt.rm_sesion = {"ejercicio": _banca, "metodo": "Baechle (NSCA 2000)",
+                    "peso": 60.0, "rpe": None, "repeticiones": 8,
+                    "resultado": 100.0}
+    _series_banca = _ficha_semana(1, "bench")["series"]
+
+    # ventana de progresión semanal
+    rt._sem_objetivo_var.set("Fuerza")
+    rt._sem_abrir_progresion()
+    raiz.update()
+    _vent = rt._sem_ventana_progresion
+    _tablas_p = _treeviews_de(_vent)
+    _tabla_p = _tablas_p[0]
+    chequear("ventana de progresión: se abre con la tabla de las 4 "
+             "semanas del objetivo (deload sombreada) y la regla del ACSM",
+             _vent.winfo_exists()
+             and "Progresión semanal" in str(_vent.title())
+             and len(_tablas_p) == 1
+             and len(_tabla_p.get_children()) == 4
+             and _tabla_p.item(_tabla_p.get_children()[0],
+                               "values")[1].startswith("60-70 %")
+             and _tabla_p.item(_tabla_p.get_children()[3], "tags")
+             == ("deload",)
+             and any("2-10 %" in t for t in _textos_de(_vent))
+             and any("LINEAL" in t for t in _textos_de(_vent)))
+    _anchos_p = [_tabla_p.column(c, "width") for c in _tabla_p["columns"]]
+    chequear("ventana de progresión: el ancho de la tabla cabe en la "
+             "pantalla de 1366 px",
+             sum(_anchos_p) + 40 <= _vent.winfo_screenwidth()
+             and _vent.winfo_width() <= _vent.winfo_screenwidth())
+    rt._sem_objetivo_var.set("Resistencia")
+    raiz.update()
+    _vals_r = [_tabla_p.item(i, "values")
+               for i in _tabla_p.get_children()]
+    chequear("ventana de progresión: al cambiar el objetivo (radio en la "
+             "ventana) se repinta — Resistencia: carga fija y +2/+4 reps",
+             _vals_r[1][3] == "+2 reps" and _vals_r[2][3] == "+4 reps"
+             and all("fija" in v[1] for v in _vals_r[:3])
+             and any(t == "📈 PROGRESIÓN SEMANAL · RESISTENCIA"
+                     for t in _textos_de(_vent))
+             and rt.combo_sem_objetivo.get() == "Resistencia")
+    rt._sem_objetivo_var.set("Fuerza")
+    rt._sem_nivel_var.set("Avanzado")
+    raiz.update()
+    _vals_n = [_tabla_p.item(i, "values")
+               for i in _tabla_p.get_children()]
+    chequear("ventana de progresión: el nivel de la ventana (mismo nivel "
+             "del menú 1RM) también repinta — Fuerza avanzado 80-100 %",
+             _vals_n[0][1].startswith("80-100 %") and "85 %" in _vals_n[0][1]
+             and rt._sem_nivel_var.get() == "Avanzado")
+    _vent.destroy()
+    rt._sem_objetivo_var.set("Hipertrofia")
+    rt._sem_nivel_var.set("Intermedio")
+    raiz.update()
+    chequear("ventana de progresión: al cerrar se retiran sus trazas "
+             "(cambiar objetivo/nivel después no da error)",
+             not _errores_7i)
+    # la app entera se apaga con la ventana abierta (Tcl ya sin trazas):
+    # la retirada falla a propósito y no debe propagar el error
+    _vars_tr = (rt._sem_objetivo_var, rt._sem_nivel_var)
+    _antes_tr = [[t[1] for t in v.trace_info()] for v in _vars_tr]
+    rt._sem_abrir_progresion()
+    raiz.update()
+    _vent = rt._sem_ventana_progresion
+    _tr_orig = tk.StringVar.trace_remove
+
+    def _falla(_self, *a, **k):
+        raise tk.TclError("app cerrándose")
+
+    tk.StringVar.trace_remove = _falla
+    try:
+        _vent.destroy()
+    finally:
+        tk.StringVar.trace_remove = _tr_orig
+        # las trazas de la ventana quedaron registradas: se retiran a mano
+        # (la del resumen del panel, que era de antes, se queda)
+        for _var, _cb_antes in zip(_vars_tr, _antes_tr):
+            for _modo, _cb in _var.trace_info():
+                if _cb not in _cb_antes:
+                    _var.trace_remove(_modo, _cb)
+    raiz.update()
+    chequear("ventana de progresión: cerrarla mientras la app se apaga "
+             "(Tcl ya sin trazas) no da error",
+             not _errores_7i and not _vent.winfo_exists())
+
+    # armado desde 1RM por objetivo
+    rt._sem_objetivo_var.set("Fuerza")
+    rt._sem_nivel_var.set("Intermedio")
+    rt._sem_armar_desde_1rm("peso")
+    raiz.update()
+    _pesos_f = [_ficha_semana(n, "bench")["peso"] for n in (1, 2, 3, 4)]
+    chequear("armar 1RM · Fuerza (intermedio): la banca sube 70 → 72,5 → "
+             "77,5 kg (regla 2-10 %) y deload 62,5 kg; series sin cambio",
+             _pesos_f == ["70 kg", "72.5 kg", "77.5 kg", "62.5 kg"]
+             and all(_ficha_semana(n, "bench")["series"] == _series_banca
+                     for n in (1, 2, 3, 4))
+             and "objetivo Fuerza" in rt.lbl_estado.cget("text"))
+    _cerrar_ventanas("Pesos por semana")
+    rt._sem_objetivo_var.set("Resistencia")
+    rt._sem_armar_desde_1rm("reps")
+    raiz.update()
+    _b = [_ficha_semana(n, "bench") for n in (1, 2, 3, 4)]
+    chequear("armar 1RM · Resistencia (modo reps): carga fija al 60 %, "
+             "+2/+4 reps y deload con el rango base",
+             [f["peso"] for f in _b] == ["60 kg", "60 kg", "60 kg", "55 kg"]
+             and [f["repeticiones"] for f in _b]
+             == ["8-12", "10-14", "12-16", "8-12"]
+             and [f["series"] for f in _b[:3]]
+             == [_series_banca] * 3
+             and int(_b[3]["series"]) == max(1, round(
+                 int(_series_banca) * CIC_DELOAD_SERIES))
+             and "objetivo Resistencia" in rt.lbl_estado.cget("text"))
+    _reportes = [w for w in rt.marco.winfo_children()
+                 if isinstance(w, tk.Toplevel)
+                 and str(w.title()).startswith("Pesos por semana")]
+    _cols_rep = (tuple(_treeviews_de(_reportes[0])[0]["columns"])
+                 if _reportes else ())
+    _titulo_rep = [t for t in _textos_de(_reportes[0])
+                   if "PESOS POR SEMANA" in t] if _reportes else []
+    _celdas_rep = ([_treeviews_de(_reportes[0])[0].item(
+        i, "values") for i in _treeviews_de(_reportes[0])[0].get_children()]
+        if _reportes else [])
+    chequear("armar 1RM · modo reps: el reporte trae el objetivo en el "
+             "título y la columna Reps S1-S4",
+             bool(_reportes) and "reps_sem" in _cols_rep
+             and any("RESISTENCIA" in t for t in _titulo_rep)
+             and any("8-12 · 10-14 · 12-16 · 8-12" in str(c)
+                     for c in _celdas_rep))
+    _cerrar_ventanas("Pesos por semana")
+
+    # armar mesociclo (menú 1RM): el volumen progresa según el objetivo
+    _vol = {}
+    for _o in SEM_OBJETIVOS:
+        rt._sem_objetivo_var.set(_o)
+        rt._sem_armar_mesociclo_1rm(prioridad_rm=True)
+        raiz.update()
+        _cerrar_ventanas("Pesos por semana")
+        _vol[_o] = (int(_ficha_semana(3, "bench")["series"]),
+                    [_ficha_semana(n, "bench")["repeticiones"]
+                     for n in (1, 2, 3)],
+                    [_ficha_semana(n, "bench")["peso"] for n in (1, 2, 3)])
+    _mults_h = _sem_rampa_nivel("Intermedio", "Hipertrofia")[1]
+    _esperado_h = [f"{_discos_2_5(100.0 * 75 / 100.0 * m):g} kg"
+                   for m in _mults_h[:3]]
+    rt._sem_objetivo_var.set("Hipertrofia")
+    rt._sem_nivel_var.set("Intermedio")
+    chequear("armar mesociclo: Fuerza mantiene las series; Hipertrofia "
+             "+1 serie en la 3.ª (como siempre); Resistencia carga fija "
+             "y +2/+4 reps",
+             _vol["Fuerza"][0] == int(_series_banca)
+             and _vol["Hipertrofia"][0] == int(_series_banca) + 1
+             and _vol["Hipertrofia"][2] == _esperado_h
+             and _esperado_h[0] == "75 kg"
+             and _vol["Resistencia"][1] == ["8-12", "10-14", "12-16"]
+             and _vol["Resistencia"][2] == ["60 kg", "60 kg", "60 kg"]
+             and _vol["Resistencia"][0] == int(_series_banca))
+    # plantilla limpia otra vez (reps 8-12 en las 4 semanas) para las
+    # pruebas del descanso y de los pesos
+    rt._sem_cargar_plantilla_mesociclo(0)
+    raiz.update()
+    _cerrar_ventanas("Pesos por semana")
+
+    # descanso entre series del objetivo
+    rt._sem_objetivo_var.set("Fuerza")
+    rt._sem_aplicar_descanso_objetivo()
+    _desc_f = {e.get("descanso_series") for n in (1, 2, 3, 4)
+               for d in rt._sem_semanas[n].values()
+               for e in d.get("ejercicios") or []}
+    rt._sem_objetivo_var.set("Hipertrofia")
+    rt._sem_aplicar_descanso_objetivo()
+    _desc_h = {e.get("descanso_series") for n in (1, 2, 3, 4)
+               for d in rt._sem_semanas[n].values()
+               for e in d.get("ejercicios") or []}
+    rt._sem_objetivo_var.set("Resistencia")
+    _ficha_semana(2, "bench")["repeticiones"] = "15-20"
+    rt._sem_aplicar_descanso_objetivo()
+    _desc_r = {e.get("descanso_series") for n in (1, 2, 3, 4)
+               for d in rt._sem_semanas[n].values()
+               for e in d.get("ejercicios") or []}
+    chequear("descanso del objetivo: 2-3 min en fuerza, 1-2 min en "
+             "hipertrofia y en resistencia <1 min (1-2 min si la serie "
+             "pasa de 15 reps) en las Semana 1-4",
+             _desc_f == {"120-180"} and _desc_h == {"60-120"}
+             and _desc_r == {"30-60", "60-120"}
+             and _ficha_semana(2, "bench")["descanso_series"] == "60-120"
+             and _ficha_semana(1, "bench")["descanso_series"] == "30-60"
+             and "Descanso del objetivo (Resistencia" in rt.lbl_estado.cget(
+                 "text"))
+    _ficha_semana(2, "bench")["repeticiones"] = "10-14"
+    _sem_s = rt._sem_semanas
+    rt._sem_semanas = {}
+    rt._sem_aplicar_descanso_objetivo()
+    _aviso_vacio = rt.lbl_estado.cget("text")
+    rt._sem_semanas = _sem_s
+    chequear("descanso del objetivo: sin ejercicios en Semana 1-4 avisa "
+             "y no toca nada",
+             "No hay ejercicios en Semana 1-4" in _aviso_vacio)
+
+    # pesos desde 1RM y 1RM guardado con objetivo
+    rt._sem_n = 1
+    rt._sem_datos = rt._sem_semanas[1]
+    rt._sem_elegir_semana(2)
+    rt._sem_objetivo_var.set("Resistencia")
+    rt._sem_pesos_desde_1rm(False)
+    raiz.update()
+    chequear("pesos desde 1RM · Semana actual: con Resistencia la banca "
+             "queda al 60 % (60 kg) y la barra nombra el objetivo",
+             _ficha_semana(2, "bench")["peso"] == "60 kg"
+             and "objetivo Resistencia" in rt.lbl_estado.cget("text"))
+    rt._sem_objetivo_var.set("Fuerza")
+    rt._sem_aplicar_rm_guardado({
+        "ejercicio": _banca, "metodo": "Baechle (NSCA 2000)", "peso": 60.0,
+        "rpe": None, "repeticiones": 8, "resultado": 100.0,
+    })
+    raiz.update()
+    chequear("1RM guardado · Fuerza: aplicado a las 4 semanas "
+             "(70 · 72,5 · 77,5 kg y deload 62,5 kg)",
+             [_ficha_semana(n, "bench")["peso"] for n in (1, 2, 3, 4)]
+             == ["70 kg", "72.5 kg", "77.5 kg", "62.5 kg"]
+             and "objetivo Fuerza" in rt.lbl_estado.cget("text"))
+    rt._sem_elegir_semana(1)
+
+    # cuestionario ARMAR: tabla del objetivo, 5 modos, recomendado primero
+    _tk_wait_7i = tk.Toplevel.wait_window
+    _dlg = {}
+
+    def _wait_dialogo_7i(self, *a, **k):
+        tops_p = []
+
+        def _tops_de(w):
+            for h in w.winfo_children():
+                if isinstance(h, tk.Toplevel):
+                    tops_p.append(h)
+                _tops_de(h)
+
+        _tops_de(raiz)
+        tops_p = [w for w in tops_p if "cómo progresar" in str(w.title())]
+        if not tops_p:
+            return
+        top = tops_p[0]
+        radios = []
+
+        def _rbs(w):
+            for h in w.winfo_children():
+                if isinstance(h, tk.Radiobutton):
+                    radios.append(h)
+                _rbs(h)
+
+        _rbs(top)
+        _dlg["radios"] = [str(r.cget("value")) for r in radios]
+        _dlg["sel"] = next((str(r.cget("value")) for r in radios
+                            if str(self.tk.globalgetvar(
+                                str(r.cget("variable"))))
+                            == str(r.cget("value"))), None)
+        if _dlg.get("marcar"):
+            for r in radios:
+                if str(r.cget("value")) == _dlg["marcar"]:
+                    r.invoke()
+                    break
+        self.update_idletasks()
+        self.update()
+        # la tabla se lee AQUÍ: al pulsar ARMAR el diálogo se destruye
+        _dlg["tablas"] = _treeviews_de(top)
+        _dlg["filas"] = ([
+            [str(c) for c in _dlg["tablas"][0].item(i, "values")]
+            for i in _dlg["tablas"][0].get_children()]
+            if _dlg["tablas"] else [])
+        _dlg["textos"] = _textos_de(top)
+        _dlg["alto"] = (self.winfo_height(), self.winfo_screenheight())
+
+        def _armar(w):
+            for h in w.winfo_children():
+                if isinstance(h, tk.Button) and "ARMAR" in str(
+                        h.cget("text")):
+                    h.invoke()
+                    return True
+                if _armar(h):
+                    return True
+            return False
+
+        _armar(top)
+
+    try:
+        tk.Toplevel.wait_window = _wait_dialogo_7i
+        rt._sem_objetivo_var.set("Resistencia")
+        _modo_r = rt._sem_preguntas_armar()
+        chequear("ARMAR: con Resistencia el cuestionario preselecciona "
+                 "«En repeticiones» (recomendado) y lista 5 modos",
+                 _modo_r == "reps" and _dlg.get("sel") == "reps"
+                 and _dlg.get("radios")
+                 == ["reps", "peso", "series", "ambas", "doble"])
+        _filas_d = _dlg.get("filas") or []
+        chequear("ARMAR: el cuestionario trae la tabla de las 4 semanas "
+                 "del objetivo, su línea y el modo recomendado marcado",
+                 len(_dlg.get("tablas") or []) == 1
+                 and len(_filas_d) == 4
+                 and any("recomendado para resistencia" in t
+                         for t in _dlg["textos"])
+                 and any(t.startswith("Objetivo Resistencia")
+                         for t in _dlg["textos"])
+                 and any(t.startswith("Nivel Intermedio")
+                         for t in _dlg["textos"])
+                 and _filas_d[1][3] == "+2 reps"
+                 and _filas_d[3][2] == "mitad de series")
+        chequear("ARMAR: el cuestionario cabe en la pantalla (alto ≤ "
+                 "pantalla − 60)",
+                 _dlg["alto"][0] <= _dlg["alto"][1] - 60)
+        _dlg["marcar"] = "series"
+        _modo_s = rt._sem_preguntas_armar()
+        _filas_d = _dlg.get("filas") or []
+        chequear("ARMAR: al marcar otro modo la tabla se actualiza (En "
+                 "series: +1 serie en la Semana 2)",
+                 _modo_s == "series" and _filas_d[1][2] == "+1 serie"
+                 and _filas_d[1][3] == "las de la rutina")
+        _dlg.pop("marcar", None)
+        rt._sem_objetivo_var.set("Fuerza")
+        _modo_f = rt._sem_preguntas_armar()
+        chequear("ARMAR: con Fuerza preselecciona «En peso» "
+                 "(recomendado) primero",
+                 _modo_f == "peso" and _dlg.get("radios", [None])[0] == "peso"
+                 and _dlg.get("sel") == "peso"
+                 and any(t.startswith("Objetivo Fuerza")
+                         for t in _dlg["textos"]))
+        rt._sem_objetivo_var.set("Hipertrofia")
+        _modo_h = rt._sem_preguntas_armar()
+        chequear("ARMAR: con Hipertrofia el orden y el recomendado son los "
+                 "de siempre («En peso» primero)",
+                 _modo_h == "peso"
+                 and _dlg.get("radios")
+                 == ["peso", "series", "ambas", "doble", "reps"]
+                 and _dlg.get("sel") == "peso")
+    finally:
+        tk.Toplevel.wait_window = _tk_wait_7i
+    _cerrar_ventanas("Armar desde 1RM")
+    chequear("objetivo: sin errores de Tcl en todo el bloque (trazas y "
+             "ventanas cerradas limpias)",
+             not _errores_7i)
+    chequear("objetivo: el menú 🏋 1RM ▾ no cambió (nivel + opciones) y "
+             "la calculadora cita el objetivo",
+             rt.menu_sem_1rm.index("end") == 11
+             and "Objetivo {objetivo}" in fuente
+             and "al_guardar=self._sem_aplicar_rm_guardado" in fuente)
+finally:
+    raiz.report_callback_exception = _reportar_7i
+    for _k, _v in _estado_7i.items():
+        setattr(rt, _k, _v)
+    rt._sem_nivel_var.set(_nivel_7i)
+    rt._sem_objetivo_var.set(_obj_7i)
+    rt.entrada_sem_nombre.delete(0, tk.END)
+    rt.entrada_sem_nombre.insert(0, _nombre_7i)
+    _cerrar_ventanas("Progresión semanal")
+    _cerrar_ventanas("Pesos por semana")
+    rt._sem_marcar_boton_semana()
+    rt._sem_pintar_semana()
+    rt._sem_pintar_ejercicios()
 
 # 8) PDF del ciclo (sin abrirlo en pantalla: se intercepta os.startfile)
 rutas_pdf = []
