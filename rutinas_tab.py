@@ -2309,6 +2309,13 @@ class RutinasTab:
             if hay_reps:
                 valores.append(f.get("reps_sem", ""))
             tabla.insert("", "end", values=valores)
+        # base científica de la Semana 4 (deloading) del reporte, en el
+        # color del encabezado «S4 deloading»
+        tk.Label(
+            ventana, text=SEM_BASE_DELOAD_CORTA,
+            font=("Segoe UI", 8, "italic"), fg="#FFB74D", bg=NEGRO,
+            wraplength=740, justify="left",
+        ).pack(anchor="w", padx=12, pady=(6, 2))
         tk.Button(
             ventana, text="CERRAR", command=ventana.destroy,
             font=("Impact", 11), fg=NEGRO, bg=NEON,
@@ -2534,7 +2541,9 @@ class RutinasTab:
                "con el paso semanal (" + ("+1 serie en la 3.ª"
                                           if volumen == "series"
                                           else "mismas series") + ")")
-            + " y Semana 4 deloading (mitad de series, -10 %)."
+            + " y Semana 4 deloading (mitad de series, -10 %; base "
+              "científica de la descarga: Bosquet 2007, Rogerson 2024, "
+              "Pancar 2026, Coleman 2024)."
             + detalle
         )
         if reporte:
@@ -2702,6 +2711,13 @@ class RutinasTab:
                                fg=GRIS_TEXTO, bg=NEGRO, wraplength=ancho,
                                justify="left")
         lbl_modelos.pack(anchor="w", padx=12, pady=(0, 6))
+        # base científica de la Semana 4 de descarga (deloading), en el
+        # color de la fila sombreada de la tabla para anclarla a ella
+        tk.Label(
+            ventana, text=SEM_BASE_DELOAD,
+            font=("Segoe UI", 8, "italic"), fg="#FFB74D", bg=NEGRO,
+            wraplength=ancho, justify="left",
+        ).pack(anchor="w", padx=12, pady=(0, 6))
 
         def _armar():
             if not any(info["ejercicios"]
@@ -2889,6 +2905,13 @@ class RutinasTab:
         columnas = ("semana", "carga", "series", "reps", "que")
         tabla, _ancho = self._sem_tabla_progresion(dialogo, columnas)
         tabla.pack(anchor="w", padx=14, pady=(0, 8))
+        # base científica de la Semana 4 de descarga (deloading), en el
+        # color de la fila sombreada de la tabla
+        tk.Label(
+            dialogo, text=SEM_BASE_DELOAD_CORTA,
+            font=("Segoe UI", 8, "italic"), fg="#FFB74D", bg=NEGRO,
+            wraplength=740, justify="left",
+        ).pack(anchor="w", padx=14, pady=(0, 8))
 
         def _pintar():
             for iid in tabla.get_children():
@@ -6439,8 +6462,11 @@ class RutinasTab:
         self.lbl_cic_info = tk.Label(derecho, text="Genera un ciclo desde "
             "una semana base: cada mesociclo son 4 semanas (3 de carga "
             "progresiva y la semana 4 de deloading: mitad de series y "
-            "carga -10 %).", font=("Segoe UI", 8), fg=GRIS_TEXTO,
-            bg=GRIS_OSCURO, wraplength=620, justify="left", anchor="w")
+            "carga -10 %). Base científica de la descarga: Bell 2023, "
+            "Bosquet 2007, Rogerson 2024, Pancar 2026 y Coleman 2024 (ver "
+            "BASE CIENTÍFICA DEL DISEÑO en el PDF).", font=("Segoe UI", 8),
+            fg=GRIS_TEXTO, bg=GRIS_OSCURO, wraplength=620, justify="left",
+            anchor="w")
         self.lbl_cic_info.pack(fill="x", pady=(0, 3))
 
         cols = ("dia", "ejercicio", "s1", "s2", "s3", "s4")
@@ -6706,7 +6732,8 @@ class RutinasTab:
             "series, carga -10 %). Las 4 semanas del mesociclo 1 quedaron "
             "cargadas en Semana 1-4 (pestaña Rutina) y APLICAR AL PACIENTE "
             "deja cada semana en el historial de Semana."
-            + desde + "\nBase: " + CIC_BASE_MODEO.get(modo, "")))
+            + desde + "\nBase: " + CIC_BASE_MODEO.get(modo, "")
+            + "\nDeloading S4: " + SEM_BASE_DELOAD_CORTA))
         self._cic_pintar()
         # las 4 semanas del primer mesociclo quedan en las ranuras
         # Semana 1-4 de la pestaña Rutina para diseñarlas/editarlas
@@ -7015,6 +7042,44 @@ class RutinasTab:
 # bloques y efectos residuales de Issurin). Las semanas generadas son
 # semanas REALES de la app: APLICAR AL PACIENTE las deja en el historial
 # de la pestana Semana listas para cargar una a una.
+#
+# Articulos cientificos de la rutina de DESCARGA (deloading) en la 4.a
+# semana del mesociclo, localizados y verificados en PubMed/PMC y
+# agregados al diseno (citas en SEM_BASE_DELOAD, CIC_NOTAS y el PDF del
+# ciclo). Todos avalan el 3:1 carga:descarga que arma la app:
+#  - Bell et al. 2023, «Integrating Deloading into Strength and Physique
+#    Sports Training Programmes: An International Delphi Consensus
+#    Approach», Sports Med Open 9(1):87 (PubMed 37730925): consenso Delphi
+#    de 34 entrenadores en 3 rondas; definicion de consenso del deloading
+#    («periodo de estres de entrenamiento reducido para mitigar la fatiga
+#    fisiologica y psicologica, promover la recuperacion y aumentar la
+#    preparacion del entrenamiento siguiente») y principios de diseno.
+#  - Rogerson et al. 2024, «Deloading Practices in Strength and Physique
+#    Sports: A Cross-sectional Survey», Sports Med Open 10(1):26
+#    (PubMed 38499934): 246 atletas competitivos; deload tipico de 6-7
+#    dias (6,4 ± 1,7) integrado cada ~4-6 semanas (5,6 ± 2,3); bajan
+#    series semanales y reps por serie con la MISMA frecuencia y
+#    seleccion de ejercicios, carga y esfuerzo menores (mas RIR).
+#  - Pancar et al. 2026, «Effects of deload periods in resistance
+#    training on muscle hypertrophy and strength endurance in untrained
+#    young men using a randomized within subject design», Sci Rep
+#    16(1):10299 (PubMed 41730991): aleatorizado intra-sujeto de 8
+#    semanas; deload en las semanas 4 y 8 (series −66-75 % por ejercicio
+#    y frecuencia 2 -> 1 dias): hipertrofia (espesor) y resistencia de
+#    fuerza (10RM) iguales al entrenamiento continuo -> la descarga de
+#    la 4.a semana NO frena las adaptaciones.
+#  - Coleman et al. 2024, «Gaining more from doing less? The effects of
+#    a one-week deload period during supervised resistance training on
+#    muscular adaptations», PeerJ 12:e16777 (PubMed 38274324): deload de
+#    1 semana por CESE TOTAL justo tras la 4.a (mitad de un programa de
+#    9 semanas): sin diferencias en hipertrofia, resistencia ni
+#    potencia, pero la fuerza isometrica y dinamica subio mas en el
+#    grupo continuo -> el deload de la app es ACTIVO (seguir entrenando
+#    con menos volumen), no parar del todo.
+#  - Bosquet et al. 2007, «Effects of tapered training on performance:
+#    a meta-analysis», Int J Sports Med 28(8):675-681: la reduccion
+#    optima del volumen es 41-60 % manteniendo la intensidad (la mitad
+#    de series de la app queda dentro del rango optimo).
 # ----------------------------------------------------------------------
 CIC_SECUENCIAS = {
     "Hipertrofia": [
@@ -7042,6 +7107,39 @@ CIC_SECUENCIAS = {
 }
 CIC_DELOAD_SERIES = 0.5     # mitad de series (volumen -50 %)
 CIC_DELOAD_PESO = 0.90      # carga -10 % por prudencia (intensidad similar)
+
+# Base cientifica de la Semana 4 de descarga (deloading) del mesociclo:
+# parrafo completo con los articulos verificados (arriba) que se pinta
+# bajo la tabla de la ventana 📈 PROGRESIÓN SEMANAL, en el color de la
+# fila sombreada; y la version corta para el cuestionario de ARMAR
+# DESDE 1RM, el reporte de pesos por semana y los mensajes de estado.
+SEM_BASE_DELOAD = (
+    "Semana 4 · deloading (semana de descarga) — base científica: «el "
+    "deloading es un periodo de estrés de entrenamiento reducido para "
+    "mitigar la fatiga fisiológica y psicológica, promover la "
+    "recuperación y aumentar la preparación del bloque siguiente» "
+    "(Bell et al. 2023, consenso Delphi, Sports Med Open 9:87). Los "
+    "atletas lo integran 6-7 días cada ~4-6 semanas bajando series y "
+    "repeticiones con la misma frecuencia y ejercicios (Rogerson et "
+    "al. 2024, encuesta a 246 atletas, Sports Med Open 10:26). El "
+    "ensayo aleatorizado de Pancar et al. 2026 (Sci Rep 16:10299) "
+    "aplicó deload en las semanas 4 y 8 (−66-75 % de series) sin frenar "
+    "la hipertrofia ni la resistencia de fuerza; y Coleman et al. 2024 "
+    "(PeerJ 12:e16777) vio que el cese total de 1 semana tras la 4.ª "
+    "frenó la ganancia de fuerza → deload ACTIVO, no parar. La "
+    "reducción óptima del volumen es 41-60 % con la intensidad estable "
+    "(Bosquet et al. 2007, meta-análisis): la app usa mitad de series y "
+    "carga −10 %, conservando sesiones y ejercicios."
+)
+SEM_BASE_DELOAD_CORTA = (
+    "reducción del volumen 41-60 % con la intensidad estable (Bosquet "
+    "2007); deload en las semanas 4 y 8 sin frenar hipertrofia ni "
+    "resistencia de fuerza (Pancar 2026, Sci Rep 16:10299); 6-7 días "
+    "cada 4-6 semanas con la misma frecuencia es la práctica de los "
+    "atletas (Rogerson 2024, Sports Med Open 10:26); el cese total tras "
+    "la 4.ª frenó la fuerza (Coleman 2024, PeerJ 12:e16777) → deload "
+    "activo (definición de consenso: Bell 2023, Sports Med Open 9:87)."
+)
 
 # Modo de progresión del mesociclo (pedido del autor: por repeticiones,
 # por carga o ambos). Base ACSM 2009 (Progression Models in Resistance
@@ -7088,11 +7186,19 @@ CIC_BASE_MODEO = {
 }
 CIC_NOTAS = (
     "Mesociclo de 4 semanas: 3 de carga progresiva + 1 de deloading "
-    "(Issurin 2010; Lorenz 2015).",
+    "(Issurin 2010; Lorenz 2015). Consenso de expertos: el deloading es "
+    "un «periodo de estrés de entrenamiento reducido para mitigar la "
+    "fatiga fisiológica y psicológica, promover la recuperación y "
+    "aumentar la preparación del entrenamiento siguiente» (Bell et al. "
+    "2023, consenso Delphi de 34 entrenadores, Sports Med Open 9:87, "
+    "PubMed 37730925).",
     "Deloading: se reduce el volumen ~50 % (mitad de series) y la carga "
-    "-10 %, manteniendo sesiones y ejercicios; la reduccion optima "
-    "documentada es 41-60 % del volumen con intensidad estable "
-    "(Bosquet et al. 2007, meta-analisis).",
+    "-10 %, manteniendo sesiones y ejercicios; la reducción óptima "
+    "documentada es 41-60 % del volumen con intensidad estable (Bosquet "
+    "et al. 2007, meta-análisis) y el ensayo aleatorizado de Pancar et "
+    "al. 2026 (Sci Rep 16:10299, PubMed 41730991) mostró que el deload "
+    "de las semanas 4 y 8 con menos series y frecuencia no frenó la "
+    "hipertrofia ni la resistencia de fuerza.",
     "Progresion de carga ~2.5-5 % por semana dentro del bloque "
     "(sobrecarga progresiva; redondeo a discos de 2.5 kg).",
     "ACSM 2009: al completar 1-2 repeticiones sobre el objetivo en dos "
@@ -7108,8 +7214,17 @@ CIC_NOTAS = (
     "reps sobre el objetivo (ACSM 2009).",
     "Macrociclo: bloques encadenados Hipertrofia -> Fuerza; el bloque "
     "previo potencia al siguiente (efectos residuales, Issurin 2010).",
-    "El deloading cada 4-8 semanas es la practica habitual; Coleman et "
-    "al. 2024 sugiere autorregularlo segun fatiga y rendimiento.",
+    "La semana 4 de descarga es la práctica de los atletas de fuerza: "
+    "deload de 6-7 días cada ~4-6 semanas bajando series y "
+    "repeticiones con la misma frecuencia y ejercicios, planificado de "
+    "antemano o combinado con autorregulación según fatiga y rendimiento "
+    "(Rogerson et al. 2024, encuesta a 246 atletas, Sports Med Open "
+    "10:26, PubMed 38499934).",
+    "El deload es ACTIVO (se sigue entrenando con menos volumen): en "
+    "Coleman et al. 2024 (PeerJ 12:e16777, PubMed 38274324) una semana "
+    "de cese total tras la 4.ª no afectó hipertrofia, resistencia ni "
+    "potencia, pero la fuerza subió más entrenando continuo — por eso "
+    "la Semana 4 mantiene sesiones y ejercicios.",
     "Peso de la Semana 1 = % del 1RM para las repeticiones del bloque "
     "(cuadro 18.8 del NSCA: 8 reps -> 80 %, 10 -> 75 %, 12 -> 67 %, "
     "15 -> 65 %; en rangos manda el extremo bajo), dentro de los rangos "
