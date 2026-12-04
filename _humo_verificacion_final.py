@@ -35,7 +35,11 @@ según si son para fuerza, hipertrofia o resistencia»):
   - armado desde 1RM por objetivo (nuevo modo "reps"), armar mesociclo
     con el volumen del objetivo, pesos desde 1RM y 1RM guardado;
   - descanso entre series del objetivo y cuestionario ARMAR con la
-    tabla, 5 modos y el recomendado del objetivo primero.
+    tabla, 5 modos y el recomendado del objetivo primero;
+  - Semana 4 de deloading OPCIONAL (casilla «Deload S4» del panel y del
+    cuestionario; pedido del autor: «el deloading casi no aplica»): por
+    defecto los armados generan 3 semanas y la descarga se agrega al
+    activar la casilla, con la ranura Semana 4 vacía entre tanto.
 """
 import json
 import os
@@ -654,6 +658,7 @@ rt._sem_filtro_nivel.set(False)
 rt._sem_nivel_var.set("Avanzado")
 rt._sem_refrescar_selector()
 raiz.update()
+rt._sem_deload_var.set(True)   # estas expectativas traen la Semana 4
 rt._sem_cargar_plantilla_mesociclo(PLANTILLAS_SEMANA.index(helms))
 raiz.update()
 
@@ -757,6 +762,7 @@ chequear("aplicar 1RM: botón ARMAR DESDE 1RM junto a APLICAR MESOCICLO",
          hasattr(rt, "btn_sem_armar_rm")
          and str(rt.btn_sem_armar_rm.cget("text")) == "🏋 ARMAR DESDE 1RM")
 rt._sem_nivel_var.set("Principiante")
+rt._sem_deload_var.set(True)   # expectativas con la Semana 4 de deloading
 _ficha_semana(1, "bench")["peso"] = "99 kg"   # peso manual de prueba
 _series_antes = _ficha_semana(1, "bench")["series"]
 _sesion_antes = next(d["sesion"] for d in rt._sem_semanas[1].values()
@@ -995,6 +1001,17 @@ chequear("objetivo: multiplicador por semana y modo (doble: mismo peso en "
                  and _sem_mult_peso("reps", _m, n) == 1.0 for n in (1, 2, 3))
          and all(_sem_mult_peso(k, _m, 4) == CIC_DELOAD_PESO
                  for k in ("peso", "series", "ambas", "doble", "reps")))
+chequear("deload opcional: sin deload la tabla de progresión muestra 3 "
+         "semanas (y 4 con deload, como siempre)",
+         [f["n"] for f in _sem_filas_progresion("Fuerza", "Intermedio",
+                                                "peso", deload=False)]
+         == [1, 2, 3]
+         and [f["n"] for f in _sem_filas_progresion("Fuerza", "Intermedio",
+                                                    "peso")]
+         == [1, 2, 3, 4]
+         and all("deload" not in f["semana"] for f in
+                 _sem_filas_progresion("Fuerza", "Intermedio", "peso",
+                                       deload=False)))
 
 # estado previo: el bloque trabaja con una plantilla limpia y lo devuelve
 _estado_7i = {k: getattr(rt, k, None) for k in (
@@ -1005,19 +1022,24 @@ _nivel_7i = rt._sem_nivel_var.get()
 _obj_7i = rt._sem_objetivo_var.get()
 _nombre_7i = rt.entrada_sem_nombre.get()
 _sub_7i = rt.notebook_rut.select()
+rt._sem_deload_var.set(False)   # estado por defecto para el panel
 _errores_7i = []
 _reportar_7i = raiz.report_callback_exception
 try:
     raiz.report_callback_exception = lambda *a: _errores_7i.append(a)
     chequear("objetivo: selector en el panel (3 opciones, Hipertrofia por "
-             "defecto) y botón 📈 PROGRESIÓN SEMANAL",
+             "defecto), botón 📈 PROGRESIÓN y casilla «Deload S4» "
+             "apagada por defecto",
              hasattr(rt, "combo_sem_objetivo")
              and tuple(rt.combo_sem_objetivo.cget("values")) == SEM_OBJETIVOS
              and str(rt.combo_sem_objetivo.cget("state")) == "readonly"
              and rt._sem_objetivo_var.get() == "Hipertrofia"
              and rt._sem_objetivo() == "Hipertrofia"
              and str(rt.btn_sem_progresion.cget("text"))
-             == "📈 PROGRESIÓN SEMANAL")
+             == "📈 PROGRESIÓN"
+             and hasattr(rt, "chk_sem_deload")
+             and "Deload S4" in str(rt.chk_sem_deload.cget("text"))
+             and rt._sem_deload_var.get() is False)
     rt._sem_objetivo_var.set("Resistencia")
     _txt_res = str(rt.lbl_sem_objetivo.cget("text"))
     rt._sem_objetivo_var.set("Fuerza")
@@ -1046,7 +1068,7 @@ try:
     chequear("objetivo: la fila nueva cabe en la ventana de 960 px "
              "(selector, botón y resumen dentro del panel)",
              rt.btn_sem_progresion.winfo_ismapped()
-             and rt.btn_sem_progresion.winfo_width() >= 120
+             and rt.btn_sem_progresion.winfo_width() >= 100
              and _fin <= _tope
              and rt.lbl_sem_objetivo.winfo_ismapped()
              and _fin_res <= _tope)
@@ -1130,6 +1152,7 @@ try:
     rt.paciente_id = None
     rt.rm_sesion = None
     rt._sem_nivel_var.set("Intermedio")
+    rt._sem_deload_var.set(True)   # expectativas con la Semana 4
     rt._sem_cargar_plantilla_mesociclo(0)
     raiz.update()
     _banca = _ficha_semana(1, "bench")["nombre"]
@@ -1404,6 +1427,29 @@ try:
             if _dlg["tablas"] else [])
         _dlg["textos"] = _textos_de(top)
         _dlg["alto"] = (self.winfo_height(), self.winfo_screenheight())
+        # casilla de deload: alterna y mide la tabla (4 filas con deload,
+        # 3 sin) y deja la variable como estaba
+        _cbs_d = []
+
+        def _cbs_de(w):
+            for h in w.winfo_children():
+                if isinstance(h, tk.Checkbutton):
+                    _cbs_d.append(h)
+                _cbs_de(h)
+
+        _cbs_de(top)
+        _dlg["checks"] = [str(c.cget("text")) for c in _cbs_d]
+        if _cbs_d:
+            _estado_cb = rt._sem_deload_var.get()
+            _cbs_d[0].invoke()          # alterna el deloading
+            self.update()
+            _dlg["filas_alt"] = len(_dlg["tablas"][0].get_children())
+            _cbs_d[0].invoke()          # vuelve al estado previo
+            self.update()
+            if rt._sem_deload_var.get() is not _estado_cb:
+                _cbs_d[0].invoke()
+        _dlg["filas_dl"] = len(_dlg["tablas"][0].get_children())
+        _dlg["deload_al_entrar"] = rt._sem_deload_var.get()
 
         def _armar(w):
             for h in w.winfo_children():
@@ -1466,6 +1512,13 @@ try:
                  and _dlg.get("radios")
                  == ["peso", "series", "ambas", "doble", "reps"]
                  and _dlg.get("sel") == "peso")
+        chequear("ARMAR: la casilla «Deload S4» del cuestionario comparte "
+                 "la variable del panel y pasa la tabla de 4 a 3 filas",
+                 any("Semana 4 · deload" in t
+                     for t in _dlg.get("checks") or [])
+                 and _dlg.get("filas_dl") == 4
+                 and _dlg.get("filas_alt") == 3
+                 and rt._sem_deload_var.get() is True)
     finally:
         tk.Toplevel.wait_window = _tk_wait_7i
     _cerrar_ventanas("Armar desde 1RM")
@@ -1477,12 +1530,75 @@ try:
              rt.menu_sem_1rm.index("end") == 11
              and "Objetivo {objetivo}" in fuente
              and "al_guardar=self._sem_aplicar_rm_guardado" in fuente)
+
+    # 7j) Deloading OPCIONAL (pedido del autor: en principiantes,
+    # intermedios y avanzados «el deloading casi no aplica»): apagado
+    # arma 3 semanas (ranura 4 vacía); la casilla «Deload S4» agrega la
+    # descarga cuando se necesite
+    rt._sem_deload_var.set(False)
+    rt._sem_cargar_plantilla_mesociclo(0)
+    raiz.update()
+    _cerrar_ventanas("Pesos por semana")
+    chequear("deload opcional: sin deload el armado deja 3 semanas "
+             "(ranura 4 vacía) y la barra lo dice",
+             all(rt._sem_semanas.get(n) and any(
+                 d.get("ejercicios")
+                 for d in rt._sem_semanas[n].values()) for n in (1, 2, 3))
+             and not any(d.get("ejercicios")
+                         for d in rt._sem_semanas[4].values())
+             and "SIN deloading" in rt.lbl_estado.cget("text"))
+    _rm_d = rt._rm_mapa()[rutinas_tab._normalizar(_banca)]
+    _pct_d = rutinas_tab._sem_pct_reps(
+        _ficha_semana(1, "bench")["repeticiones"], "Intermedio",
+        "Hipertrofia")
+    _kg1_d = rutinas_tab._discos_2_5(_rm_d * _pct_d / 100.0)
+    _mults_d = _sem_rampa_nivel("Intermedio", "Hipertrofia")[1]
+    _b_nd = [_ficha_semana(n, "bench") for n in (1, 2, 3)]
+    chequear("deload opcional: S1-S3 con la rampa normal del nivel "
+             "(S3 con +1 serie de volumen; sin Semana 4)",
+             _b_nd[0]["peso"] == f"{_kg1_d:g} kg"
+             and _b_nd[1]["peso"]
+             == f"{rutinas_tab._discos_2_5(_kg1_d * _mults_d[1]):g} kg"
+             and _b_nd[2]["peso"]
+             == f"{rutinas_tab._discos_2_5(_kg1_d * _mults_d[2]):g} kg"
+             and _b_nd[1]["series"] == _b_nd[0]["series"]
+             and int(_b_nd[2]["series"]) == int(_b_nd[0]["series"]) + 1)
+    rt._sem_deload_var.set(True)
+    rt._sem_armar_mesociclo_1rm(prioridad_rm=True)
+    raiz.update()
+    _cerrar_ventanas("Pesos por semana")
+    _b_d4 = _ficha_semana(4, "bench")
+    chequear("deload opcional: activar la casilla agrega la Semana 4 "
+             "(mitad de series y -10 %) sin mover S1-S3",
+             int(_b_d4["series"]) == max(1, round(
+                 int(_b_nd[0]["series"]) * CIC_DELOAD_SERIES))
+             and _b_d4["peso"] == f"{rutinas_tab._discos_2_5(
+                 _kg1_d * _mults_d[3]):g} kg"
+             and [_ficha_semana(n, "bench")["peso"] for n in (1, 2, 3)]
+             == [f["peso"] for f in _b_nd]
+             and "Semana 4 deloading" in rt.lbl_estado.cget("text"))
+    # ventana de progresión: 3 filas sin deload y 4 al activar (en vivo)
+    rt._sem_deload_var.set(False)
+    rt._sem_abrir_progresion()
+    raiz.update()
+    _v_nd = rt._sem_ventana_progresion
+    _t_nd = _treeviews_de(_v_nd)[0]
+    _filas_nd = len(_t_nd.get_children())
+    rt._sem_deload_var.set(True)
+    raiz.update()
+    _filas_d = len(_t_nd.get_children())
+    _v_nd.destroy()
+    raiz.update()
+    chequear("deload opcional: la ventana de progresión pasa de 3 a 4 "
+             "filas al activar «Deload S4»",
+             _filas_nd == 3 and _filas_d == 4)
 finally:
     raiz.report_callback_exception = _reportar_7i
     for _k, _v in _estado_7i.items():
         setattr(rt, _k, _v)
     rt._sem_nivel_var.set(_nivel_7i)
     rt._sem_objetivo_var.set(_obj_7i)
+    rt._sem_deload_var.set(False)
     rt.entrada_sem_nombre.delete(0, tk.END)
     rt.entrada_sem_nombre.insert(0, _nombre_7i)
     _cerrar_ventanas("Progresión semanal")

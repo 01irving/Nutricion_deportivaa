@@ -1017,7 +1017,8 @@ class RutinasTab:
             menu=self.menu_rutinas_nivel,
         )
         self.menu_sem_1rm.add_command(
-            label="Armar mesociclo desde 1RM · Semana 1-4",
+            label="Armar mesociclo desde 1RM (3 semanas; 4 con "
+                  "Deload S4)",
             command=self._sem_armar_mesociclo_1rm,
         )
         self.btn_sem_1rm = tk.Menubutton(
@@ -1135,8 +1136,20 @@ class RutinasTab:
             style="Gym.TCombobox",
         )
         self.combo_sem_objetivo.pack(side="left", padx=(4, 6))
+        # deload opcional (pedido del autor: el deloading «casi no
+        # aplica»): la casilla agrega la Semana 4 de descarga a todo lo
+        # que arme semanas; apagada arma 3 semanas
+        self._sem_deload_var = tk.BooleanVar(value=False)
+        self.chk_sem_deload = tk.Checkbutton(
+            fila_objetivo, text="Deload S4",
+            variable=self._sem_deload_var,
+            font=("Segoe UI", 8), fg=GRIS_TEXTO, bg=GRIS_OSCURO,
+            activebackground=GRIS_OSCURO, activeforeground=BLANCO,
+            selectcolor=NEGRO, highlightthickness=0, cursor="hand2",
+        )
+        self.chk_sem_deload.pack(side="left", padx=(0, 8))
         self.btn_sem_progresion = tk.Button(
-            fila_objetivo, text="📈 PROGRESIÓN SEMANAL",
+            fila_objetivo, text="📈 PROGRESIÓN",
             command=self._sem_abrir_progresion,
             font=("Segoe UI", 8, "bold"), fg=NEON, bg=GRIS,
             activebackground=NARANJA, activeforeground=BLANCO,
@@ -2235,8 +2248,14 @@ class RutinasTab:
             f"Pesos desde 1RM · {alcance} · nivel {nivel} · objetivo "
             f"{objetivo}: {llenados} ejercicios; Semana 1 al "
             f"{pct_base:g} % del 1RM "
-            f"({_sem_base_objetivo(objetivo, nivel)}), Semana 4 deloading "
-            "-10 % (cuadro 18.8 NSCA)." + detalle
+            f"({_sem_base_objetivo(objetivo, nivel)}), "
+            + ("Semana 4 deloading -10 % (cuadro 18.8 NSCA)."
+               if any(d.get("ejercicios")
+                      for d in (self._sem_semanas.get(4)
+                                or {}).values()) else
+               "sin deloading (3 semanas; la casilla «Deload S4» agrega "
+               "la descarga).")
+            + detalle
         )
         if todas_las_semanas and reporte:
             filas = [
@@ -2245,12 +2264,18 @@ class RutinasTab:
                 for v in reporte.values()
             ]
             filas.sort(key=lambda r: (-(r["rm"] or 0), r["nombre"] or ""))
-            self._sem_reporte_pesos(filas, nivel, objetivo=objetivo)
+            self._sem_reporte_pesos(
+                filas, nivel, objetivo=objetivo,
+                deload=any(d.get("ejercicios")
+                           for d in (self._sem_semanas.get(4)
+                                     or {}).values()))
 
-    def _sem_reporte_pesos(self, filas, nivel, modo=None, objetivo=None):
+    def _sem_reporte_pesos(self, filas, nivel, modo=None, objetivo=None,
+                           deload=True):
         """Ventana con el cálculo por ejercicio tras aplicar los 1RM:
-        1RM, % usado y peso de la Semana 1 a la 4 (deloading en la
-        4.ª) para el nivel y el objetivo elegidos. Con `modo`
+        1RM, % usado y peso de la Semana 1 a la 4 (deloading opcional
+        en la 4.ª, según `deload`) para el nivel y el objetivo elegidos.
+        Con `modo`
         (peso/series/ambas/doble/reps) la nota superior describe la
         progresión elegida y aparece la columna de series o de reps
         cuando el modo las mueve."""
@@ -2287,6 +2312,15 @@ class RutinasTab:
                     f"({base_txt}) · Semanas 2-3 "
                     "con el paso semanal · Semana 4 deloading: mitad de "
                     "series y -10 %")
+        if not deload:
+            nota = (nota
+                    .replace(" · Semana 4 deloading (mitad de series, "
+                             "-10 %)", "")
+                    .replace(" · Semana 4 deloading (mitad de series, "
+                             "rango base)", "")
+                    .replace(" · Semana 4 deloading: mitad de series y "
+                             "-10 %", "")
+                    + " · SIN deloading (3 semanas)")
         hay_series = any(f.get("series") for f in filas)
         hay_reps = any(f.get("reps_sem") for f in filas)
         ventana = tk.Toplevel(self.marco)
@@ -2487,7 +2521,7 @@ class RutinasTab:
         self._sem_pintar_ejercicios()
         self._sem_armar_mesociclo_1rm()
 
-    def _sem_armar_mesociclo_1rm(self, prioridad_rm=False):
+    def _sem_armar_mesociclo_1rm(self, prioridad_rm=False, deload=None):
         """Arma el mesociclo (Semana 1-4) desde la semana diseñada en la
         ranura actual: clona la semana en las 4 ranuras con la progresión
         del nivel y del OBJETIVO elegidos (ACSM 2009) — Semana 1 = % base
@@ -2495,7 +2529,10 @@ class RutinasTab:
         repeticiones (cuadro 18.8 NSCA), Semanas 2-3 con el paso semanal
         (+2,5 %/+5 %) y el volumen del objetivo (+1 serie en la 3.ª en
         hipertrofia, +2 reps por semana en resistencia, sin cambio en
-        fuerza), Semana 4 deloading (mitad de series y carga -10 %). Con
+        fuerza). La Semana 4 de deloading (mitad de series y carga
+        -10 %) es OPCIONAL — solo cuando `deload` o la casilla «Deload
+        S4» del panel lo piden; sin deload se arman 3 semanas y la
+        ranura Semana 4 queda vacía. Con
         `prioridad_rm` (menú 🏋 1RM ▾) el 1RM manda sobre el peso escrito
         a mano; si no, el peso manual es la base y el 1RM entra solo
         donde falta. Al terminar abre el reporte del cálculo por
@@ -2514,28 +2551,31 @@ class RutinasTab:
         nivel = self._sem_nivel_var.get()
         objetivo = self._sem_objetivo()
         pct_base, mults = _sem_rampa_nivel(nivel, objetivo)
+        if deload is None:
+            deload = bool(self._sem_deload_var.get())
         volumen = _sem_cfg_objetivo(objetivo)["volumen"]
         mapa = self._rm_mapa()
         con_rm, sin_rm = set(), set()
         reporte = {}
         semanas = {}
-        for n in (1, 2, 3, 4):
-            deload = n == 4
+        for n in ((1, 2, 3, 4) if deload else (1, 2, 3)):
+            es_deload = deload and n == 4
             datos = self._sem_semana_vacia()
             for dia, fichas in base.items():
                 sesion = self._sem_datos[dia]["sesion"] or dia
                 datos[dia]["sesion"] = (f"{sesion} · Semana {n}"
-                                        + (" · Deload" if deload else ""))
+                                        + (" · Deload" if es_deload
+                                           else ""))
                 for f in fichas:
                     ficha = dict(f)
                     m = re.search(r"\d+", ficha.get("series") or "")
                     series = int(m.group()) if m else 3
-                    if deload:
+                    if es_deload:
                         series = max(1, round(series * CIC_DELOAD_SERIES))
                     elif n == 3 and volumen == "series":
                         series += 1
                     ficha["series"] = str(series)
-                    if volumen == "reps" and not deload and n > 1:
+                    if volumen == "reps" and not es_deload and n > 1:
                         ficha["repeticiones"] = self._sem_reps_mas(
                             ficha.get("repeticiones"), 2 * (n - 1))
                     nombre = _normalizar(ficha.get("nombre"))
@@ -2573,6 +2613,9 @@ class RutinasTab:
                         sin_rm.add(ficha.get("nombre"))
                     datos[dia]["ejercicios"].append(ficha)
             semanas[n] = datos
+        # sin deload la ranura Semana 4 queda vacía (se llena al activar
+        # «Deload S4» y armar de nuevo)
+        semanas.setdefault(4, self._sem_semana_vacia())
         self._sem_semanas = semanas
         self._sem_n = 1
         self._sem_datos = semanas[1]
@@ -2595,9 +2638,11 @@ class RutinasTab:
                "con el paso semanal (" + ("+1 serie en la 3.ª"
                                           if volumen == "series"
                                           else "mismas series") + ")")
-            + " y Semana 4 deloading (mitad de series, -10 %; base "
-              "científica de la descarga: Bosquet 2007, Rogerson 2024, "
-              "Pancar 2026, Coleman 2024)."
+            + (" y Semana 4 deloading (mitad de series, -10 %; base "
+               "científica de la descarga: Bosquet 2007, Rogerson 2024, "
+               "Pancar 2026, Coleman 2024)." if deload else
+               ", SIN deloading (3 semanas; la casilla «Deload S4» del "
+               "panel agrega la descarga cuando se necesite).")
             + detalle
         )
         if reporte:
@@ -2608,7 +2653,8 @@ class RutinasTab:
             ]
             filas.sort(key=lambda r: (r["rm"] is None,
                                       -(r["rm"] or 0), r["nombre"] or ""))
-            self._sem_reporte_pesos(filas, nivel, objetivo=objetivo)
+            self._sem_reporte_pesos(filas, nivel, objetivo=objetivo,
+                                    deload=deload)
 
     # ------------------------------------------------------------------
     # Progresión de cada semana por objetivo (ACSM 2009)
@@ -2683,7 +2729,9 @@ class RutinasTab:
         nivel del panel (son las mismas variables); ARMAR genera las
         Semana 1-4 desde los 1RM con la progresión recomendada del
         objetivo y DESCANSO pone en las semanas el descanso entre series
-        del objetivo."""
+        del objetivo. La Semana 4 de descarga es opcional (casilla
+        «Deload S4» del panel): sin ella la tabla muestra 3 semanas y el
+        armado no incluye deloading."""
         anterior = getattr(self, "_sem_ventana_progresion", None)
         if anterior is not None and anterior.winfo_exists():
             anterior.destroy()
@@ -2706,7 +2754,8 @@ class RutinasTab:
             for iid in tabla.get_children():
                 tabla.delete(iid)
             for fila in _sem_filas_progresion(objetivo, nivel, cfg["modo"],
-                                              getattr(self, "_sem_n", 1)):
+                                              getattr(self, "_sem_n", 1),
+                                              self._sem_deload_var.get()):
                 tabla.insert(
                     "", "end", values=[fila[c] for c in columnas],
                     tags=("deload",) if fila["n"] == 4 else (),
@@ -2722,8 +2771,13 @@ class RutinasTab:
             lbl_regla.configure(text=cfg["regla"])
             lbl_modelos.configure(text=cfg["modelos"])
             boton_armar.configure(text=(
-                "✔ ARMAR SEMANA 1-4 DESDE 1RM · "
+                "✔ ARMAR SEMANA 1-"
+                + ("4" if self._sem_deload_var.get() else "3")
+                + " DESDE 1RM · "
                 + SEM_MODOS_DIALOGO[cfg["modo"]][0].upper()))
+            self.btn_sem_descanso.configure(text=(
+                "⏱ DESCANSO DEL OBJETIVO EN SEMANA 1-"
+                + ("4" if self._sem_deload_var.get() else "3")))
 
         titulo = tk.Label(ventana, text="", font=("Impact", 14), fg=NEON,
                           bg=NEGRO)
@@ -2791,13 +2845,13 @@ class RutinasTab:
             cursor="hand2",
         )
         boton_armar.pack(side="left", padx=(12, 6), pady=(0, 10))
-        tk.Button(
-            ventana, text="⏱ DESCANSO DEL OBJETIVO EN SEMANA 1-4",
-            command=self._sem_aplicar_descanso_objetivo,
+        self.btn_sem_descanso = tk.Button(
+            ventana, text="", command=self._sem_aplicar_descanso_objetivo,
             font=("Impact", 11), fg=NEON, bg=GRIS,
             activebackground=NARANJA, activeforeground=BLANCO,
             relief="flat", padx=12, pady=4, cursor="hand2",
-        ).pack(side="left", pady=(0, 10))
+        )
+        self.btn_sem_descanso.pack(side="left", pady=(0, 10))
         tk.Button(
             ventana, text="CERRAR", command=ventana.destroy,
             font=("Impact", 11), fg=BLANCO, bg=GRIS,
@@ -2809,7 +2863,8 @@ class RutinasTab:
         # las trazas se retiran al cerrar para no apuntar a widgets muertos
         trazas = [
             (var, var.trace_add("write", lambda *_a: _pintar()))
-            for var in (self._sem_objetivo_var, self._sem_nivel_var)
+            for var in (self._sem_objetivo_var, self._sem_nivel_var,
+                        self._sem_deload_var)
         ]
 
         def _al_cerrar(evento):
@@ -2936,26 +2991,26 @@ class RutinasTab:
         tk.Label(
             dialogo, text="🏋 ARMAR DESDE 1RM", font=("Impact", 14),
             fg=NEON, bg=NEGRO,
-        ).pack(anchor="w", padx=14, pady=(12, 2))
+        ).pack(anchor="w", padx=14, pady=(8, 2))
         tk.Label(
             dialogo, text=(
                 f"Nivel {nivel}: Semana 1 al {pct_base:g} % del 1RM "
                 f"con {cfg.get('rir', '2-3')} RIR (repeticiones en "
-                "reserva). El principiante arranca más lejos del fallo "
-                "con % menor; el avanzado con % mayor y menos RIR."),
+                "reserva); el principiante empieza con % menor y el "
+                "avanzado con % mayor y menos RIR."),
             font=("Segoe UI", 9), fg=NARANJA, bg=NEGRO,
             wraplength=740, justify="left",
-        ).pack(anchor="w", padx=14, pady=(0, 4))
+        ).pack(anchor="w", padx=14, pady=(0, 2))
         tk.Label(
             dialogo, text=f"Objetivo {objetivo} (ACSM 2009): "
                           f"{cfg_obj['resumen']}.",
-            font=("Segoe UI", 9), fg=NARANJA, bg=NEGRO,
-            wraplength=740, justify="left",
-        ).pack(anchor="w", padx=14, pady=(0, 8))
+            font=("Segoe UI", 8), fg=NARANJA, bg=NEGRO,
+            wraplength=760, justify="left",
+        ).pack(anchor="w", padx=14, pady=(0, 4))
         tk.Label(
             dialogo, text="Progresión de cada semana (nivel · objetivo):",
             font=("Segoe UI", 10, "bold"), fg=BLANCO, bg=NEGRO,
-        ).pack(anchor="w", padx=14, pady=(0, 4))
+        ).pack(anchor="w", padx=14, pady=(0, 2))
         columnas = ("semana", "carga", "series", "reps", "que")
         tabla, _ancho = self._sem_tabla_progresion(dialogo, columnas)
         tabla.pack(anchor="w", padx=14, pady=(0, 8))
@@ -2965,22 +3020,33 @@ class RutinasTab:
             dialogo, text=SEM_BASE_DELOAD_CORTA,
             font=("Segoe UI", 8, "italic"), fg="#FFB74D", bg=NEGRO,
             wraplength=740, justify="left",
-        ).pack(anchor="w", padx=14, pady=(0, 8))
+        ).pack(anchor="w", padx=14, pady=(0, 5))
 
         def _pintar():
             for iid in tabla.get_children():
                 tabla.delete(iid)
             for fila in _sem_filas_progresion(objetivo, nivel, var.get(),
-                                              getattr(self, "_sem_n", 1)):
+                                              getattr(self, "_sem_n", 1),
+                                              self._sem_deload_var.get()):
                 tabla.insert(
                     "", "end", values=[fila[c] for c in columnas],
                     tags=("deload",) if fila["n"] == 4 else (),
                 )
 
+        # deload opcional: la casilla comparte la variable del panel y
+        # repinta la tabla (3 semanas sin deload, 4 con la Semana 4)
+        tk.Checkbutton(
+            dialogo, text="Incluir Semana 4 · deload",
+            variable=self._sem_deload_var, command=_pintar,
+            font=("Segoe UI", 9, "bold"), fg=BLANCO, bg=NEGRO,
+            activebackground=NEGRO, activeforeground=NEON,
+            selectcolor=NEGRO, highlightthickness=0, cursor="hand2",
+            anchor="w",
+        ).pack(fill="x", padx=14, pady=(2, 0))
         tk.Label(
-            dialogo, text="¿Cómo progresar en las 4 semanas?",
+            dialogo, text="¿Cómo progresar semana a semana?",
             font=("Segoe UI", 10, "bold"), fg=BLANCO, bg=NEGRO,
-        ).pack(anchor="w", padx=14, pady=(0, 4))
+        ).pack(anchor="w", padx=14, pady=(0, 2))
         recomendado = cfg_obj["modo"]
         orden = [recomendado] + [m for m in SEM_MODOS_DIALOGO
                                  if m != recomendado]
@@ -2990,7 +3056,7 @@ class RutinasTab:
             if valor == recomendado:
                 titulo += "  · recomendado para " + objetivo.lower()
             fila = tk.Frame(dialogo, bg=GRIS_OSCURO)
-            fila.pack(fill="x", padx=14, pady=(4, 0))
+            fila.pack(fill="x", padx=14, pady=(2, 0))
             tk.Radiobutton(
                 fila, text=titulo, variable=var, value=valor,
                 command=_pintar,
@@ -3011,7 +3077,7 @@ class RutinasTab:
             dialogo.destroy()
 
         botones = tk.Frame(dialogo, bg=NEGRO)
-        botones.pack(fill="x", pady=(10, 12))
+        botones.pack(fill="x", pady=(6, 8))
         tk.Button(
             botones, text="✔ ARMAR", command=_armar,
             font=("Impact", 12), fg=NEGRO, bg=NEON,
@@ -3033,7 +3099,7 @@ class RutinasTab:
         dialogo.wait_window(dialogo)
         return eleccion["modo"]
 
-    def _sem_armar_desde_1rm(self, modo="peso"):
+    def _sem_armar_desde_1rm(self, modo="peso", deload=None):
         """SUSTITUYE los pesos de la semana que se está diseñando por
         los calculados desde los 1RM guardados del paciente (nivel y
         OBJETIVO del ACSM 2009 con su RIR, limitado por el cuadro 18.8
@@ -3043,8 +3109,11 @@ class RutinasTab:
         semanal del nivel), "series" (+1 serie por semana con peso
         constante), "ambas" (peso y series), "doble" (S1-S2 mismo peso
         con +2 reps y la 3.ª sube un paso) o "reps" (+2 reps por semana
-        con la misma carga); la 4.ª siempre deloading (mitad de series
-        y carga -10 %). El nombre de cada sesión queda con UN solo
+        con la misma carga); la 4.ª deloading (mitad de series y carga
+        -10 %) solo cuando `deload` lo pide — por defecto manda la
+        casilla «Deload S4» del panel y sin ella se arman 3 semanas (la
+        ranura Semana 4 queda vacía). El nombre de cada sesión queda con
+        UN solo
         «· Semana N». Al terminar abre el
         reporte del cálculo por semana."""
         if not any(info["ejercicios"] for info in self._sem_datos.values()):
@@ -3053,6 +3122,8 @@ class RutinasTab:
                 "desde 1RM."
             )
             return
+        if deload is None:
+            deload = bool(self._sem_deload_var.get())
         nivel = self._sem_nivel_var.get()
         objetivo = self._sem_objetivo()
         pct_base, mults = _sem_rampa_nivel(nivel, objetivo)
@@ -3099,6 +3170,10 @@ class RutinasTab:
 
         # 1) SUSTITUYE los pesos de la semana diseñada en su ranura
         n_actual = getattr(self, "_sem_n", 1)
+        # semanas que se generan: 1-3 sin deload, 1-4 con deload (la que
+        # se diseña siempre entra, deloadee o no)
+        semanas_n = sorted(set((1, 2, 3, 4) if deload else (1, 2, 3))
+                           | {n_actual})
         for dia in DIAS_SEMANA:
             for ficha in self._sem_datos[dia]["ejercicios"]:
                 calc = calculo_1rm(ficha)
@@ -3115,7 +3190,8 @@ class RutinasTab:
                         "rm": rm,
                         "pesos": [
                             f"{_discos_2_5(rm * pct / 100.0 * mult_peso(nx)):g} kg"
-                            for nx in (1, 2, 3, 4)],
+                            for nx in semanas_n]
+                        + ["—"] * (4 - len(semanas_n)),
                     })
                     # Series S1-S4 en TODOS los modos: la 4.ª semana
                     # reduce series siempre (deloading)
@@ -3124,13 +3200,15 @@ class RutinasTab:
                                             or "")
                         if m_serie:
                             base_s = int(m_serie.group())
-                            entrada["series"] = " · ".join(
+                            entrada["series"] = (" · ".join(
                                 str(series_n(base_s, nx))
-                                for nx in (1, 2, 3, 4))
+                                for nx in semanas_n)
+                                + " · —" * (4 - len(semanas_n)))
                     if "reps_sem" not in entrada and modo == "reps":
-                        entrada["reps_sem"] = " · ".join(
+                        entrada["reps_sem"] = (" · ".join(
                             reps_n(ficha.get("repeticiones"), nx)
-                            for nx in (1, 2, 3, 4))
+                            for nx in semanas_n)
+                            + " · —" * (4 - len(semanas_n)))
                 elif nombre:
                     sin_rm.add(nombre)
 
@@ -3146,7 +3224,7 @@ class RutinasTab:
         #    series de su lugar en la progresión elegida (sin añadir
         #    ejercicios; cada semana con su «· Semana N»)
         semanas = {}
-        for n in (1, 2, 3, 4):
+        for n in semanas_n:
             if n == n_actual:
                 semanas[n] = self._sem_datos
                 continue
@@ -3183,6 +3261,9 @@ class RutinasTab:
                             ficha.get("repeticiones"), n)
                     datos[dia]["ejercicios"].append(ficha)
             semanas[n] = datos
+        # sin deload la ranura Semana 4 queda vacía (se llena al activar
+        # «Deload S4» y armar de nuevo)
+        semanas.setdefault(4, self._sem_semana_vacia())
         self._sem_semanas = semanas
         self._sem_marcar_boton_semana()
         self._sem_pintar_semana()
@@ -3199,13 +3280,15 @@ class RutinasTab:
             f"Mesociclo armado desde 1RM (nivel {nivel} · objetivo "
             f"{objetivo}: S1 al {pct_base:g} % con "
             f"{SEM_NIVELES_ACSM[nivel].get('rir', '2-3')} RIR) — progresión "
-            f"{SEM_MODOS_PROGRESION.get(modo, modo)}."
-            + detalle
+            f"{SEM_MODOS_PROGRESION.get(modo, modo)} · "
+            + ("con deloading en la Semana 4"
+               if deload else "SIN deloading (3 semanas)")
+            + "." + detalle
         )
         if reporte:
             filas = list(reporte.values())
             filas.sort(key=lambda r: (-(r["rm"] or 0), r["nombre"] or ""))
-            self._sem_reporte_pesos(filas, nivel, modo, objetivo)
+            self._sem_reporte_pesos(filas, nivel, modo, objetivo, deload)
 
     def _sem_abrir_1rm_fila(self):
         """Calculadora de 1RM preseleccionada con el ejercicio de la fila
@@ -7336,11 +7419,11 @@ SEM_MODOS_PROGRESION = {
     "series": "en series (+1 serie por semana; peso en el % de la "
               "Semana 1; la 4.ª deloading)",
     "ambas": "en peso y series a la vez (rampa del nivel + 1 serie "
-             "semanal; la 4.ª deloading)",
+             "semanal; la 4.ª deloading opcional)",
     "doble": "doble progresión (S1-S2 mismo peso con +2 reps; la 3.ª "
-             "sube un paso de peso; la 4.ª deloading)",
+             "sube un paso de peso; la 4.ª deloading opcional)",
     "reps": "en repeticiones (+2 reps por semana con la misma carga; "
-            "la 4.ª deloading)",
+            "la 4.ª deloading opcional)",
 }
 
 # Título y detalle de cada modo en el cuestionario de ARMAR DESDE 1RM
@@ -7348,22 +7431,27 @@ SEM_MODOS_DIALOGO = {
     "peso": ("En peso",
              "Rampa semanal del % del 1RM del nivel (ACSM 2009: "
              "+2,5 %/+5 %); series y reps iguales en S1-S3 y la 4.ª "
-             "deloading (mitad de series)."),
+             "deloading (mitad de series) solo con la casilla "
+             "«Deload S4»."),
     "series": ("En series",
                "Se agrega 1 serie por semana (progresión de volumen, "
                "Schoenfeld 2017); el peso queda en el % de la Semana 1 y "
-               "la 4.ª deloading a la mitad de series."),
+               "la 4.ª deloading a la mitad de series (solo con la "
+               "casilla «Deload S4»)."),
     "ambas": ("En ambas (peso y series)",
               "Sube el peso con la rampa del nivel Y agrega 1 serie por "
-              "semana; deloading en la 4.ª."),
+              "semana; deloading en la 4.ª (solo con la casilla "
+              "«Deload S4»)."),
     "doble": ("Doble progresión",
               "Semanas 1-2 con el mismo peso subiendo 2 reps (al llegar "
               "al tope del rango sube el peso); la 3.ª sube un paso y la "
-              "4.ª deloading (mitad de series y -10 %)."),
+              "4.ª deloading (mitad de series y -10 %) solo con la "
+              "casilla «Deload S4»."),
     "reps": ("En repeticiones",
              "+2 reps por semana con la misma carga (progresión de "
              "volumen de la resistencia muscular, ACSM 2009); la 4.ª "
-             "deloading (mitad de series, rango base)."),
+             "deloading (mitad de series, rango base) solo con la "
+             "casilla «Deload S4»."),
 }
 
 # ----------------------------------------------------------------------
@@ -7654,13 +7742,17 @@ def _sem_mult_peso(modo, mults, n):
     return 1.0
 
 
-def _sem_filas_progresion(objetivo, nivel, modo=None, n_actual=1):
-    """Una fila por semana del mesociclo (Semana 1-4) con la progresión
-    del `objetivo` para el `nivel` y el `modo` de armado: carga, series,
-    reps y qué progresa cada semana (lo que pintan la ventana de
-    progresión semanal y el cuestionario de ARMAR DESDE 1RM). `n_actual`
-    es la semana que se está diseñando: la base desde la que cuentan
-    los cambios."""
+def _sem_filas_progresion(objetivo, nivel, modo=None, n_actual=1,
+                          deload=True):
+    """Una fila por semana del mesociclo (Semana 1-4, o 1-3 sin
+    deloading) con la progresión del `objetivo` para el `nivel` y el
+    `modo` de armado: carga, series, reps y qué progresa cada semana
+    (lo que pintan la ventana de progresión semanal y el cuestionario
+    de ARMAR DESDE 1RM). `n_actual` es la semana que se está diseñando:
+    la base desde la que cuentan los cambios. Con `deload=False` no hay
+    Semana 4 de descarga (opción «Deload S4» del panel; pedido del
+    autor: el deloading «casi no aplica» y se selecciona cuando se
+    necesite)."""
     nivel = _sem_nivel_valido(nivel)
     cfg = _sem_cfg_objetivo(objetivo)
     objetivo = objetivo if objetivo in SEM_OBJETIVOS_ACSM else SEM_OBJETIVO_DEFECTO
@@ -7670,7 +7762,7 @@ def _sem_filas_progresion(objetivo, nivel, modo=None, n_actual=1):
     carga_fija = abs(mults[1] - 1.0) < 1e-9
     zona = cfg["carga"][nivel]
     filas = []
-    for n in (1, 2, 3, 4):
+    for n in ((1, 2, 3, 4) if deload else (1, 2, 3)):
         fila = {
             "n": n,
             "descanso": cfg["descanso"][nivel],
