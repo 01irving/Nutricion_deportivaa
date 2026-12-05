@@ -2234,12 +2234,10 @@ class RutinasTab:
             f"{objetivo}: {llenados} ejercicios; Semana 1 al "
             f"{pct_base:g} % del 1RM "
             f"({_sem_base_objetivo(objetivo, nivel)}), "
-            + ("Semana 4 deloading -10 % (cuadro 18.8 NSCA)."
-               if any(d.get("ejercicios")
-                      for d in (self._sem_semanas.get(4)
-                                or {}).values()) else
-               "sin deloading (3 semanas; la casilla «Deload S4» agrega "
-               "la descarga).")
+            + ("Semana 4 de descarga -10 % (cuadro 18.8 NSCA)."
+               if self._sem_deload_var.get() else
+               "Semana 4 normal (sin descarga; la casilla «Deload S4» "
+               "aplica la descarga).")
             + detalle
         )
         if todas_las_semanas and reporte:
@@ -2249,11 +2247,8 @@ class RutinasTab:
                 for v in reporte.values()
             ]
             filas.sort(key=lambda r: (-(r["rm"] or 0), r["nombre"] or ""))
-            self._sem_reporte_pesos(
-                filas, nivel, objetivo=objetivo,
-                deload=any(d.get("ejercicios")
-                           for d in (self._sem_semanas.get(4)
-                                     or {}).values()))
+            self._sem_reporte_pesos(filas, nivel, objetivo=objetivo,
+                                    deload=self._sem_deload_var.get())
 
     def _sem_reporte_pesos(self, filas, nivel, modo=None, objetivo=None,
                            deload=True):
@@ -2305,7 +2300,7 @@ class RutinasTab:
                              "rango base)", "")
                     .replace(" · Semana 4 deloading: mitad de series y "
                              "-10 %", "")
-                    + " · SIN deloading (3 semanas)")
+                    + " · sin descarga (Semana 4 con la rampa normal)")
         hay_series = any(f.get("series") for f in filas)
         hay_reps = any(f.get("reps_sem") for f in filas)
         ventana = tk.Toplevel(self.marco)
@@ -2514,10 +2509,10 @@ class RutinasTab:
         repeticiones (cuadro 18.8 NSCA), Semanas 2-3 con el paso semanal
         (+2,5 %/+5 %) y el volumen del objetivo (+1 serie en la 3.ª en
         hipertrofia, +2 reps por semana en resistencia, sin cambio en
-        fuerza). La Semana 4 de deloading (mitad de series y carga
-        -10 %) es OPCIONAL — solo cuando `deload` o la casilla «Deload
-        S4» del panel lo piden; sin deload se arman 3 semanas y la
-        ranura Semana 4 queda vacía. Con
+        fuerza). Las 4 semanas se arman SIEMPRE: la 4.ª es de deloading
+        (mitad de series y carga -10 %) solo cuando `deload` o la
+        casilla «Deload S4» del panel lo piden; sin deload la 4.ª
+        continúa la rampa normal (paso³ y el volumen del modo). Con
         `prioridad_rm` (menú 🏋 1RM ▾) el 1RM manda sobre el peso escrito
         a mano; si no, el peso manual es la base y el 1RM entra solo
         donde falta. Al terminar abre el reporte del cálculo por
@@ -2543,7 +2538,7 @@ class RutinasTab:
         con_rm, sin_rm = set(), set()
         reporte = {}
         semanas = {}
-        for n in ((1, 2, 3, 4) if deload else (1, 2, 3)):
+        for n in (1, 2, 3, 4):
             es_deload = deload and n == 4
             datos = self._sem_semana_vacia()
             for dia, fichas in base.items():
@@ -2557,8 +2552,8 @@ class RutinasTab:
                     series = int(m.group()) if m else 3
                     if es_deload:
                         series = max(1, round(series * CIC_DELOAD_SERIES))
-                    elif n == 3 and volumen == "series":
-                        series += 1
+                    elif n >= 3 and volumen == "series":
+                        series += n - 2      # S3 +1, S4 normal +2
                     ficha["series"] = str(series)
                     if volumen == "reps" and not es_deload and n > 1:
                         ficha["repeticiones"] = self._sem_reps_mas(
@@ -2580,7 +2575,10 @@ class RutinasTab:
                     if peso_base is not None and peso_base <= 0:
                         peso_base = None
                     if peso_base is not None:
-                        peso = _discos_2_5(peso_base * mults[n - 1])
+                        mult_n = (mults[2] * mults[1]
+                                  if n == 4 and not deload
+                                  else mults[n - 1])
+                        peso = _discos_2_5(peso_base * mult_n)
                         ficha["peso"] = f"{peso:g} kg"
                         del_1rm = (peso_rm is not None
                                    and peso_base == peso_rm)
@@ -2598,9 +2596,6 @@ class RutinasTab:
                         sin_rm.add(ficha.get("nombre"))
                     datos[dia]["ejercicios"].append(ficha)
             semanas[n] = datos
-        # sin deload la ranura Semana 4 queda vacía (se llena al activar
-        # «Deload S4» y armar de nuevo)
-        semanas.setdefault(4, self._sem_semana_vacia())
         self._sem_semanas = semanas
         self._sem_n = 1
         self._sem_datos = semanas[1]
@@ -2623,11 +2618,12 @@ class RutinasTab:
                "con el paso semanal (" + ("+1 serie en la 3.ª"
                                           if volumen == "series"
                                           else "mismas series") + ")")
-            + (" y Semana 4 deloading (mitad de series, -10 %; base "
-               "científica de la descarga: Bosquet 2007, Rogerson 2024, "
-               "Pancar 2026, Coleman 2024)." if deload else
-               ", SIN deloading (3 semanas; la casilla «Deload S4» del "
-               "panel agrega la descarga cuando se necesite).")
+            + (" y Semana 4 de descarga (mitad de series, -10 %; base "
+               "científica: Bosquet 2007, Rogerson 2024, Pancar 2026, "
+               "Coleman 2024)." if deload else
+               " y Semana 4 normal que continúa la rampa (sin descarga; "
+               "la casilla «Deload S4» convierte la 4.ª en descarga "
+               "cuando se necesite).")
             + detalle
         )
         if reporte:
@@ -2715,8 +2711,8 @@ class RutinasTab:
         Semana 1-4 desde los 1RM con la progresión recomendada del
         objetivo y DESCANSO pone en las semanas el descanso entre series
         del objetivo. La Semana 4 de descarga es opcional (casilla
-        «Deload S4» del panel): sin ella la tabla muestra 3 semanas y el
-        armado no incluye deloading."""
+        «Deload S4» del panel): sin ella la Semana 4 sale normal y con
+        ella se convierte en la semana de descarga."""
         anterior = getattr(self, "_sem_ventana_progresion", None)
         if anterior is not None and anterior.winfo_exists():
             anterior.destroy()
@@ -2756,13 +2752,10 @@ class RutinasTab:
             lbl_regla.configure(text=cfg["regla"])
             lbl_modelos.configure(text=cfg["modelos"])
             boton_armar.configure(text=(
-                "✔ ARMAR SEMANA 1-"
-                + ("4" if self._sem_deload_var.get() else "3")
-                + " DESDE 1RM · "
+                "✔ ARMAR SEMANA 1-4 DESDE 1RM · "
                 + SEM_MODOS_DIALOGO[cfg["modo"]][0].upper()))
-            self.btn_sem_descanso.configure(text=(
-                "⏱ DESCANSO DEL OBJETIVO EN SEMANA 1-"
-                + ("4" if self._sem_deload_var.get() else "3")))
+            self.btn_sem_descanso.configure(
+                text="⏱ DESCANSO DEL OBJETIVO EN SEMANA 1-4")
 
         titulo = tk.Label(ventana, text="", font=("Impact", 14), fg=NEON,
                           bg=NEGRO)
@@ -3094,11 +3087,11 @@ class RutinasTab:
         semanal del nivel), "series" (+1 serie por semana con peso
         constante), "ambas" (peso y series), "doble" (S1-S2 mismo peso
         con +2 reps y la 3.ª sube un paso) o "reps" (+2 reps por semana
-        con la misma carga); la 4.ª deloading (mitad de series y carga
-        -10 %) solo cuando `deload` lo pide — por defecto manda la
-        casilla «Deload S4» del panel y sin ella se arman 3 semanas (la
-        ranura Semana 4 queda vacía). El nombre de cada sesión queda con
-        UN solo
+        con la misma carga). Las 4 semanas se arman SIEMPRE: la 4.ª es
+        de descarga (mitad de series y carga -10 %) solo cuando `deload`
+        lo pide — por defecto manda la casilla «Deload S4» del panel y
+        sin ella la 4.ª continúa la rampa normal. El nombre de cada
+        sesión queda con UN solo
         «· Semana N». Al terminar abre el
         reporte del cálculo por semana."""
         if not any(info["ejercicios"] for info in self._sem_datos.values()):
@@ -3129,17 +3122,17 @@ class RutinasTab:
             return pct, rm
 
         def mult_peso(n):
-            """multiplicador de peso de la semana n según el modo."""
-            return _sem_mult_peso(modo, mults, n)
+            """multiplicador de peso de la semana n según el modo y el
+            deloading (la 4.ª sin descarga continúa la rampa)."""
+            return _sem_mult_peso(modo, mults, n, deload=deload)
 
         def series_n(series_base, n):
             """series de la semana n: +1 por semana en los modos de
-            volumen (series/ambas), sin cambio en el resto, y la 4.ª
-            SIEMPRE deloading a la mitad (salvo que sea la semana que se
-            está diseñando)."""
+            volumen (series/ambas), sin cambio en el resto; la 4.ª va a
+            la mitad SOLO con descarga activada."""
             if n == n_actual:
                 return series_base
-            if n == 4:
+            if n == 4 and deload:
                 return max(1, round(series_base * CIC_DELOAD_SERIES))
             if modo in ("series", "ambas"):
                 return max(1, series_base + (n - n_actual))
@@ -3147,18 +3140,17 @@ class RutinasTab:
 
         def reps_n(reps_base, n):
             """reps de la semana n: en el modo "reps" +2 por semana de
-            distancia a la base y el rango base en el deload; sin cambio
-            en los otros modos."""
-            if modo != "reps" or n == 4:
+            distancia a la base; el rango base solo en la 4.ª con
+            descarga; sin cambio en los otros modos."""
+            if modo != "reps" or (n == 4 and deload):
                 return str(reps_base or "")
             return self._sem_reps_mas(reps_base, 2 * (n - n_actual))
 
         # 1) SUSTITUYE los pesos de la semana diseñada en su ranura
         n_actual = getattr(self, "_sem_n", 1)
-        # semanas que se generan: 1-3 sin deload, 1-4 con deload (la que
-        # se diseña siempre entra, deloadee o no)
-        semanas_n = sorted(set((1, 2, 3, 4) if deload else (1, 2, 3))
-                           | {n_actual})
+        # las 4 semanas se generan SIEMPRE: la 4.ª normal (continúa la
+        # rampa) o de descarga según `deload` / la casilla «Deload S4»
+        semanas_n = sorted({1, 2, 3, 4} | {n_actual})
         for dia in DIAS_SEMANA:
             for ficha in self._sem_datos[dia]["ejercicios"]:
                 calc = calculo_1rm(ficha)
@@ -3246,9 +3238,6 @@ class RutinasTab:
                             ficha.get("repeticiones"), n)
                     datos[dia]["ejercicios"].append(ficha)
             semanas[n] = datos
-        # sin deload la ranura Semana 4 queda vacía (se llena al activar
-        # «Deload S4» y armar de nuevo)
-        semanas.setdefault(4, self._sem_semana_vacia())
         self._sem_semanas = semanas
         self._sem_marcar_boton_semana()
         self._sem_pintar_semana()
@@ -3266,8 +3255,8 @@ class RutinasTab:
             f"{objetivo}: S1 al {pct_base:g} % con "
             f"{SEM_NIVELES_ACSM[nivel].get('rir', '2-3')} RIR) — progresión "
             f"{SEM_MODOS_PROGRESION.get(modo, modo)} · "
-            + ("con deloading en la Semana 4"
-               if deload else "SIN deloading (3 semanas)")
+            + ("Semana 4 de descarga"
+               if deload else "Semana 4 normal (sin descarga)")
             + "." + detalle
         )
         if reporte:
@@ -7712,14 +7701,15 @@ def _sem_pct_reps(reps, nivel="Principiante", objetivo=None):
     return min(float(pct_nivel), pct_cuadro)
 
 
-def _sem_mult_peso(modo, mults, n):
+def _sem_mult_peso(modo, mults, n, deload=True):
     """Multiplicador de peso de la semana n (1-4) según el modo de armado:
     rampa completa en peso/ambas, un paso en la 3.ª en doble progresión
     (S1-S2 con el mismo peso), carga fija en series/reps y deloading
-    (CIC_DELOAD_PESO) en la 4.ª en todos. Lo comparten la tabla de
-    progresión y el armado desde 1RM para que no discrepen."""
+    (CIC_DELOAD_PESO) en la 4.ª en todos — salvo deload=False: la 4.ª
+    continúa la rampa normal (paso³). Lo comparten la tabla de progresión
+    y el armado desde 1RM para que no discrepen."""
     if n == 4:
-        return mults[3]
+        return mults[3] if deload else mults[2] * mults[1]
     if modo in ("peso", "ambas"):
         return mults[n - 1]
     if modo == "doble":
@@ -7734,8 +7724,10 @@ def _sem_filas_progresion(objetivo, nivel, modo=None, n_actual=1,
     `modo` de armado: carga, series, reps y qué progresa cada semana
     (lo que pintan la ventana de progresión semanal y el cuestionario
     de ARMAR DESDE 1RM). `n_actual` es la semana que se está diseñando:
-    la base desde la que cuentan los cambios. Con `deload=False` no hay
-    Semana 4 de descarga (opción «Deload S4» del panel; pedido del
+    la base desde la que cuentan los cambios. Con `deload=False` la
+    Semana 4 es una semana NORMAL que continúa la rampa (paso³ y el
+    volumen del modo); con deload=True es la semana de descarga — la
+    casilla «Deload S4» del panel decide cuál de las dos (pedido del
     autor: el deloading «casi no aplica» y se selecciona cuando se
     necesite)."""
     nivel = _sem_nivel_valido(nivel)
@@ -7747,16 +7739,16 @@ def _sem_filas_progresion(objetivo, nivel, modo=None, n_actual=1,
     carga_fija = abs(mults[1] - 1.0) < 1e-9
     zona = cfg["carga"][nivel]
     filas = []
-    for n in ((1, 2, 3, 4) if deload else (1, 2, 3)):
+    for n in (1, 2, 3, 4):
         fila = {
             "n": n,
             "descanso": cfg["descanso"][nivel],
             "velocidad": cfg["velocidad"][nivel],
         }
-        if n == 4:
-            # la 4.ª es deloading: baja la carga un 10 % y las series van
-            # a la mitad SIEMPRE (así lo hace el armado desde 1RM en
-            # todos los modos; la semana que se diseña no se toca)
+        if n == 4 and deload:
+            # la 4.ª con descarga activada («Deload S4»): baja la carga
+            # un 10 % y las series van a la mitad (así lo hace el armado
+            # desde 1RM en todos los modos)
             fila.update(
                 semana="Semana 4 · deload",
                 carga=f"{zona} · −10 %",
@@ -7767,7 +7759,7 @@ def _sem_filas_progresion(objetivo, nivel, modo=None, n_actual=1,
             filas.append(fila)
             continue
         delta = n - n_actual
-        pct_n = pct_base * _sem_mult_peso(modo, mults, n)
+        pct_n = pct_base * _sem_mult_peso(modo, mults, n, deload=deload)
         fila["semana"] = f"Semana {n}" + (" · base" if delta == 0 else "")
         sube = (pct_n / pct_base - 1.0) * 100
         if carga_fija or abs(sube) < 0.05:

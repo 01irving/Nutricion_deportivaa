@@ -37,9 +37,10 @@ según si son para fuerza, hipertrofia o resistencia»):
   - descanso entre series del objetivo y cuestionario ARMAR con la
     tabla, 5 modos y el recomendado del objetivo primero;
   - Semana 4 de deloading OPCIONAL (casilla «Deload S4» del panel y del
-    cuestionario; pedido del autor: «el deloading casi no aplica»): por
-    defecto los armados generan 3 semanas y la descarga se agrega al
-    activar la casilla, con la ranura Semana 4 vacía entre tanto.
+    cuestionario; pedido del autor: «el deloading casi no aplica» y
+    luego «arma la semana 4ta normal si selecciono descarga aplicas la
+    descarga»): las 4 semanas se arman SIEMPRE — la 4.ª sale normal
+    (continúa la rampa) y la casilla la convierte en descarga.
 """
 import json
 import os
@@ -1001,17 +1002,21 @@ chequear("objetivo: multiplicador por semana y modo (doble: mismo peso en "
                  and _sem_mult_peso("reps", _m, n) == 1.0 for n in (1, 2, 3))
          and all(_sem_mult_peso(k, _m, 4) == CIC_DELOAD_PESO
                  for k in ("peso", "series", "ambas", "doble", "reps")))
-chequear("deload opcional: sin deload la tabla de progresión muestra 3 "
-         "semanas (y 4 con deload, como siempre)",
+chequear("deload opcional: sin deload la Semana 4 sale NORMAL (continúa "
+         "la rampa) y con deload es la fila de descarga",
          [f["n"] for f in _sem_filas_progresion("Fuerza", "Intermedio",
                                                 "peso", deload=False)]
-         == [1, 2, 3]
-         and [f["n"] for f in _sem_filas_progresion("Fuerza", "Intermedio",
-                                                    "peso")]
          == [1, 2, 3, 4]
-         and all("deload" not in f["semana"] for f in
-                 _sem_filas_progresion("Fuerza", "Intermedio", "peso",
-                                       deload=False)))
+         and _sem_filas_progresion("Fuerza", "Intermedio", "peso",
+                                   deload=False)[3]["carga"]
+         .endswith("(+15,8 %)")
+         and "deload" not in _sem_filas_progresion(
+             "Fuerza", "Intermedio", "peso",
+             deload=False)[3]["semana"]
+         and "deload" in _sem_filas_progresion(
+             "Fuerza", "Intermedio", "peso")[3]["semana"]
+         and _sem_filas_progresion("Fuerza", "Intermedio", "peso")[3]
+         ["carga"].endswith("−10 %"))
 
 # estado previo: el bloque trabaja con una plantilla limpia y lo devuelve
 _estado_7i = {k: getattr(rt, k, None) for k in (
@@ -1441,14 +1446,17 @@ try:
         _dlg["checks"] = [str(c.cget("text")) for c in _cbs_d]
         if _cbs_d:
             _estado_cb = rt._sem_deload_var.get()
+            _tab_dl = _dlg["tablas"][0]
+            _dlg["s4_dl"] = str(_tab_dl.item(_tab_dl.get_children()[3],
+                                             "values")[1])
             _cbs_d[0].invoke()          # alterna el deloading
             self.update()
-            _dlg["filas_alt"] = len(_dlg["tablas"][0].get_children())
+            _dlg["s4_alt"] = str(_tab_dl.item(_tab_dl.get_children()[3],
+                                              "values")[1])
             _cbs_d[0].invoke()          # vuelve al estado previo
             self.update()
             if rt._sem_deload_var.get() is not _estado_cb:
                 _cbs_d[0].invoke()
-        _dlg["filas_dl"] = len(_dlg["tablas"][0].get_children())
         _dlg["deload_al_entrar"] = rt._sem_deload_var.get()
 
         def _armar(w):
@@ -1513,11 +1521,11 @@ try:
                  == ["peso", "series", "ambas", "doble", "reps"]
                  and _dlg.get("sel") == "peso")
         chequear("ARMAR: la casilla «Deload S4» del cuestionario comparte "
-                 "la variable del panel y pasa la tabla de 4 a 3 filas",
+                 "la variable del panel y vuelve la S4 normal↔descarga",
                  any("Semana 4 · deload" in t
                      for t in _dlg.get("checks") or [])
-                 and _dlg.get("filas_dl") == 4
-                 and _dlg.get("filas_alt") == 3
+                 and _dlg.get("s4_dl") == "70-85 % 1RM · −10 %"
+                 and "−10 %" not in str(_dlg.get("s4_alt"))
                  and rt._sem_deload_var.get() is True)
     finally:
         tk.Toplevel.wait_window = _tk_wait_7i
@@ -1532,66 +1540,68 @@ try:
              and "al_guardar=self._sem_aplicar_rm_guardado" in fuente)
 
     # 7j) Deloading OPCIONAL (pedido del autor: en principiantes,
-    # intermedios y avanzados «el deloading casi no aplica»): apagado
-    # arma 3 semanas (ranura 4 vacía); la casilla «Deload S4» agrega la
-    # descarga cuando se necesite
+    # intermedios y avanzados «el deloading casi no aplica»): la Semana 4
+    # se arma SIEMPRE — normal por defecto y de descarga solo con la
+    # casilla «Deload S4»
     rt._sem_deload_var.set(False)
     rt._sem_cargar_plantilla_mesociclo(0)
     raiz.update()
     _cerrar_ventanas("Pesos por semana")
-    chequear("deload opcional: sin deload el armado deja 3 semanas "
-             "(ranura 4 vacía) y la barra lo dice",
+    chequear("deload opcional: sin deload se arman las 4 semanas y la "
+             "Semana 4 sale normal (lo dice la barra)",
              all(rt._sem_semanas.get(n) and any(
                  d.get("ejercicios")
-                 for d in rt._sem_semanas[n].values()) for n in (1, 2, 3))
-             and not any(d.get("ejercicios")
-                         for d in rt._sem_semanas[4].values())
-             and "SIN deloading" in rt.lbl_estado.cget("text"))
+                 for d in rt._sem_semanas[n].values()) for n in (1, 2, 3, 4))
+             and "Semana 4 normal" in rt.lbl_estado.cget("text"))
     _rm_d = rt._rm_mapa()[rutinas_tab._normalizar(_banca)]
     _pct_d = rutinas_tab._sem_pct_reps(
         _ficha_semana(1, "bench")["repeticiones"], "Intermedio",
         "Hipertrofia")
     _kg1_d = rutinas_tab._discos_2_5(_rm_d * _pct_d / 100.0)
     _mults_d = _sem_rampa_nivel("Intermedio", "Hipertrofia")[1]
-    _b_nd = [_ficha_semana(n, "bench") for n in (1, 2, 3)]
-    chequear("deload opcional: S1-S3 con la rampa normal del nivel "
-             "(S3 con +1 serie de volumen; sin Semana 4)",
+    _b_nd = [_ficha_semana(n, "bench") for n in (1, 2, 3, 4)]
+    chequear("deload opcional: S1-S3 con la rampa normal del nivel y la "
+             "S4 continuándola (paso³, +2 series de volumen)",
              _b_nd[0]["peso"] == f"{_kg1_d:g} kg"
              and _b_nd[1]["peso"]
              == f"{rutinas_tab._discos_2_5(_kg1_d * _mults_d[1]):g} kg"
              and _b_nd[2]["peso"]
              == f"{rutinas_tab._discos_2_5(_kg1_d * _mults_d[2]):g} kg"
+             and _b_nd[3]["peso"] == f"{rutinas_tab._discos_2_5(
+                 _kg1_d * _mults_d[2] * _mults_d[1]):g} kg"
              and _b_nd[1]["series"] == _b_nd[0]["series"]
-             and int(_b_nd[2]["series"]) == int(_b_nd[0]["series"]) + 1)
+             and int(_b_nd[2]["series"]) == int(_b_nd[0]["series"]) + 1
+             and int(_b_nd[3]["series"]) == int(_b_nd[0]["series"]) + 2)
     rt._sem_deload_var.set(True)
     rt._sem_armar_mesociclo_1rm(prioridad_rm=True)
     raiz.update()
     _cerrar_ventanas("Pesos por semana")
     _b_d4 = _ficha_semana(4, "bench")
-    chequear("deload opcional: activar la casilla agrega la Semana 4 "
-             "(mitad de series y -10 %) sin mover S1-S3",
+    chequear("deload opcional: activar la casilla convierte la Semana 4 "
+             "en descarga (mitad de series y -10 %) sin mover S1-S3",
              int(_b_d4["series"]) == max(1, round(
                  int(_b_nd[0]["series"]) * CIC_DELOAD_SERIES))
              and _b_d4["peso"] == f"{rutinas_tab._discos_2_5(
                  _kg1_d * _mults_d[3]):g} kg"
              and [_ficha_semana(n, "bench")["peso"] for n in (1, 2, 3)]
-             == [f["peso"] for f in _b_nd]
-             and "Semana 4 deloading" in rt.lbl_estado.cget("text"))
-    # ventana de progresión: 3 filas sin deload y 4 al activar (en vivo)
+             == [f["peso"] for f in _b_nd[:3]]
+             and "Semana 4 de descarga" in rt.lbl_estado.cget("text"))
+    # ventana de progresión: la fila de la Semana 4 cambia en vivo
+    # (rampa normal sin deload · descarga −10 % al activar la casilla)
     rt._sem_deload_var.set(False)
     rt._sem_abrir_progresion()
     raiz.update()
     _v_nd = rt._sem_ventana_progresion
     _t_nd = _treeviews_de(_v_nd)[0]
-    _filas_nd = len(_t_nd.get_children())
+    _carga_nd = str(_t_nd.item(_t_nd.get_children()[3], "values")[1])
     rt._sem_deload_var.set(True)
     raiz.update()
-    _filas_d = len(_t_nd.get_children())
+    _carga_d = str(_t_nd.item(_t_nd.get_children()[3], "values")[1])
     _v_nd.destroy()
     raiz.update()
-    chequear("deload opcional: la ventana de progresión pasa de 3 a 4 "
-             "filas al activar «Deload S4»",
-             _filas_nd == 3 and _filas_d == 4)
+    chequear("deload opcional: en la ventana, la Semana 4 pasa de rampa "
+             "normal a descarga (−10 %) al activar «Deload S4»",
+             "−10 %" not in _carga_nd and "−10 %" in _carga_d)
 finally:
     raiz.report_callback_exception = _reportar_7i
     for _k, _v in _estado_7i.items():
