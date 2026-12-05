@@ -614,48 +614,48 @@ rt._sem_llenar_rutinas_nivel()
 chequear("rutinas por nivel: el submenú avanzado lista 3 rutinas",
          rt.menu_rutinas_nivel.index("end") == 2)
 
-# 7e-bis) Filtro del selector por nivel del paciente: con la casilla
-# «Solo rutinas del nivel» marcada, la tabla de la izquierda muestra
-# solo las plantillas del estudio del nivel elegido (las guardadas
-# propias no llevan nivel y siguen visibles)
+# 7e-bis) Filtro del selector por nivel: lista desplegable «Filtrar
+# nivel» (pedido del autor: «permite la eleccion de principiante
+# intermedio y avanzado y pon lo en una lista desplegable»); con un
+# nivel la tabla queda solo con las plantillas del estudio de ese nivel
+# y «Todas» no filtra (las guardadas propias siguen visibles siempre)
 rt._sem_refrescar_selector()
 raiz.update()
 _filas_sel = [rt.tree_sem_selector.item(i, "values")
               for i in rt.tree_sem_selector.get_children()]
-chequear("selector por nivel: casilla «Solo rutinas del nivel» con el "
-         "nivel actual (Avanzado) y sin filtrar muestra las 12 + la "
-         "guardada",
-         hasattr(rt, "chk_sem_filtro_nivel")
-         and "Solo rutinas del nivel del paciente (Avanzado)"
-         in str(rt.chk_sem_filtro_nivel.cget("text"))
+chequear("selector por nivel: lista desplegable «Filtrar nivel» con 4 "
+         "opciones (Todas por defecto) y sin filtrar muestra las 12 + "
+         "la guardada",
+         hasattr(rt, "combo_sem_filtro_nivel")
+         and list(rt.combo_sem_filtro_nivel.cget("values"))
+         == ["Todas", "Principiante", "Intermedio", "Avanzado"]
+         and rt.combo_sem_filtro_nivel.get() == "Todas"
          and len(_filas_sel) == 13)
-rt._sem_filtro_nivel.set(True)
+rt.combo_sem_filtro_nivel.set("Avanzado")
 rt._sem_refrescar_selector()
 raiz.update()
 _filas_sel = [rt.tree_sem_selector.item(i, "values")
               for i in rt.tree_sem_selector.get_children()]
 _estudio_sel = [v for v in _filas_sel if str(v[1]) == "Estudio"]
-chequear("selector por nivel: marcada deja SOLO las 3 avanzadas (la "
-         "guardada propia sigue en la lista)",
+chequear("selector por nivel: eligiendo Avanzado deja SOLO las 3 "
+         "avanzadas (la guardada propia sigue en la lista)",
          len(_estudio_sel) == 3
          and all(str(v[0]).startswith("[Avanzado]")
                  for v in _estudio_sel)
          and sum(1 for v in _filas_sel if str(v[1]) == "Guardada") == 1)
-rt._sem_nivel_var.set("Intermedio")
+rt.combo_sem_filtro_nivel.set("Intermedio")
+rt._sem_refrescar_selector()
 raiz.update()
 _filas_sel = [rt.tree_sem_selector.item(i, "values")
               for i in rt.tree_sem_selector.get_children()]
 _estudio_sel = [v for v in _filas_sel if str(v[1]) == "Estudio"]
-chequear("selector por nivel: cambiar el nivel re-filtra en vivo "
-         "(Intermedio: 5 plantillas y la casilla actualizada)",
+chequear("selector por nivel: elegir Intermedio re-filtra en vivo "
+         "(5 plantillas intermedias)",
          len(_estudio_sel) == 5
          and all(str(v[0]).startswith("[Intermedio]")
-                 for v in _estudio_sel)
-         and "Solo rutinas del nivel del paciente (Intermedio)"
-         in str(rt.chk_sem_filtro_nivel.cget("text")))
+                 for v in _estudio_sel))
 # se devuelve todo como estaba para el resto de la prueba
-rt._sem_filtro_nivel.set(False)
-rt._sem_nivel_var.set("Avanzado")
+rt.combo_sem_filtro_nivel.set("Todas")
 rt._sem_refrescar_selector()
 raiz.update()
 rt._sem_deload_var.set(True)   # estas expectativas traen la Semana 4
