@@ -866,6 +866,7 @@ class RutinasTab:
         self._sem_guardada_id = None
         self._sem_catalogo = []
         self._sem_opciones = {}
+        self._sem_grupos_anadir = {}
         self._sem_simples = []
         self._sem_editor = None
 
@@ -1242,45 +1243,84 @@ class RutinasTab:
             relief="flat", padx=8, pady=2, cursor="hand2",
         ).pack(side="left", padx=(6, 0))
 
+        # «Añadir del catálogo» con dos desplegables (pedido del autor:
+        # «una lista desplegable con los diferentes tipos de grupos
+        # musculares ... y cuando seleccione uno de ellos me aparezcan
+        # los ejercicios»): grupo ▼ filtra los que muestra ejercicio ▼
+        # («Todos» deja el catálogo completo). La fila con todo pedía
+        # 757 px y el panel mide 540 a 960 px —↑, ↓ y el día quedaban
+        # fuera—, así que quitar y reordenar pasan a su propia fila.
         fila_ej = ttk.Frame(fila_funciones, style="Gym.TFrame")
+        self.fila_sem_anadir = fila_ej
         fila_ej.pack(fill="x", pady=(4, 0))
-        tk.Label(
+        self.lbl_sem_anadir = tk.Label(
             fila_ej, text="Añadir del catálogo:",
             font=("Segoe UI", 8), fg=GRIS_TEXTO, bg=GRIS_OSCURO,
-        ).pack(side="left")
-        self.combo_sem_anadir = ttk.Combobox(
-            fila_ej, values=[], state="readonly", width=32,
+        )
+        self.lbl_sem_anadir.pack(side="left")
+        self.combo_sem_anadir_grupo = ttk.Combobox(
+            fila_ej, values=["Todos"], state="readonly", width=12,
             style="Gym.TCombobox",
         )
-        self.combo_sem_anadir.pack(side="left", padx=(4, 6))
-        tk.Button(
+        self.combo_sem_anadir_grupo.set("Todos")
+        self.combo_sem_anadir_grupo.pack(side="left", padx=(4, 4))
+        self.combo_sem_anadir_grupo.bind(
+            "<<ComboboxSelected>>", self._sem_filtrar_anadir
+        )
+        self.combo_sem_anadir = ttk.Combobox(
+            fila_ej, values=[], state="readonly", width=26,
+            style="Gym.TCombobox",
+        )
+        # la lista toma el ancho que sobre de la fila
+        self.combo_sem_anadir.pack(side="left", fill="x", expand=True)
+        # y al abrirse se ensancha para que los nombres largos del
+        # catálogo se lean enteros; el enlace va en una etiqueta propia
+        # DESPUÉS de la clase del desplegable (la lista ya está abierta
+        # cuando se ejecuta)
+        _etiquetas = list(self.combo_sem_anadir.bindtags())
+        _etiquetas.insert(2, "SemListaAnadir")
+        self.combo_sem_anadir.bindtags(_etiquetas)
+        for suceso in ("<Button-1>", "<Down>"):
+            self.combo_sem_anadir.bind_class(
+                "SemListaAnadir", suceso, self._sem_ensanchar_lista
+            )
+        self.btn_sem_anadir = tk.Button(
             fila_ej, text="＋ AÑADIR AL DÍA",
             command=self._sem_agregar_ejercicio,
             font=("Segoe UI", 8, "bold"), fg=NEGRO, bg=NEON,
             activebackground=NARANJA, activeforeground=BLANCO,
             relief="flat", padx=8, pady=2, cursor="hand2",
-        ).pack(side="left")
+        )
+        self.btn_sem_anadir.pack(side="left", padx=(6, 0))
+        # en la ventana mínima la etiqueta se oculta (nunca se corta el
+        # botón ni se aprieta la lista): igual que el resumen de Objetivo
+        fila_ej.bind(
+            "<Configure>", lambda _e: self._sem_ajustar_etiqueta_anadir()
+        )
+
+        fila_orden = ttk.Frame(fila_funciones, style="Gym.TFrame")
+        fila_orden.pack(fill="x", pady=(2, 0))
         tk.Button(
-            fila_ej, text="✕ QUITAR",
+            fila_orden, text="✕ QUITAR",
             command=self._sem_quitar_ejercicio,
             font=("Segoe UI", 8, "bold"), fg=BLANCO, bg=GRIS,
             activebackground=NARANJA, activeforeground=BLANCO,
             relief="flat", padx=8, pady=2, cursor="hand2",
-        ).pack(side="left", padx=(6, 0))
+        ).pack(side="left")
         tk.Button(
-            fila_ej, text="↑", command=lambda: self._sem_mover(-1),
+            fila_orden, text="↑", command=lambda: self._sem_mover(-1),
             font=("Segoe UI", 8, "bold"), fg=NEON, bg=GRIS,
             activebackground=NARANJA, activeforeground=BLANCO,
             relief="flat", padx=6, pady=2, cursor="hand2",
         ).pack(side="left", padx=(6, 0))
         tk.Button(
-            fila_ej, text="↓", command=lambda: self._sem_mover(1),
+            fila_orden, text="↓", command=lambda: self._sem_mover(1),
             font=("Segoe UI", 8, "bold"), fg=NEON, bg=GRIS,
             activebackground=NARANJA, activeforeground=BLANCO,
             relief="flat", padx=6, pady=2, cursor="hand2",
         ).pack(side="left", padx=(2, 0))
         self.lbl_sem_dia = tk.Label(
-            fila_ej,
+            fila_orden,
             text="",
             font=("Segoe UI", 8, "italic"), fg=GRIS_TEXTO, bg=GRIS_OSCURO,
         )
@@ -1379,7 +1419,8 @@ class RutinasTab:
 
         # catálogo para la lista Añadir y los desplegables de celda
         self._sem_cargar_catalogo()
-        self.combo_sem_anadir.configure(values=list(self._sem_opciones))
+        self._sem_cargar_grupos_anadir()
+        self._sem_filtrar_anadir()
         self._sem_refrescar_selector()
         self._sem_pintar_semana()
         self._sem_pintar_ejercicios()
@@ -2133,6 +2174,101 @@ class RutinasTab:
             self._sem_opciones[etiqueta] = {
                 "grupo": f["grupo"], "num": f["num"],
             }
+
+    def _sem_cargar_grupos_anadir(self):
+        """Grupos del catálogo para el desplegable de grupo de «Añadir
+        del catálogo», en el orden con que la app clasifica los
+        ejercicios (GRUPOS_PREFERIDOS); alguno que no esté ahí va al
+        final. Deja etiqueta → grupo en _sem_grupos_anadir y le da a la
+        lista abierta el alto del grupo más grande para que se vea
+        entero (Tk enseña 10 renglones y esconde el resto)."""
+        conteo = {}
+        for f in self._sem_catalogo:
+            conteo[f["grupo"]] = conteo.get(f["grupo"], 0) + 1
+        presentes = list(conteo)
+        self._sem_grupos_anadir = {}
+        for g in GRUPOS_PREFERIDOS + tuple(presentes):
+            if g in presentes:
+                self._sem_grupos_anadir[
+                    GRUPOS_ETIQUETAS.get(g, g.capitalize())
+                ] = g
+        self.combo_sem_anadir_grupo.configure(
+            values=("Todos",) + tuple(self._sem_grupos_anadir)
+        )
+        self.combo_sem_anadir.configure(
+            height=max(conteo.values(), default=10)
+        )
+
+    def _sem_filtrar_anadir(self, _event=None):
+        """Lista del desplegable de ejercicio de «Añadir del catálogo»
+        según el grupo elegido en el desplegable de al lado: «Todos»
+        (por defecto) deja el catálogo completo. Al cambiar de grupo se
+        limpia el ejercicio elegido para no añadir uno de otro grupo."""
+        grupo = self._sem_grupos_anadir.get(self.combo_sem_anadir_grupo.get())
+        valores = [
+            etiqueta for etiqueta, destino in self._sem_opciones.items()
+            if grupo is None or destino["grupo"] == grupo
+        ]
+        self.combo_sem_anadir.configure(values=valores)
+        self.combo_sem_anadir.set("")
+
+    def _sem_ajustar_etiqueta_anadir(self):
+        """Etiqueta «Añadir del catálogo:» a la vista solo si la fila
+        alcanza para ella, el grupo, la lista con su ancho de origen y el
+        botón: en la ventana mínima (880 px) se oculta en vez de apretar
+        la lista o cortar el botón, y vuelve al ensanchar la ventana
+        (igual que el resumen de Objetivo)."""
+        fila = self.fila_sem_anadir
+        etiqueta = self.lbl_sem_anadir
+        visible = etiqueta.winfo_manager() == "pack"
+        # ancho que necesita la fila entera: el que ya pide más la
+        # etiqueta mientras está oculta (su separación va en el
+        # desplegable del grupo y no se quita)
+        necesario = fila.winfo_reqwidth()
+        if not visible:
+            necesario += etiqueta.winfo_reqwidth()
+        mostrar = fila.winfo_width() >= necesario
+        if mostrar and not visible:
+            etiqueta.pack(side="left", before=self.combo_sem_anadir_grupo)
+        elif visible and not mostrar:
+            etiqueta.pack_forget()
+
+    def _sem_ensanchar_lista(self, _event=None):
+        """Ensancha al abrirse la lista desplegable del ejercicio de
+        «Añadir del catálogo»: los nombres del catálogo llegan a 114
+        caracteres y en el desplegable se cortaban. Toma el ancho del
+        nombre más largo (o el del desplegable si ya es mayor) sin
+        salirse de la pantalla. Si Tk cambia por dentro y algo falla,
+        se queda la lista normal."""
+        combo = self.combo_sem_anadir
+        try:
+            tcl = combo.tk
+            lista = tcl.call("ttk::combobox::PopdownWindow", str(combo))
+            if tcl.call("wm", "state", lista) != "normal":
+                return
+            valores = [str(v) for v in combo["values"]]
+            fuente = tcl.call(lista + ".f.l", "cget", "-font")
+            texto = max(
+                (tcl.call("font", "measure", fuente, v) for v in valores),
+                default=0,
+            )
+            # lo que ocupa la lista alrededor del texto (bordes y la
+            # barra de desplazamiento cuando la trae)
+            marco = (
+                tcl.call("winfo", "reqwidth", lista)
+                - tcl.call("winfo", "reqwidth", lista + ".f.l")
+            )
+            ancho = max(combo.winfo_width(), texto + marco + 8)
+            x = combo.winfo_rootx()
+            if x + ancho > combo.winfo_screenwidth():
+                x = max(0, combo.winfo_screenwidth() - ancho)
+            alto = tcl.call("winfo", "reqheight", lista)
+            y = combo.winfo_rooty() + combo.winfo_height()
+            if y + alto > combo.winfo_screenheight():
+                y = max(0, combo.winfo_rooty() - alto)
+            tcl.call("wm", "geometry", lista, f"{ancho}x{alto}+{x}+{y}")
+        except tk.TclError:
+            pass
 
     # ------------------------------------------------------------------
     # Pesos desde el 1RM (recomendación bibliográfica por semana)

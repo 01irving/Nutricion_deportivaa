@@ -41,6 +41,16 @@ según si son para fuerza, hipertrofia o resistencia»):
     luego «arma la semana 4ta normal si selecciono descarga aplicas la
     descarga»): las 4 semanas se arman SIEMPRE — la 4.ª sale normal
     (continúa la rampa) y la casilla la convierte en descarga.
+Y lo nuevo (7 dic): «Añadir del catálogo» con lista de GRUPO muscular
+(pedido del autor: «una lista desplegable con los diferentes tipos de
+grupos musculares ... y cuando seleccione uno de ellos me aparezcan los
+ejercicios»):
+  - el grupo elegido filtra la lista de ejercicio («Todos» por defecto
+    deja el catálogo completo) y ＋ AÑADIR toma el ejercicio filtrado;
+  - la fila cabe en la ventana de 960 px (antes ↑, ↓ y el día quedaban
+    fuera del panel) y en la mínima de 880 se oculta la etiqueta;
+  - la lista abierta se ensancha al nombre más largo y muestra el grupo
+    entero (los nombres del catálogo llegan a 114 caracteres).
 """
 import json
 import os
@@ -659,6 +669,110 @@ chequear("selector por nivel: elegir Intermedio re-filtra en vivo "
 rt.combo_sem_filtro_nivel.set("Todas")
 rt._sem_refrescar_selector()
 raiz.update()
+
+# 7e-ter) «Añadir del catálogo» con lista de GRUPO muscular (pedido del
+# autor: «una lista desplegable con los diferentes tipos de grupos
+# musculares ... y cuando seleccione uno de ellos me aparezcan los
+# ejercicios»): el grupo elegido filtra la lista de ejercicio («Todos»,
+# por defecto, deja el catálogo completo) y ＋ AÑADIR toma el ejercicio
+# de la lista filtrada
+_an, _gr = rt.combo_sem_anadir, rt.combo_sem_anadir_grupo
+_por_grupo = {}
+for _f in rt._sem_catalogo:
+    _por_grupo[_f["grupo"]] = _por_grupo.get(_f["grupo"], 0) + 1
+
+
+def _esperado_an(grupo):
+    """Etiquetas del catálogo de un grupo, en su orden."""
+    return [e for e, d in rt._sem_opciones.items() if d["grupo"] == grupo]
+
+
+def _elegir_grupo(nombre):
+    """Elige en el desplegable de grupo como lo haría el autor (el
+    evento del desplegable es el que re-filtra)."""
+    _gr.set(nombre)
+    _gr.event_generate("<<ComboboxSelected>>")
+    raiz.update()
+    return [str(v) for v in _an.cget("values")]
+
+
+chequear("añadir del catálogo: lista de GRUPO muscular («Todos» por "
+         "defecto y los grupos del catálogo en el orden en que la app "
+         "los clasifica) y con «Todos» la lista de ejercicio trae el "
+         "catálogo completo",
+         hasattr(rt, "combo_sem_anadir_grupo")
+         and list(_gr.cget("values"))
+         == ["Todos", "Hombros", "Brazos", "Pectorales", "Espalda",
+             "Piernas", "Glúteos", "Abdominales"]
+         and _gr.get() == "Todos"
+         and str(_gr.cget("state")) == "readonly"
+         and list(_an.cget("values")) == list(rt._sem_opciones)
+         and len(_an.cget("values")) > max(_por_grupo.values()))
+# hay un ejercicio elegido de antes: al cambiar de grupo se limpia para
+# no añadir uno de otro grupo
+_an.set(list(_an.cget("values"))[0])
+_hombros = _elegir_grupo("Hombros")
+chequear("añadir del catálogo: al elegir Hombros la lista de ejercicio "
+         "queda SOLO con los hombros (en el orden del catálogo) y se "
+         "limpia el ejercicio elegido",
+         _hombros == _esperado_an("hombros")
+         and 0 < len(_hombros) < len(rt._sem_opciones)
+         and all(" — hombros #" in v for v in _hombros)
+         and _an.get() == "")
+_piernas = _elegir_grupo("Piernas")
+_gluteos = _elegir_grupo("Glúteos")
+_brazos = _elegir_grupo("Brazos")
+chequear("añadir del catálogo: elegir otro grupo re-filtra en vivo "
+         "(Piernas, «Glúteos» con su tilde y Brazos) y la lista abierta "
+         "mide lo del grupo más grande para verse entera",
+         _piernas == _esperado_an("piernas")
+         and _gluteos == _esperado_an("gluteos")
+         and _brazos == _esperado_an("brazos")
+         and int(_an.cget("height")) == max(_por_grupo.values()))
+# con un grupo elegido, añadir toma el ejercicio de la lista filtrada
+_elegir_grupo("Hombros")
+_info_an = rt._sem_datos[rt._sem_dia]
+_previos_an = list(_info_an["ejercicios"])
+_sesion_an = _info_an["sesion"]
+_destino_an = rt._sem_opciones[_hombros[3]]
+_an.set(_hombros[3])
+rt._sem_agregar_ejercicio()
+raiz.update()
+_ultimo_an = _info_an["ejercicios"][-1] if _info_an["ejercicios"] else {}
+chequear("añadir del catálogo: con un grupo elegido, ＋ AÑADIR AL DÍA "
+         "añade a la tabla del día el ejercicio de la lista filtrada",
+         len(_info_an["ejercicios"]) == len(_previos_an) + 1
+         and _ultimo_an.get("grupo") == _destino_an["grupo"] == "hombros"
+         and str(_ultimo_an.get("num")) == str(_destino_an["num"])
+         and len(rt.tree_sem_ej.get_children()) == len(_previos_an) + 1)
+# se devuelve el día y el grupo como estaban para el resto de la prueba
+_info_an["ejercicios"][:] = _previos_an
+_info_an["sesion"] = _sesion_an
+rt._sem_pintar_semana()
+rt._sem_pintar_ejercicios()
+_an.set("")
+chequear("añadir del catálogo: al volver a «Todos» la lista recupera el "
+         "catálogo completo",
+         _elegir_grupo("Todos") == list(rt._sem_opciones))
+# si Tk cambiara por dentro y la lista no se pudiera ensanchar, la lista
+# sale normal sin error
+class _TclRoto:
+    def call(self, *_a):
+        raise tk.TclError("sin acceso a la lista")
+
+
+_tk_an = _an.tk
+_an.tk = _TclRoto()
+try:
+    rt._sem_ensanchar_lista()
+    _sin_error_an = True
+except Exception:
+    _sin_error_an = False
+finally:
+    _an.tk = _tk_an
+chequear("añadir del catálogo: si la lista no se puede ensanchar (Tk "
+         "cambiado por dentro) no lanza error y queda la lista normal",
+         _sin_error_an)
 rt._sem_deload_var.set(True)   # estas expectativas traen la Semana 4
 rt._sem_cargar_plantilla_mesociclo(PLANTILLAS_SEMANA.index(helms))
 raiz.update()
@@ -1077,14 +1191,78 @@ try:
              and _fin <= _tope
              and rt.lbl_sem_objetivo.winfo_ismapped()
              and _fin_res <= _tope)
+    # la fila de «Añadir del catálogo» (grupo ▼ y ejercicio ▼) cabe igual
+    # en 960 px, junto con quitar y reordenar en su fila de abajo
+    _fila_an = rt.fila_sem_anadir
+    _orden_an = rt.lbl_sem_dia.master
+    _fin_an = max(w.winfo_rootx() + w.winfo_width()
+                  for w in _fila_an.winfo_children())
+    _tope_an = _fila_an.winfo_rootx() + _fila_an.winfo_width()
+    _fin_ord = max(w.winfo_rootx() + w.winfo_width()
+                   for w in _orden_an.winfo_children())
+    _tope_ord = _orden_an.winfo_rootx() + _orden_an.winfo_width()
+    chequear("añadir del catálogo: la fila cabe en la ventana de 960 px "
+             "(etiqueta, grupo ▼, ejercicio ▼ y ＋ AÑADIR AL DÍA dentro "
+             "del panel) y debajo ✕ QUITAR ↑ ↓ con el día",
+             len(_fila_an.winfo_children()) == 4
+             and len(_orden_an.winfo_children()) == 4
+             and all(w.winfo_ismapped() for w in _fila_an.winfo_children())
+             and all(w.winfo_ismapped() for w in _orden_an.winfo_children())
+             and _fin_an <= _tope_an and _fin_ord <= _tope_ord)
+    # la lista abierta se ensancha al nombre más largo y trae el grupo
+    # entero, sin salirse de la pantalla (clic real en el desplegable)
+    _elegir_grupo("Hombros")
+    _an.event_generate("<Button-1>", x=8, y=8)
+    raiz.update()
+    _lista = raiz.tk.call("ttk::combobox::PopdownWindow", str(_an))
+    _lb_an = _lista + ".f.l"
+    _geo_an = str(raiz.tk.call("wm", "geometry", _lista))
+    _m_an = re.fullmatch(r"(\d+)x(\d+)\+(\d+)\+(\d+)", _geo_an)
+    _largo_an = max(raiz.tk.call(
+        "font", "measure", raiz.tk.call(_lb_an, "cget", "-font"), v)
+        for v in _hombros)
+    _abierta_an = False
+    if _m_an is not None:
+        _w_an, _h_an, _x_an, _y_an = (int(v) for v in _m_an.groups())
+        _abierta_an = (
+            raiz.tk.call("wm", "state", _lista) == "normal"
+            and int(raiz.tk.call(_lb_an, "size")) == len(_hombros)
+            # sin barra: el grupo entero cabe de una vez
+            and not raiz.tk.call("grid", "info", _lista + ".f.sb")
+            and _w_an >= _largo_an
+            and _w_an >= _an.winfo_width()
+            and 0 <= _x_an
+            and _x_an + _w_an <= _an.winfo_screenwidth()
+            and 0 <= _y_an
+            and _y_an + _h_an <= _an.winfo_screenheight())
+    raiz.tk.call("ttk::combobox::Unpost", str(_an))
+    raiz.update()
+    chequear("añadir del catálogo: la lista abierta se ensancha al nombre "
+             "más largo, muestra el grupo entero y cabe en la pantalla",
+             _abierta_an)
+    _elegir_grupo("Todos")
     raiz.geometry("880x800+0+0")
     raiz.update_idletasks()
     raiz.update()
     _oculta_880 = (rt.lbl_sem_objetivo.winfo_manager() == ""
                    and rt.btn_sem_progresion.winfo_ismapped())
+    _fin_btn_880 = (rt.btn_sem_anadir.winfo_rootx()
+                    + rt.btn_sem_anadir.winfo_width())
+    _an_880 = (rt.lbl_sem_anadir.winfo_manager() == ""
+               and rt.combo_sem_anadir_grupo.winfo_ismapped()
+               and rt.combo_sem_anadir.winfo_ismapped()
+               and rt.btn_sem_anadir.winfo_ismapped()
+               and rt.combo_sem_anadir.winfo_width() >= 180
+               and _fin_btn_880
+               <= rt.fila_sem_anadir.winfo_rootx()
+               + rt.fila_sem_anadir.winfo_width())
     raiz.geometry("1200x800+40+40")
     raiz.update_idletasks()
     raiz.update()
+    chequear("añadir del catálogo: en la ventana mínima de 880 px la "
+             "etiqueta se oculta (los dos desplegables y el botón quedan "
+             "enteros) y vuelve al ensanchar",
+             _an_880 and rt.lbl_sem_anadir.winfo_ismapped())
     chequear("objetivo: en la ventana mínima de 880 px el resumen se oculta "
              "(no se corta) y vuelve al ensanchar",
              _oculta_880 and rt.lbl_sem_objetivo.winfo_ismapped()
