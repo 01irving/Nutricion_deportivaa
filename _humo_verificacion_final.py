@@ -1795,10 +1795,11 @@ finally:
     rt._sem_pintar_semana()
     rt._sem_pintar_ejercicios()
 
-# 8) PDF del ciclo (sin abrirlo en pantalla: se intercepta os.startfile)
+# 8) PDF del ciclo (sin abrirlo en pantalla: se intercepta abrir_para_imprimir)
 rutas_pdf = []
-os.startfile_original = os.startfile
-os.startfile = lambda ruta: rutas_pdf.append(ruta)
+_abrir_rut_orig = rutinas_tab.rutina_print.abrir_para_imprimir
+rutinas_tab.rutina_print.abrir_para_imprimir = (
+    lambda ruta: rutas_pdf.append(ruta))
 try:
     rt._cic_imprimir()
     raiz.update()
@@ -1809,7 +1810,7 @@ except Exception as error:
     pdf_ok = False
     print("   error PDF:", error)
 finally:
-    os.startfile = os.startfile_original
+    rutinas_tab.rutina_print.abrir_para_imprimir = _abrir_rut_orig
 chequear("PDF del ciclo generado sin errores", pdf_ok)
 
 # 8b) Documento ACSM 2009 accesible desde Ciclos
@@ -1817,9 +1818,12 @@ ruta_acsm = os.path.abspath(os.path.join(
     os.path.dirname(rutinas_tab.__file__), "ACSM_2009_progresion.pdf"))
 chequear("ACSM: el documento viaja con la app", os.path.exists(ruta_acsm))
 rutas_acsm = []
+os_startfile_orig = os.startfile
 os.startfile = lambda r: rutas_acsm.append(r)
-rt._cic_abrir_acsm()
-os.startfile = os.startfile_original
+try:
+    rt._cic_abrir_acsm()
+finally:
+    os.startfile = os_startfile_orig
 chequear("ACSM: el botón abre el documento", rutas_acsm == [ruta_acsm])
 
 # 9) Barra de estado se restablece al cambiar de sub-pestaña

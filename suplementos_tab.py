@@ -10,6 +10,7 @@ from tkinter import messagebox, ttk
 
 import database
 import suplementos_print
+from impresion_utils import destino_reporte
 
 NEGRO = "#121212"
 GRIS_OSCURO = "#1E1E1E"
@@ -194,9 +195,48 @@ class SuplementosTab:
             font=("Segoe UI", 9, "bold"),
         ).pack(anchor=tk.W, padx=4, pady=2)
 
+        # Botonera al pie empaquetada antes del árbol para que nunca
+        # quede oculta al achicar la ventana; dos filas que caben desde
+        # el ancho mínimo (880 px).
+        filas_btns = (
+            (
+                ("ELIMINAR SELECCIONADO", self._eliminar),
+                ("BORRAR DEL PACIENTE", self.borrar_del_paciente),
+            ),
+            (
+                ("GUARDAR", self.guardar),
+                ("IMPRIMIR", self.imprimir),
+                ("GUARDAR PDF", lambda: self.imprimir(guardar=True)),
+                ("LIMPIAR LISTA", self.limpiar),
+            ),
+        )
+        for fila in filas_btns:
+            btns = ttk.Frame(right, style="Gym.TFrame")
+            btns.pack(side=tk.BOTTOM, fill="x", pady=(0, 2))
+            for texto, cmd in fila:
+                es_guardar = texto == "GUARDAR"
+                es_imprimir = texto in ("IMPRIMIR", "GUARDAR PDF")
+                if es_guardar:
+                    fg, bg, act_bg, act_fg = NEGRO, NARANJA, NEON, NEGRO
+                elif es_imprimir:
+                    fg, bg, act_bg, act_fg = NEGRO, NEON, NARANJA, BLANCO
+                else:
+                    fg, bg, act_bg, act_fg = NEON, GRIS, NARANJA, BLANCO
+                tk.Button(
+                    btns, text=texto, command=cmd,
+                    font=("Impact", 9),
+                    fg=fg,
+                    bg=bg,
+                    activebackground=act_bg,
+                    activeforeground=act_fg,
+                    relief="flat", padx=8, pady=3, cursor="hand2",
+                ).pack(side=tk.LEFT, padx=2)
+
+        tree_wrap = ttk.Frame(right, style="Gym.TFrame")
+        tree_wrap.pack(fill=tk.BOTH, expand=True, padx=4, pady=3)
         cols = ("nombre", "momento", "dosis")
         self.sel_tree = ttk.Treeview(
-            right, columns=cols, show="headings", height=12,
+            tree_wrap, columns=cols, show="headings", height=12,
             selectmode="browse", style="Gym.Treeview",
         )
         for col, texto, ancho in (
@@ -207,37 +247,12 @@ class SuplementosTab:
             self.sel_tree.heading(col, text=texto)
             self.sel_tree.column(col, width=ancho, anchor="w")
         self.sel_tree.column("dosis", anchor="center")
-        vsb2 = ttk.Scrollbar(right, orient=tk.VERTICAL, command=self.sel_tree.yview)
+        vsb2 = ttk.Scrollbar(
+            tree_wrap, orient=tk.VERTICAL, command=self.sel_tree.yview
+        )
         self.sel_tree.configure(yscrollcommand=vsb2.set)
-        self.sel_tree.pack(fill=tk.BOTH, expand=True, padx=4, pady=3)
         vsb2.pack(side=tk.RIGHT, fill=tk.Y)
-
-        btns = ttk.Frame(right, style="Gym.TFrame")
-        btns.pack(fill="x", pady=2)
-        for texto, cmd in (
-            ("ELIMINAR SELECCIONADO", self._eliminar),
-            ("GUARDAR", self.guardar),
-            ("IMPRIMIR", self.imprimir),
-            ("LIMPIAR LISTA", self.limpiar),
-            ("BORRAR DEL PACIENTE", self.borrar_del_paciente),
-        ):
-            es_guardar = texto == "GUARDAR"
-            es_imprimir = texto == "IMPRIMIR"
-            if es_guardar:
-                fg, bg, act_bg, act_fg = NEGRO, NARANJA, NEON, NEGRO
-            elif es_imprimir:
-                fg, bg, act_bg, act_fg = NEGRO, NEON, NARANJA, BLANCO
-            else:
-                fg, bg, act_bg, act_fg = NEON, GRIS, NARANJA, BLANCO
-            tk.Button(
-                btns, text=texto, command=cmd,
-                font=("Impact", 9),
-                fg=fg,
-                bg=bg,
-                activebackground=act_bg,
-                activeforeground=act_fg,
-                relief="flat", padx=9, pady=3, cursor="hand2",
-            ).pack(side=tk.LEFT, padx=2)
+        self.sel_tree.pack(side=tk.LEFT, fill=tk.BOTH, expand=True)
 
     # ------------------------------------------------------------------
     # Catálogo
@@ -369,8 +384,10 @@ class SuplementosTab:
             "paciente activo.",
         )
 
-    def imprimir(self):
-        """Genera el PDF del reporte y lo abre para impresión."""
+    def imprimir(self, guardar=False):
+        """Genera el PDF del reporte y lo abre para impresión. Con
+        guardar=True (botón GUARDAR PDF) se escribe donde elija el
+        usuario."""
         if self.paciente_id is None:
             messagebox.showwarning(
                 "Suplementos", "Selecciona un paciente antes de imprimir."
@@ -385,7 +402,11 @@ class SuplementosTab:
 
         paciente = database.obtener_paciente(self.paciente_id) or {}
         nombre = paciente.get("nombre") or f"paciente_{self.paciente_id}"
-        ruta = suplementos_print.ruta_temporal_pdf(nombre)
+        ruta = destino_reporte(
+            suplementos_print.ruta_temporal_pdf(nombre), guardar
+        )
+        if not ruta:
+            return
         try:
             supplements_por_id = {
                 s["id_suplemento"]: s
@@ -412,8 +433,9 @@ class SuplementosTab:
             return
 
         messagebox.showinfo(
-            "Imprimir",
-            f"Reporte generado:\n{ruta}\n\n"
+            "Guardar PDF" if guardar else "Imprimir",
+            f"{'PDF guardado' if guardar else 'Reporte generado'}:\n"
+            f"{ruta}\n\n"
             "Incluye nombre, edad, dirección y fecha de impresión.",
         )
 

@@ -10,6 +10,7 @@ from tkinter import messagebox, ttk
 
 import database
 import equivalentes_print
+from impresion_utils import destino_reporte
 
 NEGRO = "#121212"
 GRIS_OSCURO = "#1E1E1E"
@@ -266,6 +267,12 @@ class EquivalesTab:
         ).pack(side=tk.LEFT, padx=3)
         tk.Button(
             barra, text="IMPRIMIR", command=self.imprimir,
+            font=("Impact", 10), fg=NEGRO, bg=NEON, activebackground=NARANJA,
+            activeforeground=BLANCO, relief="flat", padx=12, pady=4, cursor="hand2",
+        ).pack(side=tk.LEFT, padx=3)
+        tk.Button(
+            barra, text="GUARDAR PDF",
+            command=lambda: self.imprimir(guardar=True),
             font=("Impact", 10), fg=NEGRO, bg=NEON, activebackground=NARANJA,
             activeforeground=BLANCO, relief="flat", padx=12, pady=4, cursor="hand2",
         ).pack(side=tk.LEFT, padx=3)
@@ -930,8 +937,10 @@ class EquivalesTab:
             mensaje or "Distribución de equivalentes guardada para el paciente activo.",
         )
 
-    def imprimir(self):
-        """Genera el PDF del plan de equivalentes y lo abre en Acrobat."""
+    def imprimir(self, guardar=False):
+        """Genera el PDF del plan de equivalentes y lo abre en Acrobat.
+        Con guardar=True (botón GUARDAR PDF) se escribe donde elija el
+        usuario."""
         paciente_id = getattr(self.app, "id_paciente_antro", None)
         if paciente_id is None:
             messagebox.showwarning(
@@ -979,7 +988,11 @@ class EquivalesTab:
 
         paciente = database.obtener_paciente(paciente_id) or {}
         nombre = paciente.get("nombre") or f"paciente_{paciente_id}"
-        ruta = equivalentes_print.ruta_temporal_pdf(nombre)
+        ruta = destino_reporte(
+            equivalentes_print.ruta_temporal_pdf(nombre), guardar
+        )
+        if not ruta:
+            return
         try:
             equivalentes_print.generar_pdf_equivalentes(ruta, paciente, plan)
         except Exception as error:
@@ -999,8 +1012,9 @@ class EquivalesTab:
             return
 
         messagebox.showinfo(
-            "Imprimir",
-            f"Reporte generado:\n{ruta}\n\n"
+            "Guardar PDF" if guardar else "Imprimir",
+            f"{'PDF guardado' if guardar else 'Reporte generado'}:\n"
+            f"{ruta}\n\n"
             "Incluye membrete, datos del paciente y fecha de impresión.",
         )
 

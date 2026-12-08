@@ -19,6 +19,7 @@ import database
 import estiramientos_print
 import rutina_print
 from estiramientos_tab import DURACIONES, MOMENTOS
+from impresion_utils import destino_reporte
 from rutas import base_dir
 
 NEGRO = "#121212"
@@ -948,35 +949,66 @@ class RutinasTab:
         derecho = ttk.Frame(cuerpo, style="Gym.TFrame")
         derecho.pack(side="left", fill="both", expand=True)
 
-        fila_acciones = ttk.Frame(derecho, style="Gym.TFrame")
-        fila_acciones.pack(fill="x", pady=(0, 4))
+        # Tres filas compactas para que Nombre y TODOS los botones
+        # (incluidos IMPRIMIR SEMANA, GUARDAR PDF y 1RM) quepan enteros
+        # desde el ancho mínimo (880 px) y el por defecto (960 px).
+        fila_nombre = ttk.Frame(derecho, style="Gym.TFrame")
+        fila_nombre.pack(fill="x", pady=(0, 3))
         tk.Label(
-            fila_acciones, text="Nombre:",
+            fila_nombre, text="Nombre:",
             font=("Segoe UI", 8), fg=GRIS_TEXTO, bg=GRIS_OSCURO,
         ).pack(side="left")
         self.entrada_sem_nombre = tk.Entry(
-            fila_acciones, width=32, font=("Segoe UI", 9),
+            fila_nombre, width=16, font=("Segoe UI", 9),
             fg=BLANCO, bg=GRIS, relief="flat", insertbackground=NEON,
         )
-        self.entrada_sem_nombre.pack(side="left", padx=(4, 10), ipady=2)
+        self.entrada_sem_nombre.pack(
+            side="left", fill="x", expand=True, padx=(4, 8), ipady=2
+        )
+        for texto, comando in (
+            ("NUEVA", self._sem_nueva),
+            ("⤓ SEMANA DEL PACIENTE", self._sem_cargar_paciente),
+        ):
+            tk.Button(
+                fila_nombre, text=texto, command=comando,
+                font=("Segoe UI", 8, "bold"), fg=NEON, bg=GRIS,
+                activebackground=NARANJA, activeforeground=BLANCO,
+                relief="flat", padx=9, pady=2, cursor="hand2",
+            ).pack(side="left", padx=(0, 5))
+
+        fila_acciones = ttk.Frame(derecho, style="Gym.TFrame")
+        fila_acciones.pack(fill="x", pady=(0, 3))
         for texto, comando, destacado in (
-            ("NUEVA", self._sem_nueva, False),
-            ("⤓ SEMANA DEL PACIENTE", self._sem_cargar_paciente, False),
             ("💾 GUARDAR", self._sem_guardar, False),
             ("✔ APLICAR AL PACIENTE", self._sem_aplicar, True),
-            ("🖨 IMPRIMIR SEMANA", self._abrir_menu_sem_imprimir, False),
         ):
-            boton = tk.Button(
+            tk.Button(
                 fila_acciones, text=texto, command=comando,
                 font=("Segoe UI", 8, "bold"),
                 fg=NEGRO if destacado else NEON,
                 bg=NEON if destacado else GRIS,
                 activebackground=NARANJA, activeforeground=BLANCO,
                 relief="flat", padx=10, pady=3, cursor="hand2",
-            )
-            boton.pack(side="left", padx=(0, 5))
-            if texto == "🖨 IMPRIMIR SEMANA":
-                self.btn_sem_imprimir = boton
+            ).pack(side="left", padx=(0, 5))
+
+        fila_salida = ttk.Frame(derecho, style="Gym.TFrame")
+        fila_salida.pack(fill="x", pady=(0, 4))
+        self.btn_sem_imprimir = tk.Button(
+            fila_salida, text="🖨 IMPRIMIR SEMANA",
+            command=self._abrir_menu_sem_imprimir,
+            font=("Segoe UI", 8, "bold"), fg=NEON, bg=GRIS,
+            activebackground=NARANJA, activeforeground=BLANCO,
+            relief="flat", padx=10, pady=3, cursor="hand2",
+        )
+        self.btn_sem_imprimir.pack(side="left", padx=(0, 5))
+        self.btn_sem_guardar_pdf = tk.Button(
+            fila_salida, text="💾 GUARDAR PDF",
+            command=self._abrir_menu_sem_guardar,
+            font=("Segoe UI", 8, "bold"), fg=NEGRO, bg=NEON,
+            activebackground=NARANJA, activeforeground=BLANCO,
+            relief="flat", padx=10, pady=3, cursor="hand2",
+        )
+        self.btn_sem_guardar_pdf.pack(side="left", padx=(0, 5))
 
         # pesos desde 1RM (recomendación bibliográfica por semana):
         # llenar la semana en curso o el mesociclo completo, o abrir la
@@ -1023,7 +1055,7 @@ class RutinasTab:
             command=self._sem_armar_mesociclo_1rm,
         )
         self.btn_sem_1rm = tk.Menubutton(
-            fila_acciones, text="🏋 1RM ▾", menu=self.menu_sem_1rm,
+            fila_salida, text="🏋 1RM ▾", menu=self.menu_sem_1rm,
             direction="below", font=("Segoe UI", 8, "bold"),
             fg=NEON, bg=GRIS, activebackground=NARANJA,
             activeforeground=BLANCO, relief="flat", padx=10, pady=3,
@@ -1049,23 +1081,23 @@ class RutinasTab:
             command=lambda: self._sem_imprimir("todo"),
         )
         self.menu_sem_imprimir.add_separator()
-        menu_guardar_sem = tk.Menu(
+        self.menu_sem_guardar = tk.Menu(
             self.menu_sem_imprimir, tearoff=0, font=("Segoe UI", 9)
         )
-        menu_guardar_sem.add_command(
+        self.menu_sem_guardar.add_command(
             label="Tabla semanal",
             command=lambda: self._sem_imprimir("tabla", guardar=True),
         )
-        menu_guardar_sem.add_command(
+        self.menu_sem_guardar.add_command(
             label="Descripciones de ejercicios",
             command=lambda: self._sem_imprimir("descripcion", guardar=True),
         )
-        menu_guardar_sem.add_command(
+        self.menu_sem_guardar.add_command(
             label="Tabla + descripciones (todo)",
             command=lambda: self._sem_imprimir("todo", guardar=True),
         )
         self.menu_sem_imprimir.add_cascade(
-            label="💾 Guardar PDF…", menu=menu_guardar_sem
+            label="💾 Guardar PDF…", menu=self.menu_sem_guardar
         )
 
         # ---------- ranuras Semana 1-4 del mesociclo ----------------------
@@ -4055,6 +4087,15 @@ class RutinasTab:
             boton.winfo_rooty() + boton.winfo_height(),
         )
 
+    def _abrir_menu_sem_guardar(self):
+        """Despliega las opciones de Guardar PDF de la semana debajo del
+        botón GUARDAR PDF."""
+        boton = self.btn_sem_guardar_pdf
+        self.menu_sem_guardar.tk_popup(
+            boton.winfo_rootx(),
+            boton.winfo_rooty() + boton.winfo_height(),
+        )
+
     def _sem_imprimir(self, modo="todo", guardar=False):
         """Genera el PDF de la rutina semanal tal como está en las
         tablas (vista de la semana, tabla por día y detalle con
@@ -4119,7 +4160,7 @@ class RutinasTab:
                 paciente = {}
         nombre = (
             self.entrada_sem_nombre.get().strip()
-            or self._sem_nombre
+            or getattr(self, "_sem_nombre", "")
             or "Rutina semanal"
         )
         if paciente.get("nombre"):
@@ -4392,6 +4433,11 @@ class RutinasTab:
         izq = ttk.Frame(contenedor, style="Gym.TFrame")
         izq.pack(side="left", fill="both", padx=(0, 10))
 
+        # Empaquetar caja abajo antes del árbol para que GUARDAR,
+        # IMPRIMIR y GUARDAR PDF sigan visibles incluso a 880×600.
+        caja = ttk.LabelFrame(izq, text="Orden y duración", padding=6)
+        caja.pack(side="bottom", fill="x", pady=(6, 0))
+
         self.calent_tree = ttk.Treeview(
             izq, columns=("orden", "nombre", "dur"), show="headings",
             height=13, style="Gym.Treeview",
@@ -4404,9 +4450,6 @@ class RutinasTab:
         self.calent_tree.column("dur", width=80, anchor="center", stretch=False)
         self.calent_tree.pack(fill="both", expand=True)
         self.calent_tree.bind("<<TreeviewSelect>>", self._al_seleccionar_calent)
-
-        caja = ttk.LabelFrame(izq, text="Orden y duración", padding=6)
-        caja.pack(fill="x", pady=(6, 0))
 
         tk.Label(
             caja, text="Orden:", font=("Segoe UI", 8), fg=GRIS_TEXTO, bg=GRIS_OSCURO
@@ -4429,9 +4472,13 @@ class RutinasTab:
         )
         self.calent_dur.grid(row=0, column=3, padx=(4, 14))
 
-        ttk.Button(caja, text="GUARDAR", command=self._guardar_calent).grid(row=0, column=4)
+        fila_btns = ttk.Frame(caja, style="Gym.TFrame")
+        fila_btns.grid(row=1, column=0, columnspan=4, sticky="w", pady=(6, 0))
+        ttk.Button(
+            fila_btns, text="GUARDAR", command=self._guardar_calent
+        ).pack(side="left")
         tk.Button(
-            caja,
+            fila_btns,
             text="IMPRIMIR",
             command=self._imprimir_calent,
             font=("Impact", 9),
@@ -4443,7 +4490,21 @@ class RutinasTab:
             padx=9,
             pady=3,
             cursor="hand2",
-        ).grid(row=0, column=5, padx=(10, 0))
+        ).pack(side="left", padx=(8, 0))
+        tk.Button(
+            fila_btns,
+            text="GUARDAR PDF",
+            command=lambda: self._imprimir_calent(guardar=True),
+            font=("Impact", 9),
+            fg=NEGRO,
+            bg=NEON,
+            activebackground=NARANJA,
+            activeforeground=BLANCO,
+            relief="flat",
+            padx=9,
+            pady=3,
+            cursor="hand2",
+        ).pack(side="left", padx=(6, 0))
 
         der = ttk.Frame(contenedor, style="Gym.TFrame")
         der.pack(side="left", fill="both", expand=True)
@@ -4623,8 +4684,10 @@ class RutinasTab:
         plan.sort(key=lambda f: (f["orden"], f["num"]))
         return plan
 
-    def _imprimir_calent(self):
-        """Genera el PDF del calentamiento y lo abre para impresión."""
+    def _imprimir_calent(self, guardar=False):
+        """Genera el PDF del calentamiento y lo abre para impresión. Con
+        guardar=True (botón GUARDAR PDF) se escribe donde elija el
+        usuario."""
         paciente_id = self._paciente_actual()
         if paciente_id is None:
             messagebox.showwarning(
@@ -4640,12 +4703,18 @@ class RutinasTab:
 
         paciente = database.obtener_paciente(paciente_id) or {}
         nombre = paciente.get("nombre") or f"paciente_{paciente_id}"
-        ruta = calentamiento_print.ruta_temporal_pdf(nombre)
+        ruta = destino_reporte(
+            calentamiento_print.ruta_temporal_pdf(nombre), guardar,
+            parent=self.marco.winfo_toplevel(),
+        )
+        if not ruta:
+            return
+        titulo_err = "Guardar PDF" if guardar else "Imprimir"
         try:
             calentamiento_print.generar_pdf_calentamiento(ruta, paciente, plan)
         except Exception as error:
             messagebox.showerror(
-                "Imprimir", f"No se pudo generar el reporte:\n{error}"
+                titulo_err, f"No se pudo generar el reporte:\n{error}"
             )
             return
 
@@ -4653,13 +4722,17 @@ class RutinasTab:
             calentamiento_print.abrir_para_imprimir(ruta)
         except Exception as error:
             messagebox.showerror(
-                "Imprimir",
+                titulo_err,
                 f"Se generó el PDF en:\n{ruta}\n\n"
                 f"No se pudo abrir automáticamente: {error}",
             )
             return
 
-        self._mensaje("Calentamiento: reporte generado.")
+        self._mensaje(
+            f"Calentamiento: PDF guardado en {ruta}"
+            if guardar
+            else "Calentamiento: reporte generado."
+        )
 
     def _crear_tab_rutina(self):
         self.marco_rut = ttk.Frame(self.notebook_rut, style="Gym.TFrame")
@@ -4857,6 +4930,11 @@ class RutinasTab:
             contenedor_principal, text="Rutina del paciente", padding=6
         )
 
+        # Empaquetar acciones a la derecha antes de la tabla para que
+        # IMPRIMIR RUTINA y GUARDAR PDF sigan visibles a 880 y 960 px.
+        acciones = ttk.Frame(marco_rutina_pac, style="Gym.TFrame")
+        acciones.pack(side="right", fill="y", padx=(8, 0))
+
         cols = ("nombre", "equipo", "series", "reps", "desc_rep", "desc_serie", "peso")
         self.tree_rutina = ttk.Treeview(
             marco_rutina_pac,
@@ -4869,32 +4947,29 @@ class RutinasTab:
         # columna #0: jerarquia semana -> dia/sesion -> ejercicios
         self.tree_rutina.heading("#0", text="Semana / Día", anchor="w")
         self.tree_rutina.column(
-            "#0", width=250, minwidth=250, anchor="w", stretch=False
+            "#0", width=200, minwidth=110, anchor="w", stretch=False
         )
         self.tree_rutina.tag_configure("activa", foreground=NEON)
         for col, texto, ancho, alineacion in (
-            ("nombre", "Ejercicio", 170, "w"),
-            ("equipo", "Equipo", 90, "w"),
-            ("series", "Series", 48, "center"),
-            ("reps", "Reps", 48, "center"),
-            ("desc_rep", "Desc. ej. (s)", 88, "center"),
-            ("desc_serie", "Desc. serie (s)", 92, "center"),
-            ("peso", "Peso (kg)", 64, "center"),
+            ("nombre", "Ejercicio", 150, "w"),
+            ("equipo", "Equipo", 80, "w"),
+            ("series", "Series", 44, "center"),
+            ("reps", "Reps", 44, "center"),
+            ("desc_rep", "Desc. ej. (s)", 74, "center"),
+            ("desc_serie", "Desc. serie (s)", 78, "center"),
+            ("peso", "Peso (kg)", 58, "center"),
         ):
             self.tree_rutina.heading(col, text=texto, anchor=alineacion)
             self.tree_rutina.column(
-                col, width=ancho, minwidth=ancho, anchor=alineacion,
+                col, width=ancho, minwidth=min(ancho, 44), anchor=alineacion,
                 stretch=(col == "nombre"),
             )
         barra_rutina = ttk.Scrollbar(
             marco_rutina_pac, orient="vertical", command=self.tree_rutina.yview
         )
         self.tree_rutina.configure(yscrollcommand=barra_rutina.set)
+        barra_rutina.pack(side="right", fill="y")
         self.tree_rutina.pack(side="left", fill="both", expand=True)
-        barra_rutina.pack(side="left", fill="y")
-
-        acciones = ttk.Frame(marco_rutina_pac, style="Gym.TFrame")
-        acciones.pack(side="left", fill="y", padx=(8, 0))
         tk.Button(
             acciones,
             text="Quitar seleccionado",
@@ -4955,6 +5030,21 @@ class RutinasTab:
             cursor="hand2",
         )
         self.btn_imprimir_rutina.pack(fill="x", pady=(6, 0))
+        self.btn_guardar_rutina = tk.Button(
+            acciones,
+            text="GUARDAR PDF",
+            command=self._abrir_menu_guardar_rutina,
+            font=("Impact", 9),
+            fg=NEGRO,
+            bg=NEON,
+            activebackground=NARANJA,
+            activeforeground=BLANCO,
+            relief="flat",
+            padx=8,
+            pady=3,
+            cursor="hand2",
+        )
+        self.btn_guardar_rutina.pack(fill="x", pady=(4, 0))
         self.menu_imprimir = tk.Menu(self.tree_rutina, tearoff=0, font=("Segoe UI", 9))
         self.menu_imprimir.add_command(
             label="Tabla semanal", command=lambda: self._imprimir_rutina("tabla")
@@ -4971,21 +5061,23 @@ class RutinasTab:
         # guardar sin pasar por Acrobat: elige carpeta y nombre y el PDF
         # se escribe ahí directo (misma elección tabla/descripciones/todo)
         self.menu_imprimir.add_separator()
-        menu_guardar = tk.Menu(self.menu_imprimir, tearoff=0, font=("Segoe UI", 9))
-        menu_guardar.add_command(
+        self.menu_guardar_rutina = tk.Menu(
+            self.menu_imprimir, tearoff=0, font=("Segoe UI", 9)
+        )
+        self.menu_guardar_rutina.add_command(
             label="Tabla semanal",
             command=lambda: self._imprimir_rutina("tabla", guardar=True),
         )
-        menu_guardar.add_command(
+        self.menu_guardar_rutina.add_command(
             label="Descripciones de ejercicios",
             command=lambda: self._imprimir_rutina("descripcion", guardar=True),
         )
-        menu_guardar.add_command(
+        self.menu_guardar_rutina.add_command(
             label="Tabla + descripciones (todo)",
             command=lambda: self._imprimir_rutina("todo", guardar=True),
         )
         self.menu_imprimir.add_cascade(
-            label="💾 Guardar PDF…", menu=menu_guardar
+            label="💾 Guardar PDF…", menu=self.menu_guardar_rutina
         )
         # clic derecho sobre la rutina: editar / quitar el ejercicio;
         # doble clic edita, igual que en Menús
@@ -5595,29 +5687,32 @@ class RutinasTab:
         marco_pac = ttk.LabelFrame(
             contenedor, text="Estiramientos del paciente", padding=6
         )
+        # Empaquetar acciones a la derecha antes de la tabla para que
+        # IMPRIMIR ESTIRAMIENTOS y GUARDAR PDF no se recorten a 880 px.
+        acciones = ttk.Frame(marco_pac, style="Gym.TFrame")
+        acciones.pack(side="right", fill="y", padx=(8, 0))
+
         cols = ("nombre", "grupo", "momento", "duracion")
         self.est_tree = ttk.Treeview(
             marco_pac, columns=cols, show="headings", height=3,
             selectmode="browse", style="Gym.Treeview",
         )
         for col, texto, ancho, alineacion in (
-            ("nombre", "Estiramiento", 300, "w"),
+            ("nombre", "Estiramiento", 240, "w"),
             ("grupo", "Grupo", 100, "w"),
-            ("momento", "Momento", 190, "w"),
-            ("duracion", "Duración", 90, "center"),
+            ("momento", "Momento", 170, "w"),
+            ("duracion", "Duración", 80, "center"),
         ):
             self.est_tree.heading(col, text=texto, anchor=alineacion)
             self.est_tree.column(
-                col, width=ancho, minwidth=ancho, anchor=alineacion,
-                stretch=(col == "nombre"),
+                col, width=ancho,
+                minwidth=120 if col == "nombre" else ancho,
+                anchor=alineacion, stretch=(col == "nombre"),
             )
         barra_pac = ttk.Scrollbar(marco_pac, orient="vertical", command=self.est_tree.yview)
         self.est_tree.configure(yscrollcommand=barra_pac.set)
         self.est_tree.pack(side="left", fill="both", expand=True)
         barra_pac.pack(side="left", fill="y")
-
-        acciones = ttk.Frame(marco_pac, style="Gym.TFrame")
-        acciones.pack(side="left", fill="y", padx=(8, 0))
         tk.Button(
             acciones, text="Quitar seleccionado", command=self._quitar_est,
             font=("Segoe UI", 8, "bold"), fg=BLANCO, bg=GRIS,
@@ -5644,6 +5739,20 @@ class RutinasTab:
             pady=3,
             cursor="hand2",
         ).pack(fill="x", pady=(6, 0))
+        tk.Button(
+            acciones,
+            text="GUARDAR PDF",
+            command=lambda: self._imprimir_est(guardar=True),
+            font=("Impact", 9),
+            fg=NEGRO,
+            bg=NEON,
+            activebackground=NARANJA,
+            activeforeground=BLANCO,
+            relief="flat",
+            padx=8,
+            pady=3,
+            cursor="hand2",
+        ).pack(fill="x", pady=(4, 0))
         self.est_lbl_total = ttk.Label(acciones, text="0 estiramientos", style="Estado.TLabel")
         self.est_lbl_total.pack(anchor="w", pady=(8, 0))
 
@@ -5891,9 +6000,11 @@ class RutinasTab:
             text=f"{total} estiramiento" + ("" if total == 1 else "s")
         )
 
-    def _imprimir_est(self):
+    def _imprimir_est(self, guardar=False):
         """Genera el PDF de los estiramientos seleccionados (resumen +
-        detalle con ilustración y descripción) y lo abre para impresión."""
+        detalle con ilustración y descripción) y lo abre para impresión.
+        Con guardar=True (botón GUARDAR PDF) se escribe donde elija el
+        usuario."""
         paciente_id = self._paciente_actual()
         if paciente_id is None:
             messagebox.showwarning(
@@ -5916,14 +6027,20 @@ class RutinasTab:
 
         paciente = database.obtener_paciente(paciente_id) or {}
         nombre = paciente.get("nombre") or f"paciente_{paciente_id}"
-        ruta = estiramientos_print.ruta_temporal_pdf(nombre)
+        ruta = destino_reporte(
+            estiramientos_print.ruta_temporal_pdf(nombre), guardar,
+            parent=self.marco.winfo_toplevel(),
+        )
+        if not ruta:
+            return
+        titulo_err = "Guardar PDF" if guardar else "Imprimir"
         try:
             estiramientos_print.generar_pdf_estiramientos(
                 ruta, paciente, seleccion, estiramientos_por_id=catalogo
             )
         except Exception as error:
             messagebox.showerror(
-                "Imprimir", f"No se pudo generar el reporte:\n{error}"
+                titulo_err, f"No se pudo generar el reporte:\n{error}"
             )
             return
 
@@ -5931,13 +6048,17 @@ class RutinasTab:
             estiramientos_print.abrir_para_imprimir(ruta)
         except Exception as error:
             messagebox.showerror(
-                "Imprimir",
+                titulo_err,
                 f"Se generó el PDF en:\n{ruta}\n\n"
                 f"No se pudo abrir automáticamente: {error}",
             )
             return
 
-        self._mensaje("Estiramientos: reporte generado.")
+        self._mensaje(
+            f"Estiramientos: PDF guardado en {ruta}"
+            if guardar
+            else "Estiramientos: reporte generado."
+        )
 
     # ------------------------------------------------------------------
     # Rutina del paciente (alta, listado y borrado)
@@ -6326,6 +6447,14 @@ class RutinasTab:
             boton.winfo_rooty() + boton.winfo_height(),
         )
 
+    def _abrir_menu_guardar_rutina(self):
+        """Despliega las opciones de Guardar PDF debajo del botón."""
+        boton = self.btn_guardar_rutina
+        self.menu_guardar_rutina.tk_popup(
+            boton.winfo_rootx(),
+            boton.winfo_rooty() + boton.winfo_height(),
+        )
+
     def _imprimir_rutina(self, modo="todo", guardar=False):
         """Genera el PDF de la rutina en el modo elegido ("tabla" = solo
         plan semanal y tablas por día; "descripcion" = solo el detalle
@@ -6685,28 +6814,46 @@ class RutinasTab:
                   relief="flat", padx=8, pady=2, cursor="hand2").pack(
             side="right")
 
-        fila_acciones = ttk.Frame(derecho, style="Gym.TFrame")
-        fila_acciones.pack(fill="x", pady=(0, 4))
-        tk.Label(fila_acciones, text="Ver mesociclo:", font=("Segoe UI", 8),
+        fila_ver = ttk.Frame(derecho, style="Gym.TFrame")
+        fila_ver.pack(fill="x", pady=(0, 3))
+        tk.Label(fila_ver, text="Ver mesociclo:", font=("Segoe UI", 8),
                  fg=GRIS_TEXTO, bg=GRIS_OSCURO).pack(side="left")
         self.cic_ver_var = tk.StringVar()
-        self.cic_ver_combo = ttk.Combobox(fila_acciones,
+        self.cic_ver_combo = ttk.Combobox(fila_ver,
             textvariable=self.cic_ver_var, state="disabled", width=30,
             style="Gym.TCombobox")
         self.cic_ver_combo.pack(side="left", padx=(4, 6))
         self.cic_ver_combo.bind("<<ComboboxSelected>>",
                                 lambda _e: self._cic_pintar())
+
+        # Dos filas de acciones para que APLICAR, IMPRIMIR PDF y
+        # GUARDAR PDF quepan siempre desde el ancho mínimo (880 px).
+        fila_acciones = ttk.Frame(derecho, style="Gym.TFrame")
+        fila_acciones.pack(fill="x", pady=(0, 3))
         for texto, comando in (
             ("💾 GUARDAR", self._cic_guardar),
             ("📂 CARGAR", self._cic_cargar_guardada),
-            ("🗑 ELIMINAR", self._cic_eliminar),
-            ("➡ APLICAR AL PACIENTE", self._cic_aplicar),
-            ("🖨 IMPRIMIR PDF", self._cic_imprimir)):
+            ("🗑 ELIMINAR", self._cic_eliminar)):
             tk.Button(fila_acciones, text=texto, command=comando,
                       font=("Segoe UI", 8, "bold"), fg=NEON, bg=GRIS,
                       activebackground=NARANJA, activeforeground=BLANCO,
                       relief="flat", padx=8, pady=2, cursor="hand2").pack(
-                side="left", padx=(4, 0))
+                side="left", padx=(0, 4))
+
+        fila_salida = ttk.Frame(derecho, style="Gym.TFrame")
+        fila_salida.pack(fill="x", pady=(0, 4))
+        for texto, comando, destacado in (
+            ("➡ APLICAR AL PACIENTE", self._cic_aplicar, False),
+            ("🖨 IMPRIMIR PDF", self._cic_imprimir, False),
+            ("💾 GUARDAR PDF", lambda: self._cic_imprimir(guardar=True),
+             True)):
+            tk.Button(fila_salida, text=texto, command=comando,
+                      font=("Segoe UI", 8, "bold"),
+                      fg=NEGRO if destacado else NEON,
+                      bg=NEON if destacado else GRIS,
+                      activebackground=NARANJA, activeforeground=BLANCO,
+                      relief="flat", padx=8, pady=2, cursor="hand2").pack(
+                side="left", padx=(0, 4))
 
         self.lbl_cic_info = tk.Label(derecho, text="Genera un ciclo desde "
             "una semana base: cada mesociclo son 4 semanas (3 de carga "
@@ -7173,9 +7320,11 @@ class RutinasTab:
         self._mensaje(f"Ciclo aplicado: {semanas} semanas en el historial "
                       "de Semana.")
 
-    def _cic_imprimir(self):
+    def _cic_imprimir(self, guardar=False):
         """PDF del ciclo: una tabla por dia con las 4 semanas del
-        mesociclo (la de deloading sombreada) y notas cientificas."""
+        mesociclo (la de deloading sombreada) y notas cientificas. Con
+        guardar=True (botón GUARDAR PDF) se escribe donde elija el
+        usuario."""
         if not self._cic_datos:
             messagebox.showwarning("Ciclos", "Genera o carga un ciclo antes "
                                    "de imprimir.", parent=self.marco_cic)
@@ -7188,7 +7337,12 @@ class RutinasTab:
                                         SimpleDocTemplate, Spacer, Table,
                                         TableStyle)
         nombre = (self.entrada_cic_nombre.get() or "").strip() or "Ciclo"
-        ruta = rutina_print.ruta_temporal_pdf(nombre)
+        ruta = destino_reporte(
+            rutina_print.ruta_temporal_pdf(nombre), guardar,
+            parent=self.marco_cic.winfo_toplevel(),
+        )
+        if not ruta:
+            return
         base_est = getSampleStyleSheet()
         h1 = ParagraphStyle("ciclo_h1", parent=base_est["Heading1"],
                             textColor=rl_colors.HexColor("#7A1F1F"),
@@ -7271,13 +7425,32 @@ class RutinasTab:
         elementos.append(Paragraph("BASE CIENTÍFICA DEL DISEÑO", h2))
         for nota in self._cic_datos.get("notas") or CIC_NOTAS:
             elementos.append(Paragraph("• " + nota, chico))
-        doc = SimpleDocTemplate(
-            ruta, pagesize=letter, rightMargin=0.55 * inch,
-            leftMargin=0.55 * inch, topMargin=0.5 * inch,
-            bottomMargin=0.55 * inch, title=f"Ciclo — {nombre}",
-            author="Nutrición Deportiva")
-        doc.build(elementos)
-        os.startfile(ruta)
+        titulo_err = "Guardar PDF" if guardar else "Imprimir"
+        try:
+            doc = SimpleDocTemplate(
+                ruta, pagesize=letter, rightMargin=0.55 * inch,
+                leftMargin=0.55 * inch, topMargin=0.5 * inch,
+                bottomMargin=0.55 * inch, title=f"Ciclo — {nombre}",
+                author="Nutrición Deportiva")
+            doc.build(elementos)
+        except Exception as error:
+            messagebox.showerror(
+                titulo_err, f"No se pudo generar el reporte:\n{error}",
+                parent=self.marco_cic)
+            return
+        try:
+            rutina_print.abrir_para_imprimir(ruta)
+        except Exception as error:
+            messagebox.showerror(
+                titulo_err,
+                f"Se generó el PDF en:\n{ruta}\n\n"
+                f"No se pudo abrir automáticamente: {error}",
+                parent=self.marco_cic)
+            return
+        self._mensaje(
+            f"Ciclo: PDF guardado en {ruta}"
+            if guardar
+            else "Ciclo: reporte generado.")
 # ----------------------------------------------------------------------
 # Ciclos de entrenamiento (mesociclos y macrociclos). Diseno con base
 # cientifica: mesociclo de 4 semanas = 3 de carga progresiva + 1 de

@@ -283,6 +283,15 @@ def _overlay_membrete(ancho, alto):
     return PdfReader(bufer).pages[0]
 
 
+def ruta_con_membrete(ruta_pdf):
+    """Ruta estándar de la copia con membrete de un PDF: el mismo nombre
+    más «_con_membrete», en la carpeta de reportes (no en %TEMP%:
+    Acrobat bloquea Guardar sobre la carpeta temporal)."""
+    base, _ext = os.path.splitext(os.path.basename(str(ruta_pdf)))
+    base = re.sub(r"[^\w\s-]", "", base).strip() or "documento"
+    return os.path.join(carpeta_pdfs(), f"{base}_con_membrete.pdf")
+
+
 def estampar_membrete(ruta_pdf, destino=None):
     """
     Copia un PDF con el membrete institucional estampado arriba de la
@@ -290,13 +299,10 @@ def estampar_membrete(ruta_pdf, destino=None):
 
     El contenido de la primera página se reduce y centra dentro del espacio
     restante para que no quede encimado con el membrete. Devuelve la ruta
-    de la copia (en la carpeta temporal si no se indica destino).
+    de la copia (en la carpeta de reportes si no se indica destino).
     """
     if destino is None:
-        base, _ext = os.path.splitext(os.path.basename(str(ruta_pdf)))
-        base = re.sub(r"[^\w\s-]", "", base).strip() or "documento"
-        destino = os.path.join(
-            tempfile.gettempdir(), f"{base}_con_membrete.pdf")
+        destino = ruta_con_membrete(ruta_pdf)
 
     lector = PdfReader(str(ruta_pdf))
     if not lector.pages:
@@ -415,10 +421,10 @@ def carpeta_pdfs():
     return carpeta
 
 
-def pedir_guardar_pdf(prefijo, nombre_base, parent=None):
-    """Diálogo Guardar como para un reporte: devuelve la ruta elegida
-    (cadena vacía si se cancela). Arranca en la carpeta de los reportes
-    con el nombre estándar ya sugerido."""
+def _dialogo_guardar(nombre_archivo, parent=None):
+    """Diálogo Guardar como de un reporte PDF: arranca en la carpeta de
+    los reportes con el nombre sugerido. Devuelve la ruta elegida
+    (cadena vacía si se cancela)."""
     from tkinter import filedialog
 
     return filedialog.asksaveasfilename(
@@ -426,9 +432,32 @@ def pedir_guardar_pdf(prefijo, nombre_base, parent=None):
         title="Guardar PDF",
         defaultextension=".pdf",
         initialdir=carpeta_pdfs(),
-        initialfile=nombre_pdf(prefijo, nombre_base),
+        initialfile=nombre_archivo,
         filetypes=(("PDF", "*.pdf"), ("Todos los archivos", "*.*")),
     )
+
+
+def pedir_guardar_pdf(prefijo, nombre_base, parent=None):
+    """Diálogo Guardar como para un reporte: devuelve la ruta elegida
+    (cadena vacía si se cancela). Arranca en la carpeta de los reportes
+    con el nombre estándar ya sugerido."""
+    return _dialogo_guardar(nombre_pdf(prefijo, nombre_base), parent)
+
+
+def pedir_guardar_como(ruta_reporte, parent=None):
+    """Igual que pedir_guardar_pdf para un reporte que ya tiene su ruta
+    estándar en la carpeta de reportes (la de ruta_temporal_pdf): el
+    diálogo sugiere ese mismo nombre de archivo."""
+    return _dialogo_guardar(os.path.basename(str(ruta_reporte)), parent)
+
+
+def destino_reporte(ruta_estandar, guardar=False, parent=None):
+    """Ruta donde se escribe un reporte: la estándar de la carpeta de
+    reportes o, con guardar=True (botón GUARDAR PDF), la que elija el
+    usuario en el diálogo Guardar como — cadena vacía si lo cancela."""
+    if not guardar:
+        return ruta_estandar
+    return pedir_guardar_como(ruta_estandar, parent=parent)
 
 
 def abrir_para_imprimir(ruta):

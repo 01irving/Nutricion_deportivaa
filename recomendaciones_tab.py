@@ -11,7 +11,12 @@ import tkinter as tk
 from tkinter import filedialog, messagebox, ttk
 
 import database
-from impresion_utils import abrir_para_imprimir, estampar_membrete
+from impresion_utils import (
+    abrir_para_imprimir,
+    estampar_membrete,
+    pedir_guardar_como,
+    ruta_con_membrete,
+)
 from rutas import base_dir
 
 NEGRO = "#121212"
@@ -52,6 +57,8 @@ class RecomendacionesTab:
             ("➕ NUEVA CARPETA", self.nueva_carpeta, NEGRO, NEON),
             ("📤 SUBIR PDF", self.subir_pdf, NEGRO, NEON),
             ("🖨 IMPRIMIR CON MEMBRETE", self.imprimir_pdf, NEGRO, NARANJA),
+            ("💾 GUARDAR CON MEMBRETE",
+             lambda: self.imprimir_pdf(guardar=True), NEGRO, NARANJA),
             ("📂 ABRIR", self.abrir_pdf, NEGRO, GRIS),
             ("🗑 ELIMINAR", self.eliminar, NEON, GRIS),
             ("🔄 ACTUALIZAR", self.refrescar, NEON, GRIS),
@@ -249,16 +256,36 @@ class RecomendacionesTab:
                 "Recomendaciones",
                 f"No se pudo abrir «{os.path.basename(ruta)}»:\n{error}")
 
-    def imprimir_pdf(self):
-        """Abre una copia del PDF con el membrete estampado para imprimir."""
+    def imprimir_pdf(self, guardar=False):
+        """Abre una copia del PDF con el membrete estampado para
+        imprimir. Con guardar=True (botón GUARDAR CON MEMBRETE) la copia
+        se guarda donde elija el usuario."""
         ruta = self._pdf_seleccionado()
         if not ruta:
             messagebox.showwarning(
                 "Recomendaciones", "Selecciona un PDF de la lista.")
             return
+        destino = None
+        if guardar:
+            # el usuario elige carpeta y nombre; cancelar no genera nada
+            destino = pedir_guardar_como(ruta_con_membrete(ruta))
+            if not destino:
+                return
+            if os.path.normcase(os.path.abspath(destino)) == os.path.normcase(
+                    os.path.abspath(ruta)):
+                messagebox.showwarning(
+                    "Recomendaciones",
+                    "Elige otro nombre: el PDF original no se sobrescribe.")
+                return
         try:
-            ruta_membrete = estampar_membrete(ruta)
+            ruta_membrete = estampar_membrete(ruta, destino=destino)
         except Exception as error:
+            if guardar:
+                messagebox.showerror(
+                    "Recomendaciones",
+                    f"No se pudo guardar el PDF con el membrete de "
+                    f"«{os.path.basename(ruta)}»:\n{error}")
+                return
             messagebox.showwarning(
                 "Recomendaciones",
                 f"No se pudo estampar el membrete de "
@@ -271,6 +298,11 @@ class RecomendacionesTab:
             messagebox.showerror(
                 "Recomendaciones",
                 f"No se pudo abrir «{os.path.basename(ruta_membrete)}»:\n{error}")
+            return
+        if guardar:
+            messagebox.showinfo(
+                "Recomendaciones",
+                f"PDF guardado con membrete:\n{ruta_membrete}")
 
     def eliminar(self):
         """Elimina el PDF seleccionado o, si no hay, la carpeta seleccionada

@@ -6,15 +6,18 @@ distribución (pestaña Equivalentes), lista los alimentos del SMAE de cada
 subgrupo (nombre, cantidad, unidad y peso) y genera un PDF con las
 opciones seleccionadas para que el paciente visualice sus canjes.
 """
-import os
 import tkinter as tk
 from datetime import datetime
 from tkinter import messagebox, ttk
 
 import database
-from impresion_utils import crear_membrete
+from impresion_utils import (
+    abrir_para_imprimir,
+    crear_membrete,
+    destino_reporte,
+    ruta_temporal_pdf,
+)
 from menu_tab import SUBGRUPOS, SUBGRUPOS_CORTO
-from menus_print import abrir_para_imprimir
 
 from reportlab.lib import colors
 from reportlab.lib.pagesizes import letter
@@ -192,6 +195,13 @@ class IntercambiablesTab:
             "<<ComboboxSelected>>", lambda _e: self._refrescar_subgrupos())
         tk.Button(
             barra, text="📄 GENERAR PDF", command=self.generar_pdf,
+            font=("Impact", 10), fg=NEGRO, bg=NARANJA,
+            activebackground=NEON, activeforeground=BLANCO,
+            relief="flat", padx=12, pady=4, cursor="hand2",
+        ).pack(side=tk.RIGHT, padx=2)
+        tk.Button(
+            barra, text="💾 GUARDAR PDF",
+            command=lambda: self.generar_pdf(guardar=True),
             font=("Impact", 10), fg=NEGRO, bg=NARANJA,
             activebackground=NEON, activeforeground=BLANCO,
             relief="flat", padx=12, pady=4, cursor="hand2",
@@ -443,7 +453,10 @@ class IntercambiablesTab:
                         f"{reg.get('peso_neto_g') or 0:g}",
                     ))
 
-    def generar_pdf(self):
+    def generar_pdf(self, guardar=False):
+        """Genera el PDF de la lista y lo abre para imprimirlo. Con
+        guardar=True (botón GUARDAR PDF) se escribe donde elija el
+        usuario, sin pasar por el visor para guardarlo."""
         if not self.seleccion:
             messagebox.showwarning(
                 "Alimentos intercambiables",
@@ -461,11 +474,20 @@ class IntercambiablesTab:
         paciente = database.obtener_paciente(paciente_id) or {} \
             if paciente_id else {}
         nombre = (paciente.get("nombre") or "paciente").strip() or "paciente"
-        ruta = os.path.join(
-            os.environ.get("TEMP", os.getcwd()),
-            f"Intercambiables_{nombre.replace(' ', '_')}_"
-            f"{datetime.now().strftime('%Y%m%d')}.pdf")
-        generar_pdf_intercambiables(ruta, paciente, dia, secciones)
+        # el reporte va a la carpeta de reportes (no a %TEMP%: Acrobat
+        # bloquea Guardar sobre la carpeta temporal)
+        ruta = destino_reporte(
+            ruta_temporal_pdf("Intercambiables", nombre), guardar
+        )
+        if not ruta:
+            return
+        try:
+            generar_pdf_intercambiables(ruta, paciente, dia, secciones)
+        except Exception as error:
+            messagebox.showerror(
+                "Guardar PDF" if guardar else "Generar PDF",
+                f"No se pudo generar el reporte:\n{error}")
+            return
         try:
             abrir_para_imprimir(ruta)
         except Exception as error:
@@ -474,4 +496,5 @@ class IntercambiablesTab:
                 f"PDF generado:\n{ruta}\n\nNo se pudo abrir: {error}")
             return
         messagebox.showinfo(
-            "Alimentos intercambiables", f"PDF generado:\n{ruta}")
+            "Alimentos intercambiables",
+            f"{'PDF guardado' if guardar else 'PDF generado'}:\n{ruta}")

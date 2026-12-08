@@ -18,6 +18,7 @@ from tkinter import filedialog, messagebox, simpledialog, ttk
 import database
 import menus_print
 import voz
+from impresion_utils import destino_reporte
 
 try:
     from PIL import Image, ImageTk
@@ -212,28 +213,39 @@ class MenusTab:
             btn.pack(side=tk.LEFT, padx=2)
             self.dia_buttons[dia] = btn
 
+        # Barra de acciones aparte debajo de los días para que IMPRIMIR y
+        # GUARDAR PDF sigan visibles en el ancho mínimo (880 px) y por
+        # defecto (960 px).
+        acciones_bar = ttk.Frame(self.marco, style="Gym.TFrame")
+        acciones_bar.pack(fill="x", padx=8, pady=(0, 4))
         tk.Button(
-            dias_bar, text="ACTUALIZAR DISTRIBUCIÓN",
+            acciones_bar, text="ACTUALIZAR DISTRIBUCIÓN",
             command=self.sincronizar_distribucion,
             font=("Impact", 9), fg=NEGRO, bg=NEON, activebackground=NARANJA,
             activeforeground=BLANCO, relief="flat", padx=10, pady=3, cursor="hand2",
-        ).pack(side=tk.RIGHT, padx=3)
+        ).pack(side=tk.LEFT, padx=(0, 4))
         tk.Button(
-            dias_bar, text="CARGAR MENÚ", command=self.guardar,
+            acciones_bar, text="CARGAR MENÚ", command=self.guardar,
             font=("Impact", 9), fg=NEGRO, bg=NARANJA, activebackground=NEON,
             activeforeground=NEGRO, relief="flat", padx=10, pady=3, cursor="hand2",
-        ).pack(side=tk.RIGHT, padx=3)
+        ).pack(side=tk.LEFT, padx=3)
         tk.Button(
-            dias_bar, text="📂 MENÚS GUARDADOS",
+            acciones_bar, text="📂 MENÚS GUARDADOS",
             command=self._ventana_menus_guardados,
             font=("Impact", 9), fg=NEGRO, bg=NEON, activebackground=NARANJA,
             activeforeground=BLANCO, relief="flat", padx=10, pady=3, cursor="hand2",
-        ).pack(side=tk.RIGHT, padx=3)
+        ).pack(side=tk.LEFT, padx=3)
         tk.Button(
-            dias_bar, text="IMPRIMIR", command=self.imprimir,
+            acciones_bar, text="IMPRIMIR", command=self.imprimir,
             font=("Impact", 9), fg=NEGRO, bg=NARANJA, activebackground=NEON,
             activeforeground=BLANCO, relief="flat", padx=10, pady=3, cursor="hand2",
-        ).pack(side=tk.RIGHT, padx=3)
+        ).pack(side=tk.LEFT, padx=3)
+        tk.Button(
+            acciones_bar, text="GUARDAR PDF",
+            command=lambda: self.imprimir(guardar=True),
+            font=("Impact", 9), fg=NEGRO, bg=NARANJA, activebackground=NEON,
+            activeforeground=BLANCO, relief="flat", padx=10, pady=3, cursor="hand2",
+        ).pack(side=tk.LEFT, padx=3)
 
         # --- Panel de tiempo de comida (izquierda) ---
         paned = ttk.PanedWindow(self.marco, orient=tk.HORIZONTAL)
@@ -2140,6 +2152,13 @@ class MenusTab:
             cursor="hand2",
         ).pack(side=tk.LEFT, padx=3)
         tk.Button(
+            btns, text="💾 GUARDAR PDF",
+            command=lambda: self._imprimir_menu_guardado(guardar=True),
+            font=("Impact", 9), fg=NEGRO, bg=NEON, activebackground=NARANJA,
+            activeforeground=BLANCO, relief="flat", padx=12, pady=4,
+            cursor="hand2",
+        ).pack(side=tk.LEFT, padx=3)
+        tk.Button(
             btns, text="💾 GUARDAR MENÚ ACTUAL",
             command=self._guardar_menu_actual,
             font=("Impact", 9), fg=NEGRO, bg=NARANJA, activebackground=NEON,
@@ -2290,8 +2309,10 @@ class MenusTab:
         for item in tree.get_children():
             recorrer(item)
 
-    def _imprimir_menu_guardado(self):
-        """Genera el PDF con formato SMAE de la plantilla seleccionada."""
+    def _imprimir_menu_guardado(self, guardar=False):
+        """Genera el PDF con formato SMAE de la plantilla seleccionada.
+        Con guardar=True (botón GUARDAR PDF) se escribe donde elija el
+        usuario."""
         m = self._menu_guardado_seleccionado()
         if not m:
             return
@@ -2304,7 +2325,13 @@ class MenusTab:
         )
         if formato is None:
             return
-        ruta = menus_print.ruta_temporal_pdf(m["nombre"] or "menu")
+        ruta = destino_reporte(
+            menus_print.ruta_temporal_pdf(m["nombre"] or "menu"), guardar,
+            parent=getattr(self, "_mg_ventana", None),
+        )
+        if not ruta:
+            return
+        titulo = "Guardar PDF" if guardar else "Imprimir"
         try:
             if formato == "menusemanal1":
                 menus_print.generar_pdf_menusemanal1(
@@ -2321,7 +2348,7 @@ class MenusTab:
                 )
         except Exception as error:
             messagebox.showerror(
-                "Imprimir", f"No se pudo generar el reporte:\n{error}",
+                titulo, f"No se pudo generar el reporte:\n{error}",
                 parent=self._mg_ventana,
             )
             return
@@ -2329,9 +2356,16 @@ class MenusTab:
             menus_print.abrir_para_imprimir(ruta)
         except Exception as error:
             messagebox.showerror(
-                "Imprimir",
+                titulo,
                 f"Se generó el PDF en:\n{ruta}\n\n"
                 f"No se pudo abrir automáticamente: {error}",
+                parent=self._mg_ventana,
+            )
+            return
+        if guardar:
+            messagebox.showinfo(
+                "Guardar PDF",
+                f"PDF guardado:\n{ruta}",
                 parent=self._mg_ventana,
             )
 
@@ -3003,8 +3037,10 @@ class MenusTab:
             ))
         return bloques or None
 
-    def imprimir(self):
-        """Genera el PDF del menú semanal y lo abre en Acrobat."""
+    def imprimir(self, guardar=False):
+        """Genera el PDF del menú semanal y lo abre en Acrobat. Con
+        guardar=True (botón GUARDAR PDF) se escribe donde elija el
+        usuario."""
         if self.paciente_id is None:
             messagebox.showwarning(
                 "Menús", "Selecciona un paciente antes de imprimir."
@@ -3037,7 +3073,11 @@ class MenusTab:
 
         paciente = database.obtener_paciente(self.paciente_id) or {}
         nombre = paciente.get("nombre") or f"paciente_{self.paciente_id}"
-        ruta = menus_print.ruta_temporal_pdf(nombre)
+        ruta = destino_reporte(
+            menus_print.ruta_temporal_pdf(nombre), guardar
+        )
+        if not ruta:
+            return
         try:
             if formato == "menusemanal1":
                 menus_print.generar_pdf_menusemanal1(
@@ -3080,7 +3120,9 @@ class MenusTab:
             "grupo, tablas por tiempo de comida y fichas de platillo."
         )
         messagebox.showinfo(
-            "Imprimir", f"Reporte generado:\n{ruta}\n\n{mensaje}",
+            "Guardar PDF" if guardar else "Imprimir",
+            f"{'PDF guardado' if guardar else 'Reporte generado'}:\n"
+            f"{ruta}\n\n{mensaje}",
         )
 
     def cargar(self, paciente_id):

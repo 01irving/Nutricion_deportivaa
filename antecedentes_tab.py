@@ -25,6 +25,7 @@ from antecedentes_defs import (
     SECCION_NOPATOLOGICOS_TEXTO,
     SECCION_PATOLOGICOS,
 )
+from impresion_utils import destino_reporte
 
 NEGRO = "#121212"
 GRIS_OSCURO = "#1E1E1E"
@@ -90,14 +91,16 @@ class AntecedentesTab:
         self._crear_panel_estilo(paned)
 
     def _crear_barra_acciones(self, parent):
-        """Barra GUARDAR · EDITAR · IMPRIMIR · LIMPIAR al pie de la
-        pestaña, fuera de los paneles y siempre visible."""
+        """Barra GUARDAR · EDITAR · IMPRIMIR · GUARDAR PDF · LIMPIAR al
+        pie de la pestaña, fuera de los paneles y siempre visible."""
         barra = ttk.Frame(parent, style="Gym.TFrame")
         barra.pack(side=tk.BOTTOM, fill="x", padx=8, pady=(2, 6))
         for texto, cmd, fg, bg, act_bg, act_fg in (
             ("💾 GUARDAR", self.guardar, NEGRO, NARANJA, NEON, NEGRO),
             ("✏ EDITAR", self.editar, BLANCO, GRIS, NEON, NEGRO),
             ("🖨 IMPRIMIR", self.imprimir, NEGRO, NEON, NARANJA, BLANCO),
+            ("💾 GUARDAR PDF", lambda: self.imprimir(guardar=True),
+             NEGRO, NEON, NARANJA, BLANCO),
             ("🧹 LIMPIAR", self.limpiar, NEON, GRIS, NARANJA, BLANCO),
         ):
             tk.Button(
@@ -355,8 +358,10 @@ class AntecedentesTab:
         self._escribir(registro)
         self.lbl_estado.configure(text=f"Antecedentes de paciente {paciente_id}")
 
-    def imprimir(self):
-        """Genera el PDF de la historia de antecedentes y lo abre."""
+    def imprimir(self, guardar=False):
+        """Genera el PDF de la historia de antecedentes y lo abre. Con
+        guardar=True (botón GUARDAR PDF) se escribe donde elija el
+        usuario."""
         if self.paciente_id is None:
             messagebox.showwarning(
                 "Antecedentes", "Selecciona un paciente antes de imprimir."
@@ -365,7 +370,11 @@ class AntecedentesTab:
 
         paciente = database.obtener_paciente(self.paciente_id) or {}
         nombre = paciente.get("nombre") or f"paciente_{self.paciente_id}"
-        ruta = antecedentes_print.ruta_temporal_pdf(nombre)
+        ruta = destino_reporte(
+            antecedentes_print.ruta_temporal_pdf(nombre), guardar
+        )
+        if not ruta:
+            return
         try:
             antecedentes_print.generar_pdf_antecedentes(
                 ruta, paciente, self._leer()
@@ -387,8 +396,9 @@ class AntecedentesTab:
             return
 
         messagebox.showinfo(
-            "Imprimir",
-            f"Reporte generado:\n{ruta}\n\n"
+            "Guardar PDF" if guardar else "Imprimir",
+            f"{'PDF guardado' if guardar else 'Reporte generado'}:\n"
+            f"{ruta}\n\n"
             "Incluye membrete, datos del paciente y fecha de impresión.",
         )
 

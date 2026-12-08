@@ -15,6 +15,7 @@ from tkinter import messagebox, ttk
 import antropometria_print
 import database
 from formulas_tab import calcular_edad
+from impresion_utils import destino_reporte
 
 NEGRO = "#121212"
 GRIS_OSCURO = "#1E1E1E"
@@ -219,6 +220,7 @@ class Componentes5Tab:
                 ("VER EQUIVALENCIAS", self.ver_equivalencias, False),
                 ("CALCULAR", self.calcular, False),
                 ("IMPRIMIR", self.imprimir, False),
+                ("GUARDAR PDF", lambda: self.imprimir(guardar=True), False),
                 ("LIMPIAR", self.limpiar, False),
             ]
         ):
@@ -893,7 +895,9 @@ class Componentes5Tab:
             )
         )
 
-    def imprimir(self):
+    def imprimir(self, guardar=False):
+        """Genera el PDF de los 5 componentes y lo abre. Con guardar=True
+        (botón GUARDAR PDF) se escribe donde elija el usuario."""
         if self.paciente_id is None:
             messagebox.showwarning(
                 "5 Componentes", "Selecciona un paciente antes de imprimir."
@@ -906,8 +910,14 @@ class Componentes5Tab:
             )
             return
         paciente = database.obtener_paciente(self.paciente_id) or {}
-        nombre = paciente.get("nombre") or "paciente_{self.paciente_id}"
-        ruta = antropometria_print.ruta_temporal_pdf_componentes(nombre)
+        nombre = paciente.get("nombre") or f"paciente_{self.paciente_id}"
+        ruta = destino_reporte(
+            antropometria_print.ruta_temporal_pdf_componentes(nombre),
+            guardar,
+        )
+        if not ruta:
+            return
+        titulo = "Guardar PDF" if guardar else "Imprimir"
         try:
             medidas = [
                 ("Peso", self._get_valor("peso") or res.get("peso")),
@@ -941,19 +951,21 @@ class Componentes5Tab:
             antropometria_print.generar_pdf_componentes(ruta, paciente, salida)
         except Exception as error:
             messagebox.showerror(
-                "Imprimir", "No se pudo generar el reporte:\n" + str(error)
+                titulo, "No se pudo generar el reporte:\n" + str(error)
             )
             return
         try:
             antropometria_print.abrir_para_imprimir(ruta)
         except Exception as error:
             messagebox.showerror(
-                "Imprimir",
+                titulo,
                 "Se generó el PDF en:\n" + str(ruta) + "\n\n"
                 "No se pudo abrir automáticamente: " + str(error),
             )
             return
         messagebox.showinfo(
-            "Imprimir",
-            "Reporte generado:\n" + str(ruta) + "\n\nIncluye membrete, datos del paciente, 5 componentes, índices y medidas.",
+            titulo,
+            ("PDF guardado:\n" if guardar else "Reporte generado:\n")
+            + str(ruta)
+            + "\n\nIncluye membrete, datos del paciente, 5 componentes, índices y medidas.",
         )
