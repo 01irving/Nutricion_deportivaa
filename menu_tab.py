@@ -15,6 +15,7 @@ import tkinter as tk
 import unicodedata
 from tkinter import filedialog, messagebox, simpledialog, ttk
 
+import cambios
 import database
 import menus_print
 import voz
@@ -177,6 +178,7 @@ class MenusTab:
         self.sel_alimento = None
         self._plat_catalogo = {}
         self._plat_foto = None
+        self._foto = None   # menú de la semana tal como se cargó o guardó
 
     # ------------------------------------------------------------------
     def create(self, parent):
@@ -254,6 +256,60 @@ class MenusTab:
         self._crear_panel_tiempo(paned)
         self._crear_panel_totales(paned)
         self._resaltar_dia()
+
+        self._foto = self._estado()
+
+    def _estado(self):
+        """El menú de la semana como texto comparable: lo que guarda
+        CARGAR MENÚ, visto tal como la pantalla lo muestra. Un tiempo con
+        platillo combinado «A + B» cuyos renglones aún no traen subgrupo
+        se cuenta por los ingredientes del catálogo, que son los que
+        muestra al abrirlo (abrirlo no es un cambio). Los nombres de los
+        tiempos los copia de Equivalentes al entrar en la pestaña y
+        tampoco son cambios del usuario."""
+        catalogo = self._catalogo_platillos()
+        salida = {}
+        for dia in DIAS_SEMANA:
+            info = self.datos[dia]
+            platillos = {}
+            alimentos = {}
+            for idx in set(info["platillos"]) | set(info["alimentos"]):
+                nombre = info["platillos"].get(idx) or ""
+                if nombre:
+                    platillos[str(idx)] = nombre
+                lista = info["alimentos"].get(idx) or []
+                if (
+                    nombre
+                    and not self.platillos_partes.get((dia, idx))
+                    and not any(
+                        isinstance(r.get("subgrupo_idx"), int) for r in lista
+                    )
+                ):
+                    del_catalogo = [
+                        ingrediente
+                        for parte in self._dividir(nombre)
+                        for ingrediente in self._ingredientes_de_catalogo(
+                            parte, catalogo
+                        )
+                    ]
+                    if del_catalogo:
+                        lista = del_catalogo
+                if lista:
+                    alimentos[str(idx)] = lista
+            salida[dia] = {"platillos": platillos, "alimentos": alimentos}
+        return cambios.estado_texto(salida)
+
+    def cambios_pendientes(self):
+        """Cambios del menú de la semana sin guardar (para la pregunta al
+        cerrar): ediciones y también un menú de la biblioteca cargado en
+        la semana, que la app pide confirmar con CARGAR MENÚ."""
+        if not cambios.hay_cambios(self._foto, self._estado()):
+            return []
+        return [cambios.Pendiente(
+            "Menús", self.guardar_cambios, "menú semanal con cambios",
+            puede=lambda: cambios.motivo_sin_paciente(
+                self, self.paciente_id),
+        )]
 
     def _crear_panel_tiempo(self, paned):
         left = ttk.LabelFrame(paned, text="Platillo e ingredientes", padding=5)
@@ -2871,10 +2927,9 @@ class MenusTab:
     # ------------------------------------------------------------------
     # Persistencia
     # ------------------------------------------------------------------
-    def guardar(self):
-        if self.paciente_id is None:
-            messagebox.showwarning("Menús", "Selecciona un paciente antes de guardar.")
-            return
+    def _escribir_menu(self):
+        """Escribe el menú de la semana en la BD: lo que hace CARGAR
+        MENÚ, sin avisos."""
         datos = {
             "tiempos": getattr(self, "tiempos", []),
             "dias": {
@@ -2894,6 +2949,25 @@ class MenusTab:
         database.guardar_menu(
             self.paciente_id, json.dumps(datos, ensure_ascii=False)
         )
+
+    def guardar_cambios(self):
+        """Guarda el menú de la semana sin avisos (para la pregunta al
+        cerrar). Devuelve (True, confirmación) o (False, motivo)."""
+        if self.paciente_id is None:
+            return False, cambios.SIN_PACIENTE
+        try:
+            self._escribir_menu()
+        except Exception as error:
+            return False, f"No se pudo guardar:\n{error}"
+        self._foto = self._estado()
+        return True, "Menú guardado para el paciente activo."
+
+    def guardar(self):
+        if self.paciente_id is None:
+            messagebox.showwarning("Menús", "Selecciona un paciente antes de guardar.")
+            return
+        self._escribir_menu()
+        self._foto = self._estado()
         aviso = self._revisar_presupuestos_dia()
         if aviso:
             messagebox.showwarning(
@@ -3157,11 +3231,13 @@ class MenusTab:
             self.sincronizar_distribucion()
         self._render_tiempo()
         self._actualizar_totales()
+        self._foto = self._estado()
 
     def limpiar(self):
         self.paciente_id = None
         self.datos = {dia: {"platillos": {}, "alimentos": {}} for dia in DIAS_SEMANA}
         self.lbl_estado.configure(text="Menús: sin paciente seleccionado")
+        self._foto = self._estado()
 
 
 class DialogoPlatillo(tk.Toplevel):

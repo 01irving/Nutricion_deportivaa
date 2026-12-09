@@ -15,6 +15,7 @@ except Exception:  # pragma: no cover - entorno sin Pillow
     ImageTk = None
 
 import calentamiento_print
+import cambios
 import database
 import estiramientos_print
 import rutina_print
@@ -643,6 +644,15 @@ class RutinasTab:
         # día de la semana que se está editando de la rutina semanal
         self.dia_actual = DIAS_SEMANA[0]
         self.dia_buttons = {}
+        # cambios sin guardar (pregunta al cerrar la app): foto de la
+        # semana diseñada en las tablas y de los controles del
+        # calentamiento, y el paciente con el que se hicieron
+        self._sem_foto_estado = None
+        self._sem_dueno = None
+        self._sem_editor_commit = None
+        self._calent_foto = None
+        self._calent_dueno = None
+        self._calent_cargando = False
 
     def _abrir_1rm(self):
         """Calculadora de 1RM por ejercicio (ramas de árbol): con una
@@ -1599,6 +1609,7 @@ class RutinasTab:
                 guardada = None
             if not guardada:
                 self._mensaje("No se pudo leer la rutina guardada.")
+                self._sem_tomar_foto()
                 return
             conv = self._plantilla_de_guardada(guardada)
             for dia in DIAS_SEMANA:
@@ -1622,6 +1633,7 @@ class RutinasTab:
         self.entrada_sem_nombre.insert(0, self._sem_nombre)
         self._sem_pintar_semana()
         self._sem_pintar_ejercicios()
+        self._sem_tomar_foto()
         self._mensaje(
             f"Rutina semanal cargada en la tabla: «{self._sem_nombre}» "
             f"(día {self._sem_dia})."
@@ -1638,6 +1650,7 @@ class RutinasTab:
         self.entrada_sem_nombre.insert(0, self._sem_nombre)
         self._sem_pintar_semana()
         self._sem_pintar_ejercicios()
+        self._sem_tomar_foto()
         self._mensaje("Nueva rutina semanal: añade ejercicios por día en la tabla.")
 
     def _sem_cargar_paciente(self):
@@ -1674,6 +1687,7 @@ class RutinasTab:
         self.entrada_sem_nombre.insert(0, self._sem_nombre)
         self._sem_pintar_semana()
         self._sem_pintar_ejercicios()
+        self._sem_tomar_foto()
         self._mensaje(
             f"Semana del paciente cargada en la tabla: "
             f"{sum(len(d['ejercicios']) for d in self._sem_datos.values())} ejercicios."
@@ -1747,6 +1761,7 @@ class RutinasTab:
 
     def _sem_cerrar_editor(self):
         """Cierra el editor en celda (Entry/Combobox superpuesto)."""
+        self._sem_editor_commit = None
         if getattr(self, "_sem_editor", None) is not None:
             try:
                 self._sem_editor.destroy()
@@ -1862,6 +1877,8 @@ class RutinasTab:
         editor.bind("<FocusOut>", commit)
         editor.bind("<Escape>", lambda _e: self._sem_cerrar_editor())
         editor.focus_set()
+        # la edición se confirma al cerrar la app si sigue abierta
+        self._sem_editor_commit = commit
 
     def _sem_fijar_total(self, dia, total):
         """Deja el día con exactamente `total` filas: recorta las que
@@ -1925,6 +1942,8 @@ class RutinasTab:
         editor.bind("<<ComboboxSelected>>", commit)
         editor.bind("<Escape>", lambda _e: self._sem_cerrar_editor())
         editor.focus_set()
+        # la edición se confirma al cerrar la app si sigue abierta
+        self._sem_editor_commit = commit
 
     def _sem_aplicar_sesion(self, dia, elegido, mapa):
         """Aplica la opción elegida en el desplegable de Sesión:
@@ -2077,6 +2096,8 @@ class RutinasTab:
         editor.bind("<FocusOut>", commit)
         editor.bind("<Escape>", lambda _e: self._sem_cerrar_editor())
         editor.focus_set()
+        # la edición se confirma al cerrar la app si sigue abierta
+        self._sem_editor_commit = commit
 
     def _sem_aplicar_celda(self, idx, col, nuevo):
         """Escribe en el editor el valor de una celda editada."""
@@ -3762,6 +3783,9 @@ class RutinasTab:
         self._sem_refrescar_selector()
         # la semana recien guardada aparece como base en Ciclos
         self._cic_refrescar_bases()
+        # ya está en la biblioteca: la semana de las tablas queda sin
+        # cambios pendientes (con o sin paciente al que aplicarla)
+        self._sem_tomar_foto()
         # guarda para el paciente: aplica la semana de las tablas
         if self._sem_aplicar_al_paciente(nombre):
             self.dia_actual = next(
@@ -3835,6 +3859,25 @@ class RutinasTab:
                     }
                 )
 
+    def _sem_escribir_semana(self, paciente_id, datos, nombre):
+        """Escribe `datos` como rutina activa del paciente (borra su
+        semana, inserta ejercicios y descansos), la etiqueta y guarda una
+        copia en el historial: el núcleo de APLICAR AL PACIENTE, sin
+        avisos ni refresco de pantalla. (True, '') o (False, motivo)."""
+        try:
+            self._sem_escribir_rutina_paciente(paciente_id, datos)
+            database.marcar_semana_aplicada(paciente_id, nombre)
+        except Exception as error:
+            return False, f"No se pudo aplicar la rutina semanal:\n{error}"
+        # historial: copia de la semana guardada del paciente con fecha
+        try:
+            database.guardar_rutina_historial(
+                paciente_id, nombre, self._sem_detalle_json(datos)
+            )
+        except Exception:
+            pass   # el historial no debe impedir la aplicación
+        return True, ""
+
     def _sem_aplicar_al_paciente(self, nombre):
         """Escribe la semana de las tablas en la rutina del paciente:
         borra su semana actual, inserta ejercicios y descansos y
@@ -3843,24 +3886,47 @@ class RutinasTab:
         paciente_id = self._paciente_actual()
         if paciente_id is None:
             return False
-        try:
-            self._sem_escribir_rutina_paciente(paciente_id, self._sem_datos)
-            database.marcar_semana_aplicada(paciente_id, nombre)
-        except Exception as error:
-            messagebox.showerror(
-                "Rutinas", f"No se pudo aplicar la rutina semanal:\n{error}"
-            )
+        ok, motivo = self._sem_escribir_semana(
+            paciente_id, self._sem_datos, nombre
+        )
+        if not ok:
+            messagebox.showerror("Rutinas", motivo)
             return False
-        # historial: copia de la semana guardada del paciente con fecha
+        self._sem_tomar_foto()
+        # refresca el historial de Semana y el del paciente
         try:
-            database.guardar_rutina_historial(
-                paciente_id, nombre, self._sem_detalle_json(self._sem_datos)
-            )
             self._sem_refrescar_historial()
             self._refrescar_historial_pac()
         except Exception:
-            pass   # el historial no debe impedir la aplicación
+            pass
         return True
+
+    def _sem_escribir_mesociclo(self, paciente_id, base):
+        """Escribe las semanas con ejercicios de las ranuras Semana 1-4:
+        la primera queda como rutina activa del paciente y cada una en su
+        historial de Semana — el núcleo de APLICAR MESOCICLO, sin avisos
+        ni refresco de pantalla. (True, '') o (False, motivo)."""
+        semanas_con = self._sem_semanas_con_ejercicios()
+        if not semanas_con:
+            return False, (
+                "Las ranuras Semana 1-4 están vacías: carga o diseña las "
+                "semanas antes de aplicar el mesociclo."
+            )
+        primera = semanas_con[0]
+        try:
+            self._sem_escribir_rutina_paciente(
+                paciente_id, self._sem_semanas[primera])
+            database.marcar_semana_aplicada(
+                paciente_id, f"{base} · Semana {primera}")
+            for n in semanas_con:
+                database.guardar_rutina_historial(
+                    paciente_id,
+                    f"{base} · Semana {n}",
+                    self._sem_detalle_json(self._sem_semanas[n]),
+                )
+        except Exception as error:
+            return False, f"No se pudo aplicar el mesociclo:\n{error}"
+        return True, ""
 
     def _sem_aplicar_mesociclo(self):
         """Aplica al paciente las semanas de las ranuras Semana 1-4 TAL
@@ -3875,12 +3941,7 @@ class RutinasTab:
                 "Selecciona un paciente antes de aplicar el mesociclo."
             )
             return
-        semanas_con = []
-        for n in (1, 2, 3, 4):
-            datos = self._sem_semanas.get(n)
-            if datos and any(
-                    datos[dia]["ejercicios"] for dia in DIAS_SEMANA):
-                semanas_con.append(n)
+        semanas_con = self._sem_semanas_con_ejercicios()
         if not semanas_con:
             self._mensaje(
                 "Las ranuras Semana 1-4 están vacías: carga o diseña las "
@@ -3892,23 +3953,12 @@ class RutinasTab:
             or getattr(self, "_sem_nombre", "")
             or "Mesociclo del paciente"
         )
-        primera = semanas_con[0]
-        try:
-            self._sem_escribir_rutina_paciente(
-                paciente_id, self._sem_semanas[primera])
-            database.marcar_semana_aplicada(
-                paciente_id, f"{base} · Semana {primera}")
-            for n in semanas_con:
-                database.guardar_rutina_historial(
-                    paciente_id,
-                    f"{base} · Semana {n}",
-                    self._sem_detalle_json(self._sem_semanas[n]),
-                )
-        except Exception as error:
-            messagebox.showerror(
-                "Rutinas", f"No se pudo aplicar el mesociclo:\n{error}"
-            )
+        ok, motivo = self._sem_escribir_mesociclo(paciente_id, base)
+        if not ok:
+            messagebox.showerror("Rutinas", motivo)
             return
+        self._sem_tomar_foto()
+        primera = semanas_con[0]
         # el editor queda en la primera semana con ejercicios (normalmente
         # la Semana 1): cambia de ranura si el usuario estaba en otra
         if self._sem_n != primera:
@@ -4039,6 +4089,7 @@ class RutinasTab:
         )
         self._sem_pintar_semana()
         self._sem_pintar_ejercicios()
+        self._sem_tomar_foto()
         self._mensaje(
             f"Rutina del paciente cargada: «{self._sem_nombre}» "
             f"(guardada {entrada.get('fecha') or '—'})."
@@ -4407,7 +4458,173 @@ class RutinasTab:
         self._crear_tab_estiramiento()
         self._crear_tab_ciclos()
         self.notebook_rut.bind("<<NotebookTabChanged>>", self._al_cambiar_subpestana)
+        self._sem_tomar_foto()
         self.cargar(getattr(self.app, "id_paciente_antro", None))
+
+    # ------------------------------------------------------------------
+    # Cambios sin guardar (pregunta al cerrar la app)
+    # ------------------------------------------------------------------
+    def cambios_pendientes(self):
+        """Lo de esta pestaña que no está guardado: la semana diseñada en
+        las tablas que no se aplicó al paciente, y el orden o la duración
+        del calentamiento escritos sin pulsar GUARDAR. El resto de la
+        pestaña (rutina diaria, estiramientos) se guarda en cada acción y
+        no deja nada pendiente."""
+        self._sem_confirmar_editor()
+        pendientes = []
+        if self._sem_hay_cambios():
+            semanas = self._sem_semanas_con_ejercicios()
+            pendientes.append(cambios.Pendiente(
+                "Rutinas",
+                lambda: self._sem_guardar_cambios(self._sem_paciente()),
+                cambios.detalle_con_paciente(
+                    self,
+                    "mesociclo de "
+                    f"{len(semanas)} semanas sin aplicar"
+                    if len(semanas) > 1
+                    else "semana diseñada en las tablas sin aplicar",
+                    self._sem_paciente(),
+                ),
+                puede=self._sem_puede_guardar,
+            ))
+        calent = self._calent_pendiente()
+        if calent is not None:
+            pendientes.append(calent)
+        return pendientes
+
+    # --- la semana de las tablas -------------------------------------
+    def _sem_estado(self):
+        """Lo diseñado en las tablas como texto comparable: el nombre y
+        las ranuras Semana 1-4. El día y la ranura que se están mirando
+        no cuentan: cambiarlos no cambia la rutina."""
+        semanas = {
+            n: self._sem_detalle_json(datos) if datos else ""
+            for n, datos in self._sem_semanas.items()
+        }
+        semanas[self._sem_n] = self._sem_detalle_json(self._sem_datos)
+        return cambios.estado_texto({
+            "nombre": self.entrada_sem_nombre.get().strip(),
+            "semanas": semanas,
+        })
+
+    def _sem_tomar_foto(self):
+        """Deja la semana de las tablas como «sin cambios»: al cargar una
+        rutina en ellas y al guardarla o aplicarla. Apunta además el
+        paciente activo: lo que se diseñó con él puesto se le aplica a
+        él, aunque después se cambie de paciente sin aplicar."""
+        self._sem_foto_estado = self._sem_estado()
+        self._sem_dueno = self._paciente_actual()
+
+    def _sem_hay_cambios(self):
+        return cambios.hay_cambios(
+            self._sem_foto_estado, self._sem_estado()
+        )
+
+    def _sem_paciente(self):
+        """Paciente al que pertenece la semana de las tablas: con el que
+        se cargó por última vez o, si no había ninguno, el activo."""
+        if self._sem_dueno is not None:
+            return self._sem_dueno
+        return self._paciente_actual()
+
+    def _sem_semanas_con_ejercicios(self):
+        """Ranuras Semana 1-4 que tienen ejercicios, en orden."""
+        return [
+            n for n in (1, 2, 3, 4)
+            if self._sem_semanas.get(n) and any(
+                self._sem_semanas[n][dia]["ejercicios"]
+                for dia in DIAS_SEMANA
+            )
+        ]
+
+    def _sem_puede_guardar(self):
+        if not self._sem_semanas_con_ejercicios():
+            return (
+                "las ranuras Semana 1-4 quedaron sin ejercicios (una "
+                "semana vacía no se aplica sola: borraría la rutina del "
+                "paciente)"
+            )
+        return cambios.motivo_sin_paciente(self, self._sem_paciente())
+
+    def _sem_guardar_cambios(self, paciente_id):
+        """Aplica al paciente lo diseñado en las tablas, sin avisos: como
+        APLICAR AL PACIENTE si hay una semana con ejercicios o como
+        APLICAR MESOCICLO si hay varias. Devuelve (True, texto) o
+        (False, motivo)."""
+        if paciente_id is None:
+            return False, cambios.SIN_PACIENTE
+        semanas = self._sem_semanas_con_ejercicios()
+        if not semanas:
+            return False, self._sem_puede_guardar()
+        nombre = (
+            self.entrada_sem_nombre.get().strip()
+            or getattr(self, "_sem_nombre", "")
+            or "Semana del paciente"
+        )
+        if len(semanas) > 1:
+            ok, texto = self._sem_escribir_mesociclo(paciente_id, nombre)
+        else:
+            ok, texto = self._sem_escribir_semana(
+                paciente_id, self._sem_semanas[semanas[0]], nombre
+            )
+        if ok:
+            self._sem_tomar_foto()
+        return ok, texto
+
+    def _sem_confirmar_editor(self):
+        """Confirma la celda que esté abierta al cerrar la app: su edición
+        todavía no había pasado a la semana."""
+        confirmar = self._sem_editor_commit
+        if confirmar is None:
+            return
+        try:
+            confirmar()
+        except Exception:
+            pass
+
+    # --- orden y duración del calentamiento --------------------------
+    def _calent_valores(self):
+        return (
+            self.calent_orden_var.get().strip(),
+            self.calent_dur_var.get().strip(),
+        )
+
+    def _calent_tomar_foto(self):
+        """Deja el orden y la duración de los controles como «sin
+        cambios»: al mostrar los de un ejercicio y al guardarlos."""
+        self._calent_foto = self._calent_valores()
+
+    def _calent_paciente(self):
+        if self._calent_dueno is not None:
+            return self._calent_dueno
+        return self._paciente_actual()
+
+    def _calent_al_escribir(self, *_evento):
+        """Cambió el orden o la duración escritos: son del paciente activo
+        en ese momento (si luego se cambia de paciente, no se le guardan
+        a otro)."""
+        if self._calent_cargando:
+            return
+        self._calent_dueno = self._paciente_actual()
+
+    def _calent_pendiente(self):
+        num = getattr(self, "calent_actual", None)
+        if not num or self._calent_foto is None:
+            return None
+        if self._calent_valores() == self._calent_foto:
+            return None
+        if cambios.motivo_sin_paciente(self, self._calent_paciente()):
+            return None   # sin paciente no hay dónde guardarlo
+        return cambios.Pendiente(
+            "Rutinas",
+            lambda: self._guardar_calent_cambios(self._calent_paciente()),
+            cambios.detalle_con_paciente(
+                self, "calentamiento: orden o duración sin guardar",
+                self._calent_paciente(),
+            ),
+            puede=lambda: cambios.motivo_sin_paciente(
+                self, self._calent_paciente()),
+        )
 
     def _crear_tab_calentamiento(self):
         marco = ttk.Frame(self.notebook_rut, style="Gym.TFrame")
@@ -4465,6 +4682,10 @@ class RutinasTab:
             caja, text="Duración:", font=("Segoe UI", 8), fg=GRIS_TEXTO, bg=GRIS_OSCURO
         ).grid(row=0, column=2, sticky="w")
         self.calent_dur_var = tk.StringVar()
+        # un cambio escrito en orden o duración es del paciente activo en
+        # ese momento (ver _calent_al_escribir)
+        self.calent_orden_var.trace_add("write", self._calent_al_escribir)
+        self.calent_dur_var.trace_add("write", self._calent_al_escribir)
         self.calent_dur = ttk.Combobox(
             caja, textvariable=self.calent_dur_var, width=8, state="readonly",
             values=["30 s", "45 s", "60 s", "75 s", "90 s", "2 min", "3 min"],
@@ -4603,11 +4824,31 @@ class RutinasTab:
         ficha = self._ficha_calentamiento(num)
         if not ficha:
             return
+        if (
+            num == getattr(self, "calent_actual", None)
+            and self._calent_foto is not None
+            and self._calent_valores() != self._calent_foto
+        ):
+            # No se cambió de ejercicio: la lista se volvió a pintar (al
+            # cambiar de paciente) y Tk repite la selección del mismo. Lo
+            # escrito sin GUARDAR se queda en los controles y sigue siendo
+            # de su dueño; recargar aquí los valores del paciente nuevo lo
+            # perdería sin avisar.
+            return
         self.calent_actual = num
 
         ajuste = (getattr(self, "calent_paciente", {}) or {}).get(num, {})
-        self.calent_orden_var.set(str(ajuste.get("orden", ficha.get("orden", ""))))
-        self.calent_dur_var.set(str(ajuste.get("duracion", ficha.get("duracion", ""))))
+        # los controles muestran los valores guardados de este ejercicio:
+        # no son una edición del usuario (la foto se toma al terminar)
+        self._calent_cargando = True
+        try:
+            self.calent_orden_var.set(
+                str(ajuste.get("orden", ficha.get("orden", ""))))
+            self.calent_dur_var.set(
+                str(ajuste.get("duracion", ficha.get("duracion", ""))))
+        finally:
+            self._calent_cargando = False
+        self._calent_tomar_foto()
 
         texto = f"{ficha.get('nombre', '')}\n\n{ficha.get('descripcion', '')}"
         self.calent_desc.configure(state="normal")
@@ -4635,20 +4876,28 @@ class RutinasTab:
             return
         self.calent_img.configure(image=self.calent_foto, text="")
 
+    def _calent_orden_duracion(self):
+        """(orden, duración) de los controles, ya validados. Si falta algo
+        devuelve (None, motivo)."""
+        try:
+            orden = int(str(self.calent_orden_var.get()).strip())
+        except Exception:
+            return None, "El orden debe ser un número entero."
+        duracion = str(self.calent_dur_var.get()).strip()
+        if not duracion:
+            return None, "Elige una duración."
+        return (orden, duracion), ""
+
     def _guardar_calent(self):
         num = getattr(self, "calent_actual", None)
         if not num:
             messagebox.showinfo("Calentamiento", "Selecciona un ejercicio de la lista.")
             return
-        try:
-            orden = int(str(self.calent_orden_var.get()).strip())
-        except Exception:
-            messagebox.showwarning("Calentamiento", "El orden debe ser un número entero.")
+        valores, motivo = self._calent_orden_duracion()
+        if valores is None:
+            messagebox.showwarning("Calentamiento", motivo)
             return
-        duracion = str(self.calent_dur_var.get()).strip()
-        if not duracion:
-            messagebox.showwarning("Calentamiento", "Elige una duración.")
-            return
+        orden, duracion = valores
 
         self.calent_paciente[num] = {"orden": orden, "duracion": duracion}
         paciente_id = getattr(self, "paciente_id", None) or getattr(
@@ -4660,8 +4909,33 @@ class RutinasTab:
             except Exception as exc:
                 messagebox.showerror("Calentamiento", "No se pudo guardar:\n%s" % exc)
                 return
+        self._calent_tomar_foto()
+        self._calent_dueno = None
         self._render_calentamiento()
         self._mensaje("Calentamiento: orden %s, %s" % (orden, duracion))
+
+    def _guardar_calent_cambios(self, paciente_id):
+        """Guarda el orden y la duración escritos, sin avisos: lo que hace
+        GUARDAR en Calentamiento. Devuelve (True, texto) o (False, motivo)."""
+        if paciente_id is None:
+            return False, cambios.SIN_PACIENTE
+        num = getattr(self, "calent_actual", None)
+        if not num:
+            return False, "no hay un ejercicio de calentamiento elegido"
+        valores, motivo = self._calent_orden_duracion()
+        if valores is None:
+            return False, motivo
+        orden, duracion = valores
+        try:
+            database.guardar_calentamiento_item(
+                paciente_id, num, orden, duracion
+            )
+        except Exception as exc:
+            return False, f"No se pudo guardar:\n{exc}"
+        self.calent_paciente[num] = {"orden": orden, "duracion": duracion}
+        self._calent_tomar_foto()
+        self._calent_dueno = None
+        return True, f"Calentamiento: orden {orden}, {duracion}"
 
     def _plan_calentamiento(self):
         """Fichas del calentamiento en el orden fijado para el paciente."""

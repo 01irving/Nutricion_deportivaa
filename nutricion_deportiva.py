@@ -7,6 +7,7 @@ from tkinter import filedialog, messagebox, ttk
 import database
 import smae_loader
 import voz
+import cambios
 from version import VERSION
 from r24h_tab import R24hTab
 from formulas_tab import FormulasTab
@@ -431,6 +432,9 @@ class App(tk.Tk):
 
         marco_paciente.rowconfigure(5, weight=1)
         self.refrescar_tabla_pacientes()
+        # foto de la ficha vacía: lo que se aparte de aquí son datos del
+        # paciente sin guardar (ver _cambios_pendientes)
+        self._foto_ficha = self._estado_ficha()
 
         # La pestaña Antecedentes va inmediatamente después de Paciente.
         self.tab_antecedentes = AntecedentesTab(self)
@@ -456,6 +460,23 @@ class App(tk.Tk):
 
         self.entries_isak = {}
         self._crear_panel_isak(marco_antro)
+        # Lo que se escribe en la impedancia o en el perfil ISAK es del
+        # paciente que está activo en ese momento: se apunta al escribir
+        # para que, si luego se cambia de paciente sin guardar, no se le
+        # guarde a otro.
+        self._dueno_impedancia = None
+        self._dueno_isak = None
+        self._entradas_impedancia = set(self.entries_antro.values())
+        self._entradas_isak = {
+            entry for clave, entry in self.entries_isak.items()
+            if clave != "id_paciente"
+        }
+        for entry in self._entradas_impedancia | self._entradas_isak:
+            entry.bind(
+                "<KeyRelease>",
+                lambda _e, w=entry: self._apuntar_dueno(w),
+                add="+",
+            )
 
         self._crear_tab_somatotipo()
 
@@ -488,6 +509,193 @@ class App(tk.Tk):
         self.notebook.bind("<<NotebookTabChanged>>", self._on_tab_changed)
 
         self._configurar_autocompletado()
+
+        # la ✕ de la ventana pregunta antes de perder cambios sin guardar
+        self.protocol("WM_DELETE_WINDOW", self._al_cerrar)
+
+    # ------------------------------------------------------------------
+    # Cierre con cambios sin guardar
+    # ------------------------------------------------------------------
+    def _al_cerrar(self):
+        """Botón ✕ de la ventana. Sin cambios pendientes cierra; con ellos
+        pregunta: SÍ guarda la lista entera y cierra, NO cierra sin
+        guardar. Si algo no se pudo guardar la app sigue abierta."""
+        try:
+            pendientes = self._cambios_pendientes()
+            if not pendientes:
+                self.destroy()
+                return
+            respuesta = cambios.preguntar(self, pendientes)
+            if respuesta is None:
+                return
+            if respuesta == "descartar":
+                self.destroy()
+                return
+            sin_guardar = cambios.guardar_todo(pendientes)
+            if sin_guardar:
+                messagebox.showwarning(
+                    "Cambios sin guardar",
+                    "La aplicación NO se cerró. Falta por guardar:\n\n"
+                    "• " + "\n• ".join(sin_guardar)
+                    + "\n\nResuélvelo en esa pestaña y vuelve a cerrar, o "
+                      "responde NO en la pregunta para salir sin guardar.",
+                    parent=self,
+                )
+                return
+            self.destroy()
+        except Exception as error:
+            # ni la revisión ni la pregunta pueden dejar la app sin poder
+            # cerrarse: se avisa y el usuario decide
+            if messagebox.askyesno(
+                "Cambios sin guardar",
+                "No se pudo terminar de revisar los cambios:\n"
+                f"{error}\n\n¿Cerrar la aplicación de todas formas?",
+                parent=self,
+            ):
+                self.destroy()
+
+    def _cambios_pendientes(self):
+        """Cambios sin guardar de todas las pestañas: los formularios de
+        esta ventana (ficha, impedancia, ISAK) y después cada pestaña que
+        guarde con botón. La ficha va primero: si es un paciente nuevo,
+        los demás cambios sin paciente se guardan bajo él."""
+        pendientes = self._cambios_formularios()
+        for tab in (
+            self.tab_antecedentes,
+            self.tab_equivalentes,
+            self.tab_menus,
+            self.tab_suplementos,
+            self.tab_rutinas,
+        ):
+            metodo = getattr(tab, "cambios_pendientes", None)
+            if not callable(metodo):
+                continue
+            try:
+                pendientes.extend(metodo() or [])
+            except Exception as error:
+                # sin poder revisar la pestaña no se cierra en silencio:
+                # se avisa y el autor decide (NO en la pregunta cierra)
+                pendientes.append(cambios.Pendiente(
+                    type(tab).__name__, None, "no se pudo revisar la pestaña",
+                    bloqueo=f"error al revisarla: {error}",
+                ))
+        return pendientes
+
+    def _cambios_formularios(self):
+        """Cambios sin guardar de la ficha del paciente, de la impedancia y
+        del perfil ISAK (los tres formularios viven en esta ventana)."""
+        pendientes = []
+        estado = self._estado_ficha()
+        if estado != self._foto_ficha:
+            detalle = (
+                "ficha de paciente nuevo" if self.id_paciente is None
+                else f"datos de la ficha de {estado['nombre']}"
+            )
+            if self.id_paciente is None and estado["nombre"]:
+                detalle += f" «{estado['nombre']}»"
+            pendientes.append(cambios.Pendiente(
+                "Paciente", lambda: self._guardar_ficha(al_cerrar=True),
+                detalle, puede=self._puede_guardar_ficha,
+            ))
+        if any(self._leer(self.entries_antro).values()):
+            pendientes.append(cambios.Pendiente(
+                "Antropometría",
+                lambda: self._guardar_impedancia(self._paciente_impedancia()),
+                self.detalle_con_paciente(
+                    "impedancia sin guardar", self._paciente_impedancia()),
+                puede=self._puede_guardar_impedancia,
+            ))
+        if any(self._get_isak().values()):
+            pendientes.append(cambios.Pendiente(
+                "Antropometría",
+                lambda: self._guardar_isak(self._paciente_isak()),
+                self.detalle_con_paciente(
+                    "perfil ISAK sin guardar", self._paciente_isak()),
+                puede=self._puede_guardar_isak,
+            ))
+        return pendientes
+
+    def detalle_con_paciente(self, detalle, paciente_id):
+        """El texto del cambio, nombrando al paciente si no es el activo
+        (las pestañas llegan aquí por cambios.detalle_con_paciente)."""
+        if paciente_id != self.id_paciente_antro:
+            try:
+                paciente = database.obtener_paciente(paciente_id) or {}
+            except Exception:
+                paciente = {}
+            nombre = paciente.get("nombre") or ""
+            if paciente.get("codigo") or nombre:
+                return (f"{detalle} (paciente "
+                        f"{paciente.get('codigo') or ''} — {nombre})")
+        return detalle
+
+    def motivo_sin_paciente(self, _paciente_id):
+        """'' si un cambio de una pestaña que no tiene paciente puede
+        guardarse igual; si no, el motivo. Solo puede cuando en la ficha
+        hay un paciente NUEVO a punto de guardarse: la ficha va primero y
+        el cambio queda bajo ese paciente."""
+        if (
+            self.id_paciente is None
+            and self.entries["nombre"].get().strip()
+            and self._estado_ficha() != self._foto_ficha
+        ):
+            return ""
+        return cambios.SIN_PACIENTE
+
+    def _estado_ficha(self):
+        return self._leer(self.entries)
+
+    def _ficha_sin_cambios_de_nombre(self):
+        """Toma la foto de la ficha si lo único que se apartó del último
+        cargado o guardado es el NOMBRE. El campo Nombre sirve también
+        para BUSCAR un paciente (al escribir salen las sugerencias), y al
+        abrir uno existente en SEGUIMIENTO la app no recarga la ficha y
+        escribe ahí su nombre: eso no es un paciente nuevo sin guardar.
+        Si algo más cambió, el cambio sigue pendiente."""
+        foto = self._foto_ficha
+        if foto is None:
+            return
+        actual = self._estado_ficha()
+        if all(actual[clave] == foto.get(clave)
+               for clave in actual if clave != "nombre"):
+            self._foto_ficha = actual
+
+    def _puede_guardar_ficha(self):
+        if self.entries["nombre"].get().strip():
+            return ""
+        return "falta el nombre del paciente"
+
+    def _paciente_impedancia(self):
+        return self._dueno_impedancia or self.id_paciente_antro
+
+    def _paciente_isak(self):
+        return self._dueno_isak or self.id_paciente_antro
+
+    def _get_isak(self):
+        """Valores del perfil ISAK, sin el código (lo escribe la app)."""
+        return {
+            clave: entry.get().strip()
+            for clave, entry in self.entries_isak.items()
+            if clave != "id_paciente"
+        }
+
+    def _puede_guardar_impedancia(self):
+        if cambios.motivo_sin_paciente(self, self._paciente_impedancia()):
+            return cambios.SIN_PACIENTE
+        if not self.entries_antro["fecha"].get().strip():
+            return "falta la fecha de la impedancia"
+        return ""
+
+    def _puede_guardar_isak(self):
+        return cambios.motivo_sin_paciente(self, self._paciente_isak())
+
+    def _apuntar_dueno(self, widget):
+        """Al escribir en la impedancia o el perfil ISAK: el paciente
+        activo en ese momento es el dueño de lo escrito."""
+        if widget in self._entradas_impedancia:
+            self._dueno_impedancia = self.id_paciente_antro
+        elif widget in self._entradas_isak:
+            self._dueno_isak = self.id_paciente_antro
 
     def _on_tab_changed(self, event=None):
         seleccionado = self.notebook.select()
@@ -1051,6 +1259,7 @@ class App(tk.Tk):
             else:
                 actual = widget.get("1.0", tk.END).rstrip()
                 widget.insert("end", (" " if actual else "") + texto)
+            self._apuntar_dueno(widget)
 
         voz.dictar(recibir, parent=self)
 
@@ -1070,6 +1279,7 @@ class App(tk.Tk):
         self.lbl_soma.configure(text="Somatotipo: sin paciente")
         self.lbl_estado.configure(text="Nuevo paciente (sin guardar)")
         self.entries["nombre"].focus_set()
+        self._foto_ficha = self._estado_ficha()
 
     def _reset_tabs(self):
         """Limpia el estado ligado al paciente en todas las pestañas."""
@@ -1213,9 +1423,14 @@ class App(tk.Tk):
             indice = seleccion[0]
         paciente = self._sugerencias[indice]
         self._ocultar_popup()
+        id_antes = self.id_paciente
         self.entries["nombre"].delete(0, "end")
         self.entries["nombre"].insert(0, paciente.get("nombre") or "")
         self._seleccionar_paciente(paciente["id"])
+        if self.id_paciente == id_antes:
+            # SEGUIMIENTO o pregunta cancelada: la ficha no se recargó y
+            # el nombre lo escribió la sugerencia, no el usuario
+            self._ficha_sin_cambios_de_nombre()
 
     def _seleccionar_paciente(self, id_paciente):
         paciente = database.obtener_paciente(id_paciente)
@@ -1241,8 +1456,15 @@ class App(tk.Tk):
         self.limpiar_somatotipo()
         if self.cargar_somatotipo_isak(silencioso=True):
             self.calcular_somatotipo(silencioso=True)
+        self._foto_ficha = self._estado_ficha()
 
-    def _asignar_paciente_activo(self, paciente, modo):
+    def _asignar_paciente_activo(self, paciente, modo, recargar=True):
+        """Deja a `paciente` activo en todas las pestañas. Con
+        recargar=False solo lo enlaza (etiquetas, código ISAK y el
+        paciente_id de las pestañas que no tenían ninguno) sin volver a
+        cargar sus formularios: se usa al guardar la ficha cuando se
+        cierra la app, que esos formularios pueden tener cambios
+        pendientes justo después."""
         self.id_paciente_antro = paciente["id"]
         prefijo = "Editando" if modo == "edicion" else "Seguimiento de"
         etiqueta = (
@@ -1257,6 +1479,13 @@ class App(tk.Tk):
             entry_id.delete(0, "end")
             entry_id.insert(0, paciente.get("codigo") or "")
             entry_id.state(["readonly"])
+        if not recargar:
+            for tab in (
+                self.tab_antecedentes, self.tab_menus, self.tab_suplementos,
+            ):
+                if getattr(tab, "paciente_id", None) is None:
+                    tab.paciente_id = paciente["id"]
+            return etiqueta
         self.tab_r24h.cargar(paciente["id"], paciente)
         self.tab_equivalentes.cargar(paciente["id"])
         self.tab_menus.cargar(paciente["id"])
@@ -1271,6 +1500,7 @@ class App(tk.Tk):
 
     def _iniciar_seguimiento(self, paciente):
         self._asignar_paciente_activo(paciente, "seguimiento")
+        self._ficha_sin_cambios_de_nombre()
         self.notebook.select(self.marco_antro)
         self.entries_antro["fecha"].focus_set()
         self.limpiar_somatotipo()
@@ -1278,10 +1508,24 @@ class App(tk.Tk):
             self.calcular_somatotipo(silencioso=True)
 
     def guardar(self):
-        datos = self._leer(self.entries)
-        if not datos["nombre"]:
+        if not self.entries["nombre"].get().strip():
             messagebox.showwarning("Validación", "El nombre es obligatorio.")
             return
+        ok, texto = self._guardar_ficha()
+        if not ok:
+            messagebox.showerror("Error", texto)
+            return
+        messagebox.showinfo("Guardado", texto)
+
+    def _guardar_ficha(self, al_cerrar=False):
+        """Escribe la ficha del paciente en la BD, sin avisos: lo que hace
+        GUARDAR PACIENTE. Devuelve (True, confirmación) o (False, motivo).
+        Con al_cerrar=True (cierre de la app) un paciente nuevo queda
+        activo sin recargar las pestañas: sus cambios pendientes se
+        guardan justo después bajo él."""
+        datos = self._leer(self.entries)
+        if not datos["nombre"]:
+            return False, "falta el nombre del paciente"
         try:
             nuevo = self.id_paciente is None
             if nuevo:
@@ -1299,20 +1543,24 @@ class App(tk.Tk):
                     f"('{datos['nombre']}')."
                 )
         except Exception as exc:
-            messagebox.showerror("Error", f"No se pudo guardar:\n{exc}")
-            return
+            return False, f"No se pudo guardar:\n{exc}"
         self.lbl_estado.configure(
             text=f"Editando {registro['codigo']} — {datos['nombre']}"
         )
         self.refrescar_tabla_pacientes()
         if nuevo:
-            # El paciente recién creado queda activo en todas las pestañas
-            self._asignar_paciente_activo(registro, "edicion")
-        messagebox.showinfo("Guardado", accion)
+            if al_cerrar:
+                self._asignar_paciente_activo(
+                    registro, "edicion", recargar=False
+                )
+            else:
+                # El paciente recién creado queda activo en todas las pestañas
+                self._asignar_paciente_activo(registro, "edicion")
+        self._foto_ficha = self._estado_ficha()
+        return True, accion
 
     def guardar_impedancia(self):
-        datos = self._leer(self.entries_antro)
-        if not datos["fecha"]:
+        if not self.entries_antro["fecha"].get().strip():
             messagebox.showwarning("Validación", "La fecha es obligatoria.")
             return
         if self.id_paciente_antro is None:
@@ -1321,17 +1569,25 @@ class App(tk.Tk):
                 "Selecciona un paciente (campo Nombre) para el seguimiento.",
             )
             return
+        ok, texto = self._guardar_impedancia(self.id_paciente_antro)
+        if not ok:
+            messagebox.showerror("Error", texto)
+            return
+        messagebox.showinfo("Guardado", texto)
+
+    def _guardar_impedancia(self, paciente_id):
+        """Escribe la impedancia en la BD, sin avisos, y limpia el
+        formulario: lo que hace GUARDAR IMPEDANCIA. Devuelve (True,
+        confirmación) o (False, motivo)."""
         try:
             id_registro = database.guardar_antropometria(
-                datos, paciente_id=self.id_paciente_antro
+                self._leer(self.entries_antro), paciente_id=paciente_id
             )
         except Exception as exc:
-            messagebox.showerror("Error", f"No se pudo guardar:\n{exc}")
-            return
-        messagebox.showinfo(
-            "Guardado", f"Impedancia guardada (ID {id_registro})."
-        )
+            return False, f"No se pudo guardar:\n{exc}"
         self._limpiar(self.entries_antro)
+        self._dueno_impedancia = None
+        return True, f"Impedancia guardada (ID {id_registro})."
 
     def _crear_panel_isak(self, marco_antro):
         contenedor = ttk.Frame(marco_antro, style="Gym.TFrame")
@@ -1441,26 +1697,35 @@ class App(tk.Tk):
                 "Selecciona un paciente (campo Nombre) para el seguimiento.",
             )
             return
+        ok, texto = self._guardar_isak(self.id_paciente_antro)
+        if not ok:
+            messagebox.showerror("Error", texto)
+            return
+        messagebox.showinfo("Guardado", texto)
+
+    def _guardar_isak(self, paciente_id):
+        """Escribe el perfil ISAK en la BD, sin avisos, limpia el
+        formulario y refresca el somatotipo: lo que hace GUARDAR PERFIL
+        ISAK. Devuelve (True, confirmación) o (False, motivo)."""
         datos = {
             clave: entry.get().strip()
             for clave, entry in self.entries_isak.items()
         }
         try:
-            id_registro = database.guardar_perfil_isak(
-                self.id_paciente_antro, datos
-            )
+            id_registro = database.guardar_perfil_isak(paciente_id, datos)
         except Exception as exc:
-            messagebox.showerror("Error", f"No se pudo guardar:\n{exc}")
-            return
-        messagebox.showinfo(
-            "Guardado", f"Perfil ISAK guardado (ID {id_registro})."
-        )
+            return False, f"No se pudo guardar:\n{exc}"
         for clave, entry in self.entries_isak.items():
             if clave == "id_paciente":
                 continue
             entry.delete(0, "end")
-        if self.cargar_somatotipo_isak(silencioso=True):
-            self.calcular_somatotipo(silencioso=True)
+        self._dueno_isak = None
+        # el somatotipo es del paciente activo: solo se refresca si el
+        # perfil guardado es de él (pudo escribirse con otro paciente)
+        if paciente_id == self.id_paciente_antro:
+            if self.cargar_somatotipo_isak(silencioso=True):
+                self.calcular_somatotipo(silencioso=True)
+        return True, f"Perfil ISAK guardado (ID {id_registro})."
 
     def _crear_tab_somatotipo(self):
         marco = ttk.Frame(self.notebook, style="Gym.TFrame")

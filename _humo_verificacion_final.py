@@ -41,6 +41,25 @@ según si son para fuerza, hipertrofia o resistencia»):
     luego «arma la semana 4ta normal si selecciono descarga aplicas la
     descarga»): las 4 semanas se arman SIEMPRE — la 4.ª sale normal
     (continúa la rampa) y la casilla la convierte en descarga.
+Y lo nuevo (8 dic): la pregunta al cerrar con cambios sin guardar
+(pedido del autor: «cuando intente cerrar el programa verifica si hubo
+algún cambio y pregunta si quieres guardar los cambios; si dice sí
+permite guardar, si dice no no guardes los cambios realizados»):
+  - la app COMPLETA sobre esta BD: la ✕ sin cambios cierra directo;
+    con cambios pregunta, SÍ guarda todo sin avisos y cierra, NO cierra
+    sin guardar, cerrar la pregunta vuelve a la app;
+  - lo que no se puede guardar (falta la fecha, el nombre o el paciente)
+    se marca con su motivo, se guarda lo demás y la app NO se cierra
+    (nunca un registro sin paciente);
+  - un paciente nuevo guarda primero y lo demás queda bajo él;
+  - lo escrito es del paciente que estaba activo: se le guarda a él
+    aunque después se cambie de paciente (impedancia, ISAK, semana
+    y calentamiento);
+  - falsos positivos: buscar un paciente por el nombre, cambiar de
+    paciente, recorrer pestañas, días y ranuras, TOMAR DE FÓRMULAS,
+    GUARDAR/LIMPIAR... no cuentan como cambios;
+  - la celda a medio editar al cerrar se confirma; ranuras vacías no se
+    aplican (borrarían la rutina); y el diálogo real con sus botones.
 Y lo nuevo (7 dic): «Añadir del catálogo» con lista de GRUPO muscular
 (pedido del autor: «una lista desplegable con los diferentes tipos de
 grupos musculares ... y cuando seleccione uno de ellos me aparezcan los
@@ -2222,8 +2241,907 @@ chequear("fórmulas: volver a Schofield-METs QUITA la fila Actividad de "
          _manejada(ft.lbl_actividad_sujeto) == ""
          and _manejada(ft.combo_actividad_sujeto) == "")
 
-# limpiar BD temporal
+# ==================================================================
+# 15) Cierre con cambios sin guardar (8 dic; pedido del autor: «cuando
+# intente cerrar el programa verifica si hubo algún cambio y pregunta si
+# quieres guardar los cambios; si dice sí permite guardar, si dice no no
+# guardes los cambios realizados»). Se prueba la app COMPLETA —la ✕ es
+# de la ventana entera, no de una pestaña— sobre esta misma BD temporal,
+# con una segunda raíz Tk real (app). Cada pestaña que guarda con botón
+# toma una FOTO de su estado al cargar, guardar y limpiar y se compara
+# al cerrar: cualquier edición queda detectada por donde entre.
+# ==================================================================
+import cambios  # noqa: E402
+import nutricion_deportiva as nd  # noqa: E402
+from tkinter import messagebox  # noqa: E402
+
+# los avisos (GUARDADO, validaciones) se recogen en vez de mostrarse
+AVISOS = []
+_ORIGINALES_AVISO = {
+    nombre: getattr(messagebox, nombre)
+    for nombre in ("showinfo", "showwarning", "showerror")
+}
+_ORIGINAL_ASK = messagebox.askyesno
+for _nombre in ("showinfo", "showwarning", "showerror"):
+    setattr(messagebox, _nombre,
+            lambda *a, _n=_nombre, **k: AVISOS.append((_n, a)))
+messagebox.askyesno = lambda *a, **k: True
+
+# la pregunta al cerrar se simula: se anota lo que preguntó y se responde
+# lo que diga RESPUESTAS (vacía = se cerró la pregunta: vuelve a la app)
+PREGUNTAR_REAL = cambios.preguntar
+PREGUNTAS = []
+RESPUESTAS = []
+
+
+def preguntar_falsa(parent, pendientes):
+    PREGUNTAS.append([(p.seccion, p.detalle, p.bloqueo()) for p in pendientes])
+    return RESPUESTAS.pop(0) if RESPUESTAS else None
+
+
+cambios.preguntar = preguntar_falsa
+CERRADOS = []
+
+
+def c_cerrar():
+    """Pulsa la ✕ y devuelve (lo que preguntó, nº de veces que se cerró)."""
+    PREGUNTAS.clear()
+    AVISOS.clear()
+    CERRADOS.clear()
+    app._al_cerrar()
+    app.update()
+    return (list(PREGUNTAS[-1]) if PREGUNTAS else []), len(CERRADOS)
+
+
+def secciones_preguntadas():
+    return [s for s, _d, _b in PREGUNTAS[-1]]
+
+
+def c_descendientes(widget):
+    for hijo in widget.winfo_children():
+        yield hijo
+        yield from c_descendientes(hijo)
+
+
+def chequear_cierre(nombre, condicion, extra=""):
+    if not condicion:
+        print("     <<<", extra)
+    chequear(nombre, condicion)
+
+
+# Tk solo toma como raíz por defecto la PRIMERA ventana del proceso (van
+# ahí las variables y las imágenes creadas sin dueño): la raíz de las
+# pruebas por pestaña ya terminó y se cierra para que la app completa sea
+# esa raíz, igual que al abrir el programa.
 raiz.destroy()
+app = nd.App()   # la ventana principal de verdad
+app.geometry("960x800+40+40")
+app.destroy = lambda: CERRADOS.append(1)   # que no se cierre de verdad
+app.update()
+
+c_rt = app.tab_rutinas
+c_at = app.tab_antecedentes
+eq = app.tab_equivalentes
+mn = app.tab_menus
+sp = app.tab_suplementos
+
+pid_a = database.guardar_paciente({"nombre": "Ana García", "peso": "60"})
+pid_b = database.guardar_paciente({"nombre": "Beto López", "peso": "80"})
+pac_a = database.obtener_paciente(pid_a)
+pac_b = database.obtener_paciente(pid_b)
+
+
+def c_escribir(entry, texto, con_foco=False):
+    """Escribe como el teclado: inserta y suelta una tecla. Vale para cajas
+    de una línea (Entry) y de varias (Text). Con con_foco=True se asegura
+    de que el campo tenga el foco: Tk entrega las teclas al widget con
+    foco y a la vista, y así es como la impedancia y el ISAK apuntan al
+    paciente dueño (<KeyRelease>)."""
+    multi = isinstance(entry, tk.Text)
+    entry.delete("1.0", "end") if multi else entry.delete(0, "end")
+    entry.insert("1.0", texto) if multi else entry.insert(0, texto)
+    if con_foco:
+        # focus_force: el proceso de prueba corre en segundo plano y Tk
+        # aplaza el foco hasta que la ventana sea la activa
+        entry.focus_force()
+        app.update()
+        for _intento in range(30):
+            if app.focus_get() is entry:
+                break
+            entry.focus_force()
+            app.update()
+        assert app.focus_get() is entry, "el campo no tomó el foco"
+    entry.event_generate("<KeyRelease>", keysym="a")
+    app.update()
+
+
+def c_escribir_antro(entry, texto):
+    c_en_pestana(app.marco_antro)
+    c_escribir(entry, texto, con_foco=True)
+
+
+def c_escribir_isak(entry, texto):
+    c_en_pestana(app.marco_antro)
+    c_escribir(entry, texto, con_foco=True)
+
+
+def c_en_pestana(marco):
+    """Abre la pestaña donde está el campo (solo se teclea donde se mira:
+    Tk entrega las teclas al widget con foco y a la vista)."""
+    app.notebook.select(marco)
+    app.update()
+
+
+def c_limpiar():
+    """Deja la app sin nada pendiente (los pasos que «NO cierra» dejan
+    los cambios en pantalla porque aquí destroy está simulado)."""
+    app._limpiar(app.entries_antro)
+    app._dueno_impedancia = None
+    for clave, entry in app.entries_isak.items():
+        if clave != "id_paciente":
+            entry.delete(0, "end")
+    app._dueno_isak = None
+    c_at._escribir({})
+    c_at._foto = c_at._estado()
+    sp.seleccion = database.get_suplementos_paciente(sp.paciente_id) \
+        if sp.paciente_id else []
+    sp._render_seleccion()
+    sp._foto = sp._estado()
+    c_rt._sem_cargar_paciente()
+
+
+# ---------------------------------------------------------------- 1) limpio
+app._asignar_paciente_activo(pac_a, "seguimiento")
+app.update()
+p, c = c_cerrar()
+chequear_cierre("1. sin cambios: la ✕ cierra directo, sin preguntar",
+         p == [] and c == 1, f"{p} {c}")
+
+# ---------------------------------------------------------------- 2) SÍ guarda
+c_escribir(c_at.textos["pat_familiares"], "Diabetes tipo 2 (madre)")
+sp.seleccion.append({
+    "paciente_id": pid_a, "id_suplemento": 1, "nombre": "Creatina",
+    "categoria": "x", "posologia": "y", "momento": "Diario",
+    "dosis": "5 g", "notas": "",
+})
+sp._render_seleccion()
+eq.equivalentes[2].set("7")
+mn.datos["Lunes"]["alimentos"][0] = [
+    {"subgrupo_idx": 0, "eq_cantidad": 1, "alimento": "Zanahoria"}]
+mn._actualizar_totales()
+c_escribir_antro(app.entries_antro["fecha"], "08/12/2026")
+c_escribir_antro(app.entries_antro["peso"], "61.5")
+c_escribir_isak(app.entries_isak["triceps_1"], "12")
+p, c = c_cerrar()
+chequear_cierre("2a. con cambios: pregunta, nombra cada pestaña y no cierra aún",
+         secciones_preguntadas() == ["Antropometría", "Antropometría", "Antecedentes",
+                         "Equivalentes", "Menús", "Suplementos"]
+         and c == 0 and all(b == "" for _s, _d, b in p), f"{p} {c}")
+RESPUESTAS.append("guardar")
+p, c = c_cerrar()
+guardados = database.get_antecedentes(pid_a) or {}
+eq_db = database.get_equivalentes(pid_a)
+menu_db = database.get_menu(pid_a)
+sup_db = database.get_suplementos_paciente(pid_a)
+antro_db = [r for r in database.obtener_antropometria()
+            if r["paciente_id"] == pid_a]
+isak_db = database.obtener_perfil_isak(pid_a)
+chequear_cierre("2b. SÍ guarda todo: antecedentes, equivalentes, menú, suplementos, "
+         "impedancia y perfil ISAK en la BD",
+         guardados.get("pat_familiares") == "Diabetes tipo 2 (madre)"
+         and len(eq_db) == 1 and json.loads(eq_db[0]["detalle"])
+         ["equivalentes"][2]["equivalentes"] == 7
+         and menu_db is not None and "Zanahoria" in menu_db["detalle"]
+         and len(sup_db) == 1 and sup_db[0]["dosis"] == "5 g"
+         and len(antro_db) == 1 and antro_db[0]["peso"] == "61.5"
+         and len(isak_db) == 1
+         and json.loads(isak_db[0]["datos"])["triceps_1"] == "12",
+         f"{guardados.get('pat_familiares')} {eq_db} {sup_db} {antro_db} {isak_db}")
+chequear_cierre("2c. tras guardar cierra, sin avisos y sin nada pendiente",
+         c == 1 and AVISOS == [] and app._cambios_pendientes() == [],
+         f"c={c} avisos={AVISOS} pend={app._cambios_pendientes()}")
+chequear_cierre("2d. la impedancia y el ISAK guardados dejan el formulario limpio",
+         all(e.get() == "" for e in app.entries_antro.values())
+         and app.entries_isak["triceps_1"].get() == "")
+
+# ---------------------------------------------------------------- 3) NO descarta
+c_escribir(c_at.textos["pat_personales"], "Hipotiroidismo")
+RESPUESTAS.append("descartar")
+p, c = c_cerrar()
+chequear_cierre("3a. NO cierra sin guardar: la ventana se cierra",
+         secciones_preguntadas() == ["Antecedentes"] and c == 1, f"{p} {c}")
+guardados = database.get_antecedentes(pid_a) or {}
+chequear_cierre("3b. NO cierra sin guardar: nada llegó a la BD",
+         guardados.get("pat_personales", "") == "" and AVISOS == [],
+         f"{guardados.get('pat_personales')!r}")
+c_limpiar()
+
+# ---------------------------------------------------------------- 4) Escape vuelve
+c_escribir(c_at.textos["pat_personales"], "Hipotiroidismo")
+RESPUESTAS.append(None)
+p, c = c_cerrar()
+chequear_cierre("4. cerrar la pregunta (Escape/✕) vuelve a la app: no se cierra "
+         "y el cambio sigue en pantalla",
+         secciones_preguntadas() == ["Antecedentes"] and c == 0
+         and c_at.textos["pat_personales"].get("1.0", "end").strip()
+         == "Hipotiroidismo", f"{p} {c}")
+c_limpiar()
+
+# ---------------------------------------------------------------- 5) bloqueos
+c_escribir_antro(app.entries_antro["peso"], "62")        # sin fecha
+c_escribir(c_at.textos["pat_personales"], "x")
+RESPUESTAS.append("guardar")
+p, c = c_cerrar()
+chequear_cierre("5a. lo que no se puede guardar se marca con su motivo (impedancia "
+         "sin fecha)",
+         [b for s, _d, b in p if s == "Antropometría"]
+         == ["falta la fecha de la impedancia"] and c == 0, f"{p} {c}")
+chequear_cierre("5b. con algo bloqueado: guarda lo que puede, NO cierra y avisa",
+         (database.get_antecedentes(pid_a) or {}).get("pat_personales") == "x"
+         and not [r for r in database.obtener_antropometria()
+                  if r["paciente_id"] == pid_a and r["peso"] == "62"]
+         and len(AVISOS) == 1 and AVISOS[0][0] == "showwarning"
+         and "falta la fecha" in AVISOS[0][1][1]
+         and "NO se cerró" in AVISOS[0][1][1], f"{AVISOS}")
+p, c = c_cerrar()
+chequear_cierre("5c. al volver a cerrar solo queda lo que faltaba",
+         secciones_preguntadas() == ["Antropometría"]
+         and [b for _s, _d, b in p] == ["falta la fecha de la impedancia"],
+         f"{p}")
+
+# sin paciente: se avisa, y NUNCA se guarda sin paciente
+app._limpiar(app.entries_antro)
+app._dueno_impedancia = None
+app.nuevo_paciente()
+app.update()
+c_escribir(c_at.textos["pat_personales"], "sin paciente")
+p, c = c_cerrar()
+chequear_cierre("5d. cambio sin paciente seleccionado: se marca y no se cierra solo",
+         [b for _s, _d, b in p] == [cambios.SIN_PACIENTE] and c == 0, f"{p} {c}")
+RESPUESTAS.append("guardar")
+p, c = c_cerrar()
+nulos = database.get_connection().execute(
+    "SELECT COUNT(*) FROM antecedentes WHERE paciente_id IS NULL"
+).fetchone()[0]
+chequear_cierre("5e. nunca se guarda un registro sin paciente",
+         nulos == 0 and c == 0 and len(AVISOS) == 1, f"{nulos} {AVISOS}")
+c_at._escribir({})
+c_at._foto = c_at._estado()
+
+# ---------------------------------------------------------------- 6) paciente NUEVO
+# ficha nueva + datos en otras pestañas sin paciente: SÍ crea al paciente
+# y guarda lo demás bajo él
+app.nuevo_paciente()
+app.update()
+c_escribir(app.entries["nombre"], "Carla Nueva")
+c_escribir(app.entries["peso"], "55")
+c_escribir(c_at.textos["pat_familiares"], "Familiar de Carla")
+p, c = c_cerrar()
+chequear_cierre("6a. paciente nuevo sin guardar + antecedentes escritos: pregunta, "
+         "y los antecedentes no salen bloqueados (irán bajo el paciente nuevo)",
+         secciones_preguntadas()[0] == "Paciente"
+         and "ficha de paciente nuevo" in p[0][1]
+         and all(b == "" for _s, _d, b in p) and c == 0, f"{p}")
+RESPUESTAS.append("guardar")
+p, c = c_cerrar()
+nueva = [x for x in database.obtener_pacientes()
+         if x["nombre"] == "Carla Nueva"]
+chequear_cierre("6b. SÍ crea el paciente nuevo y guarda lo demás bajo él",
+         len(nueva) == 1 and c == 1 and AVISOS == []
+         and (database.get_antecedentes(nueva[0]["id"]) or {})
+         .get("pat_familiares") == "Familiar de Carla", f"{nueva} {AVISOS}")
+c_limpiar()
+
+# paciente nuevo SIN nombre: no se puede crear; avisa y no cierra
+app.nuevo_paciente()
+app.update()
+c_escribir(app.entries["nombre"], "")
+c_escribir(app.entries["peso"], "70")
+RESPUESTAS.append("guardar")
+p, c = c_cerrar()
+chequear_cierre("6c. paciente nuevo sin nombre: marcado, no se crea y no se cierra",
+         [b for s, _d, b in p if s == "Paciente"]
+         == ["falta el nombre del paciente"]
+         and c == 0
+         and not [x for x in database.obtener_pacientes()
+                  if x.get("peso") == "70" and not x.get("nombre")], f"{p} {c}")
+app.nuevo_paciente()
+app.update()
+
+# ---------------------------------------------------------------- 7) dueño
+app._asignar_paciente_activo(pac_a, "seguimiento")
+app.update()
+c_escribir_antro(app.entries_antro["fecha"], "08/12/2026")
+c_escribir_antro(app.entries_antro["peso"], "63")
+app._asignar_paciente_activo(pac_b, "seguimiento")   # cambia de paciente
+app.update()
+p, c = c_cerrar()
+item = [x for x in p if x[0] == "Antropometría"]
+chequear_cierre("7a. impedancia escrita con Ana y cambio a Beto: la pregunta "
+         "nombra a Ana",
+         len(item) == 1 and "paciente" in item[0][1]
+         and "Ana García" in item[0][1] and "Beto" not in item[0][1]
+         and c == 0, f"{p}")
+RESPUESTAS.append("guardar")
+c_cerrar()
+de_a = [r for r in database.obtener_antropometria()
+        if r["paciente_id"] == pid_a and r["peso"] == "63"]
+de_b = [r for r in database.obtener_antropometria()
+        if r["paciente_id"] == pid_b]
+print("   [7b] de_a:", [tuple(r) for r in de_a], "de_b:", [tuple(r) for r in de_b])
+chequear_cierre("7b. se guarda bajo Ana (su dueña), nunca bajo Beto",
+         len(de_a) == 1 and de_b == [], f"{de_a} {de_b}")
+
+# lo escrito DESPUÉS del cambio de paciente es del paciente nuevo
+app._asignar_paciente_activo(pac_a, "seguimiento")
+app.update()
+c_escribir_antro(app.entries_antro["fecha"], "08/12/2026")
+c_escribir_antro(app.entries_antro["peso"], "64")
+app._asignar_paciente_activo(pac_b, "seguimiento")
+app.update()
+c_escribir_antro(app.entries_antro["peso"], "81")       # sigue escribiendo en Beto
+RESPUESTAS.append("guardar")
+c_cerrar()
+chequear_cierre("7c. si sigue escribiendo con el paciente nuevo, es de él",
+         not [r for r in database.obtener_antropometria()
+              if r["paciente_id"] == pid_a and r["peso"] in ("64", "81")]
+         and len([r for r in database.obtener_antropometria()
+                  if r["paciente_id"] == pid_b and r["peso"] == "81"]) == 1)
+
+# perfil ISAK escrito con Ana: se guarda bajo Ana
+app._asignar_paciente_activo(pac_a, "seguimiento")
+app.update()
+c_escribir_isak(app.entries_isak["triceps_1"], "11")
+app._asignar_paciente_activo(pac_b, "seguimiento")
+app.update()
+RESPUESTAS.append("guardar")
+c_cerrar()
+isak_a = database.obtener_perfil_isak(pid_a)
+chequear_cierre("7d. perfil ISAK escrito con Ana: se guarda bajo Ana y no bajo Beto",
+         len(isak_a) >= 1
+         and json.loads(isak_a[0]["datos"])["triceps_1"] == "11"
+         and not [x for x in database.obtener_perfil_isak(pid_b)
+                  if json.loads(x["datos"]).get("triceps_1") == "11"])
+
+# ---------------------------------------------------------------- 8) falsos positivos
+app.nuevo_paciente()
+app.update()
+app.entries["nombre"].insert(0, "ana gar")
+app._al_escribir()
+app.update()
+chequear_cierre("8a. (preparación) el autocompletado encuentra a Ana",
+         len(app._sugerencias) == 1
+         and app._sugerencias[0]["id"] == pid_a, f"{app._sugerencias}")
+def c_elegir_paciente(accion):
+    """Responde la pregunta «¿Qué deseas hacer con este paciente?»."""
+    _elegir = nd.DialogoAccion._elegir
+    hechas = []
+
+    def tarea():
+        abiertos = [w for w in app.winfo_children()
+                    if isinstance(w, nd.DialogoAccion)]
+        if abiertos and not hechas:
+            hechas.append(1)
+            _elegir(abiertos[0], accion)
+        elif not hechas:
+            app.after(120, tarea)
+    app.after(120, tarea)
+    try:
+        app.lista_popup.selection_set(0)
+        app._clic_sugerencia()
+    finally:
+        pass
+    app.update()
+    return bool(hechas)
+
+
+chequear_cierre("8b0. (preparación) la pregunta EDICIÓN / SEGUIMIENTO se respondió",
+         c_elegir_paciente("seguimiento"))
+app.update()
+p, c = c_cerrar()
+chequear_cierre("8b. buscar con el nombre y elegir a Ana en SEGUIMIENTO no cuenta "
+         "como ficha sin guardar (crearía un paciente duplicado)",
+         p == [] and c == 1 and app.id_paciente_antro == pid_a
+         and len([x for x in database.obtener_pacientes()
+                  if x["nombre"] == "Ana García"]) == 1, f"{p} {c}")
+
+# y con la pregunta CANCELADA (la app también escribió el nombre ahí)
+app.nuevo_paciente()
+app.update()
+app.entries["nombre"].insert(0, "ana")
+app._al_escribir()
+app.update()
+c_elegir_paciente(None)
+app.update()
+p, c = c_cerrar()
+chequear_cierre("8b1. ...y si la pregunta se cancela, tampoco",
+         p == [] and c == 1, f"{p} {c}")
+
+# mismo caso por la tabla de pacientes (el nombre escrito queda en la ficha)
+app.nuevo_paciente()
+app.update()
+app.entries["nombre"].insert(0, "beto")
+app._iniciar_seguimiento(pac_b)
+app.update()
+p, c = c_cerrar()
+chequear_cierre("8b2. escribir un nombre para buscar y abrir a Beto por la tabla "
+         "en SEGUIMIENTO: sin cambios",
+         p == [] and c == 1, f"{p} {c}")
+
+# en cambio, de verdad, una ficha nueva con datos sí cuenta
+app.nuevo_paciente()
+app.update()
+c_escribir(app.entries["nombre"], "Paciente De Verdad")
+c_escribir(app.entries["peso"], "90")
+p, c = c_cerrar()
+chequear_cierre("8b3. una ficha nueva escrita de verdad sí se pregunta (con su "
+         "nombre) y SÍ la crea",
+         secciones_preguntadas() == ["Paciente"]
+         and p[0][1] == "ficha de paciente nuevo «Paciente De Verdad»"
+         and c == 0, f"{p} {c}")
+RESPUESTAS.append("guardar")
+c_cerrar()
+chequear_cierre("8b4. ...el paciente nuevo queda en la BD",
+         len([x for x in database.obtener_pacientes()
+              if x["nombre"] == "Paciente De Verdad"]) == 1)
+app.nuevo_paciente()
+app.update()
+
+app._cargar_para_edicion(pac_a)
+app.update()
+for _ in range(2):
+    app._asignar_paciente_activo(pac_b, "seguimiento")
+    app.update()
+    app._asignar_paciente_activo(pac_a, "edicion")
+    app.update()
+for marco in (c_at.marco, app.tab_formulas._pestana, eq.marco_canvas,
+              mn.marco, sp.marco, c_rt.marco):
+    app.notebook.select(marco)
+    app.update()
+p, c = c_cerrar()
+chequear_cierre("8c. cambiar de paciente varias veces y recorrer todas las "
+         "pestañas no deja nada pendiente", p == [] and c == 1, f"{p}")
+
+c_rt._sem_cargar_paciente()
+c_rt._sem_elegir_semana(2)
+c_rt._sem_elegir_semana(1)
+c_rt._sem_dia = "Miércoles"
+c_rt._sem_pintar_ejercicios()
+p, c = c_cerrar()
+chequear_cierre("8d. rutina semanal cargada y solo mirada (cambiar de día y de "
+         "ranura): sin cambios", p == [] and c == 1, f"{p}")
+
+# ---------------------------------------------------------------- 9) rutina semanal
+c_rt._sem_nueva()
+c_rt.entrada_sem_nombre.delete(0, "end")
+c_rt.entrada_sem_nombre.insert(0, "Prueba de cierre")
+c_rt._sem_datos["Lunes"]["sesion"] = "Tren inferior"
+c_rt._sem_datos["Lunes"]["ejercicios"].append(
+    c_rt._sem_ficha_con_prescripcion({"nombre": "Sentadilla"}))
+c_rt._sem_pintar_semana()
+c_rt._sem_pintar_ejercicios()
+p, c = c_cerrar()
+item = [x for x in p if x[0] == "Rutinas"]
+chequear_cierre("9a. semana diseñada en las tablas sin aplicar: pregunta",
+         len(item) == 1 and "semana diseñada" in item[0][1]
+         and item[0][2] == "" and c == 0, f"{p}")
+RESPUESTAS.append("guardar")
+c_cerrar()
+filas = database.get_rutinas_paciente(pid_a)
+hist = database.get_rutinas_historial(pid_a)
+chequear_cierre("9b. SÍ aplica la semana al paciente (rutina activa + historial)",
+         [f["nombre"] for f in filas if not f.get("descanso")]
+         == ["Sentadilla"]
+         and any(h["nombre_semana"] == "Prueba de cierre" for h in hist),
+         f"{filas} {hist}")
+chequear_cierre("9c. tras aplicar, la semana queda sin cambios pendientes",
+         app._cambios_pendientes() == [])
+
+# celda a medio editar al cerrar (sin pulsar Enter)
+c_rt._sem_cargar_paciente()
+app.notebook.select(c_rt.marco)
+c_rt.notebook_rut.select(1)
+app.update()
+if not getattr(c_rt, "_sem_visible", False):
+    c_rt._alternar_panel_semana()
+app.update()
+c_rt._sem_pintar_ejercicios()
+c_rt.tree_sem_ej.selection_set("0")
+app.update()
+chequear_cierre("9d0. (preparación) la tabla de ejercicios está a la vista",
+         bool(c_rt.tree_sem_ej.bbox("0", "peso")), f"{c_rt.tree_sem_ej.bbox('0', 'peso')}")
+caja = c_rt.tree_sem_ej.bbox("0", "peso")
+
+
+class _E:
+    # al centro de la columna: en el borde identify_column da la anterior
+    x = caja[0] + caja[2] // 2
+
+
+c_rt._sem_editar_celda_evento(_E())
+app.update()
+c_rt._sem_editor.delete(0, "end")
+c_rt._sem_editor.insert(0, "100 kg")
+p = app._cambios_pendientes()
+chequear_cierre("9d. celda abierta al cerrar (sin pulsar Enter): su edición cuenta",
+         len(p) == 1 and p[0].seccion == "Rutinas"
+         and c_rt._sem_datos["Lunes"]["ejercicios"][0].get("peso") == "100 kg",
+         f"{[(x.seccion, x.detalle) for x in p]}")
+RESPUESTAS.append("guardar")
+c_cerrar()
+chequear_cierre("9e. ...y se aplica al paciente",
+         [f["peso"] for f in database.get_rutinas_paciente(pid_a)
+          if not f.get("descanso")] == ["100 kg"])
+
+# mesociclo: varias ranuras con ejercicios → se aplica como mesociclo
+c_rt._sem_cargar_paciente()
+c_rt._sem_armar_desde_1rm(modo="peso", deload=False)
+p = app._cambios_pendientes()
+n_hist_antes = len(database.get_rutinas_historial(pid_a))
+RESPUESTAS.append("guardar")
+c_cerrar()
+n_hist = len(database.get_rutinas_historial(pid_a))
+chequear_cierre("9f. armar el mesociclo y cerrar: pregunta «mesociclo de 4 "
+         "semanas» y SÍ deja las 4 en el historial",
+         len(p) == 1 and "mesociclo de 4 semanas" in p[0].detalle
+         and n_hist - n_hist_antes == 4, f"{[x.detalle for x in p]} {n_hist - n_hist_antes}")
+chequear_cierre("9g. tras aplicar el mesociclo nada queda pendiente",
+         app._cambios_pendientes() == [])
+
+# GUARDAR en la biblioteca deja la semana sin cambios pendientes
+c_rt._sem_cargar_paciente()
+c_rt.entrada_sem_nombre.insert(0, "Biblio ")
+c_rt._sem_guardar()
+p = app._cambios_pendientes()
+chequear_cierre("9h. GUARDAR la semana en la biblioteca la deja sin cambios "
+         "pendientes", not [x for x in p if x.seccion == "Rutinas"], f"{p}")
+
+# ranuras vaciadas por completo: no se aplican solas (borraría la rutina)
+c_rt._sem_cargar_paciente()
+c_rt._sem_definir_datos(c_rt._sem_semana_vacia())
+p = app._cambios_pendientes()
+RESPUESTAS.append("guardar")
+p2, c = c_cerrar()
+chequear_cierre("9i. ranuras vaciadas del todo: marcadas, NO se cierra y la rutina "
+         "del paciente sigue intacta",
+         len(p) == 1 and p[0].seccion == "Rutinas" and "ranuras" in p[0].bloqueo()
+         and c == 0
+         and len([f for f in database.get_rutinas_paciente(pid_a)
+                  if not f.get("descanso")]) > 0, f"{p} {c}")
+RESPUESTAS.append("descartar")
+c_cerrar()
+c_rt._sem_cargar_paciente()
+
+# lo diseñado con Ana activa y luego cambio de paciente sin aplicar: se
+# aplica a Ana, no al que esté activo al cerrar
+c_rt._sem_nueva()
+c_rt.entrada_sem_nombre.delete(0, "end")
+c_rt.entrada_sem_nombre.insert(0, "Semana de Ana")
+c_rt._sem_datos["Martes"]["sesion"] = "Fuerza"
+c_rt._sem_datos["Martes"]["ejercicios"].append(
+    c_rt._sem_ficha_con_prescripcion({"nombre": "Peso muerto"}))
+app._asignar_paciente_activo(pac_b, "seguimiento")   # cambia de paciente
+app.update()
+p, c = c_cerrar()
+item = [x for x in p if x[0] == "Rutinas"]
+chequear_cierre("9j. semana diseñada con Ana y cambio a Beto: la pregunta "
+         "nombra a Ana", len(item) == 1 and "Ana García" in item[0][1]
+         and "Beto" not in item[0][1] and c == 0, f"{p} {c}")
+RESPUESTAS.append("guardar")
+c_cerrar()
+nombres_a = [f["nombre"] for f in database.get_rutinas_paciente(pid_a)
+             if not f.get("descanso")]
+nombres_b = [f["nombre"] for f in database.get_rutinas_paciente(pid_b)
+             if not f.get("descanso")]
+chequear_cierre("9k. se aplica a Ana (su dueña) y no a Beto",
+         nombres_a == ["Peso muerto"] and nombres_b == [],
+         f"{nombres_a} {nombres_b}")
+app._asignar_paciente_activo(pac_a, "seguimiento")
+app.update()
+c_rt._sem_cargar_paciente()
+
+# ---------------------------------------------------------------- 10) calentamiento
+num = c_rt.calent_actual
+c_rt.calent_orden_var.set("27")
+p = app._cambios_pendientes()
+chequear_cierre("10a. orden del calentamiento cambiado sin GUARDAR: pregunta",
+         len(p) == 1 and p[0].seccion == "Rutinas"
+         and "calentamiento" in p[0].detalle, f"{p}")
+RESPUESTAS.append("guardar")
+c_cerrar()
+ajuste = database.get_calentamiento_paciente(pid_a)
+chequear_cierre("10b. SÍ guarda el orden del calentamiento",
+         ajuste.get(num, {}).get("orden") == 27, f"{ajuste}")
+p = app._cambios_pendientes()
+chequear_cierre("10c. tras guardar, el calentamiento queda sin cambios",
+         p == [], f"{p}")
+otro = [n for n in c_rt.calent_tree.get_children() if n != num][0]
+c_rt.calent_tree.selection_set(otro)
+c_rt.calent_tree.focus(otro)
+c_rt._al_seleccionar_calent()
+p = app._cambios_pendientes()
+chequear_cierre("10d. elegir otro ejercicio del calentamiento (otros valores en "
+         "los controles) no es un cambio", p == [], f"{p}")
+
+# escrito con Ana activa y cambio de paciente: se guarda bajo Ana
+c_rt.calent_tree.selection_set(num)
+c_rt.calent_tree.focus(num)
+c_rt._al_seleccionar_calent()
+c_rt.calent_orden_var.set("21")
+app._asignar_paciente_activo(pac_b, "seguimiento")   # cambia de paciente
+app.update()
+item = [x for x in app._cambios_pendientes()
+        if x.seccion == "Rutinas" and "calentamiento" in x.detalle]
+chequear_cierre("10e. orden escrito con Ana y cambio a Beto: la pregunta "
+         "nombra a Ana", len(item) == 1 and "Ana García" in item[0].detalle
+         and "Beto" not in item[0].detalle, f"{[x.detalle for x in item]}")
+RESPUESTAS.append("guardar")
+c_cerrar()
+ajuste_a = database.get_calentamiento_paciente(pid_a)
+ajuste_b = database.get_calentamiento_paciente(pid_b)
+chequear_cierre("10f. se guarda bajo Ana y no bajo Beto",
+         ajuste_a.get(num, {}).get("orden") == 21 and not ajuste_b,
+         f"{ajuste_a.get(num)} {ajuste_b}")
+
+# lo mismo pero pulsando GUARDAR (no al cerrar): lo que hay en los
+# controles va al paciente ACTIVO —así lo decidió el autor—, aunque se
+# hubiera escrito con el otro
+c_rt.calent_orden_var.set("33")
+app._asignar_paciente_activo(pac_a, "seguimiento")   # cambia de paciente
+app.update()
+c_rt._guardar_calent()
+ajuste_a = database.get_calentamiento_paciente(pid_a)
+ajuste_b = database.get_calentamiento_paciente(pid_b)
+chequear_cierre("10g. ...y pulsando GUARDAR con el otro paciente activo "
+         "guarda bajo el ACTIVO (Ana) y no queda nada pendiente",
+         ajuste_a.get(num, {}).get("orden") == 33 and not ajuste_b
+         and not [x for x in app._cambios_pendientes()
+                  if "calentamiento" in x.detalle],
+         f"{ajuste_a.get(num)} {ajuste_b}")
+c_rt._sem_cargar_paciente()
+
+# ---------------------------------------------------------------- 11) menús
+biblio = {"tiempos": ["Desayuno", "Comida"],
+          "dias": {"Martes": {"platillos": {"0": "Avena", "1": ""},
+                              "alimentos": {"0": [{"subgrupo_idx": 2,
+                                                   "eq_cantidad": 2,
+                                                   "alimento": "Avena"}]}}}}
+id_biblio = database.guardar_menu_guardado(
+    "Menú biblioteca", 1500, json.dumps(biblio, ensure_ascii=False))
+mn._cargar_menu_guardado(
+    m={"id_menu_guardado": id_biblio, "nombre": "Menú biblioteca",
+       "detalle": json.dumps(biblio, ensure_ascii=False)},
+    confirmar=False)
+p = app._cambios_pendientes()
+chequear_cierre("11a. menú de la biblioteca cargado en la semana: pendiente hasta "
+         "pulsar CARGAR MENÚ", [x.seccion for x in p] == ["Menús"], f"{p}")
+for dia in mn.dia_buttons:
+    mn._cambiar_dia(dia)
+app.update()
+p = app._cambios_pendientes()
+chequear_cierre("11b. recorrer los 7 días del menú cargado no añade cambios falsos",
+         [x.seccion for x in p] == ["Menús"], f"{p}")
+RESPUESTAS.append("guardar")
+c_cerrar()
+chequear_cierre("11c. SÍ guarda el menú de la semana",
+         "Avena" in (database.get_menu(pid_a) or {}).get("detalle", "")
+         and app._cambios_pendientes() == [])
+
+# menú antiguo con platillo combinado «A + B» y renglones sin subgrupo:
+# abrirlo y cambiar de día no es un cambio
+viejo = {"tiempos": ["Desayuno"],
+         "dias": {dia: {"platillos": {}, "alimentos": {}} for dia in DIAS_SEMANA}}
+viejo["dias"]["Miércoles"] = {
+    "platillos": {"0": "Café de olla + Huevos revueltos"},
+    "alimentos": {"0": [{"alimento": "Café de olla", "eq_cantidad": 1,
+                         "subgrupo_idx": None},
+                        {"alimento": "Huevos revueltos", "eq_cantidad": 1,
+                         "subgrupo_idx": None}]},
+}
+database.guardar_menu(pid_b, json.dumps(viejo, ensure_ascii=False))
+app._asignar_paciente_activo(pac_b, "seguimiento")
+app.update()
+mn._cambiar_dia("Miércoles")
+app.update()
+mn.sincronizar_distribucion()
+app.update()
+p = app._cambios_pendientes()
+chequear_cierre("11d. menú antiguo con platillo combinado: abrirlo y cambiar de día "
+         "no cuenta como cambio", not [x for x in p if x.seccion == "Menús"], f"{p}")
+
+# ---------------------------------------------------------------- 12) equivalentes
+app._asignar_paciente_activo(pac_a, "seguimiento")
+app.update()
+for dia in ("Martes", "Miércoles", "Jueves", "Viernes", "Sábado", "Domingo",
+            "Lunes"):
+    eq._cambiar_dia(dia)
+app.update()
+p = app._cambios_pendientes()
+chequear_cierre("12a. recorrer los 7 días de Equivalentes no cuenta como cambio",
+         not [x for x in p if x.seccion == "Equivalentes"], f"{p}")
+eq.tomar_de_formulas(silencioso=True)
+eq.tee_var.set("2500")
+eq.peso_var.set("70")
+p = app._cambios_pendientes()
+chequear_cierre("12b. TEE y peso (los copia TOMAR DE FÓRMULAS al entrar en la "
+         "pestaña) no son cambio del usuario",
+         not [x for x in p if x.seccion == "Equivalentes"], f"{p}")
+eq.dist_vars[0][0].set("3")
+p = app._cambios_pendientes()
+chequear_cierre("12c. una celda del día visible (sin cambiar de día) sí cuenta",
+         [x.seccion for x in p] == ["Equivalentes"], f"{p}")
+RESPUESTAS.append("guardar")
+c_cerrar()
+chequear_cierre("12d. SÍ guarda el plan y queda limpio",
+         len(database.get_equivalentes(pid_a)) >= 2
+         and app._cambios_pendientes() == [])
+
+# ---------------------------------------------------------------- 13) botones
+c_at.habitos["nopat_tabaco"].set("A diario")
+c_at.guardar()
+chequear_cierre("13a. GUARDAR de Antecedentes deja el formulario sin cambios",
+         app._cambios_pendientes() == [], f"{app._cambios_pendientes()}")
+c_at.limpiar()
+chequear_cierre("13b. LIMPIAR de Antecedentes no cuenta como cambio pendiente "
+         "(no debe borrar lo guardado)",
+         app._cambios_pendientes() == [], f"{app._cambios_pendientes()}")
+sp.seleccion.append({"paciente_id": pid_a, "id_suplemento": 2,
+                     "nombre": "Cafeína",
+                     "momento": "Antes del entrenamiento",
+                     "dosis": "200 mg", "notas": ""})
+sp.dosis_var.set("999")
+sp.notas_var.set("borrador")
+p = app._cambios_pendientes()
+chequear_cierre("13c. suplementos: un suplemento añadido sin GUARDAR cuenta; "
+         "dosis y notas del panel de alta (sin añadir) no",
+         [x.seccion for x in p] == ["Suplementos"], f"{p}")
+sp.guardar()
+chequear_cierre("13d. GUARDAR de Suplementos deja la selección sin cambios",
+         app._cambios_pendientes() == [], f"{app._cambios_pendientes()}")
+
+# ---------------------------------------------------------------- 14) diálogo real
+chequear_cierre("14a. la ✕ de la ventana llama a _al_cerrar",
+         "_al_cerrar" in app.protocol("WM_DELETE_WINDOW"),
+         app.protocol("WM_DELETE_WINDOW"))
+
+
+def c_dialogo_real(respuesta):
+    """Cierra con el diálogo de verdad y pulsa un botón (o lo cierra con
+    su ✕). Devuelve (medidas y textos del diálogo, se cerró la app)."""
+    camb = cambios.preguntar
+    cambios.preguntar = PREGUNTAR_REAL
+    visto = []
+    CERRADOS.clear()
+
+    def tarea():
+        dialogos = [w for w in app.winfo_children()
+                    if isinstance(w, tk.Toplevel)
+                    and w.title() == "Cambios sin guardar"
+                    and w.winfo_exists()]
+        if not dialogos or dialogos[0].winfo_height() < 50:
+            app.after(120, tarea)
+            return
+        d = dialogos[0]
+        app.update()
+        x, y = d.winfo_rootx(), d.winfo_rooty()
+        visto.append((d.winfo_width(), d.winfo_height(), x, y, [
+            w.cget("text") for w in c_descendientes(d)
+            if isinstance(w, (tk.Label, tk.Button))], [
+            (str(w.cget("state")), w.winfo_width()) for w in c_descendientes(d)
+            if isinstance(w, tk.Button)]))
+        if respuesta is None:
+            # la ✕ de la ventana: lo que Windows manda al protocolo
+            d.tk.call(d.protocol("WM_DELETE_WINDOW"))
+        else:
+            botones = [w for w in c_descendientes(d) if isinstance(w, tk.Button)]
+            (botones[0] if respuesta == "guardar"
+             else botones[1]).invoke()
+    app.after(250, tarea)
+    app._al_cerrar()
+    app.update()
+    cambios.preguntar = camb
+    return visto[0] if visto else None, len(CERRADOS)
+
+
+c_escribir(c_at.textos["pat_personales"], "Con diálogo real")
+visto, c = c_dialogo_real(None)
+chequear_cierre("14b. diálogo real: se muestra con título, lista y los dos botones",
+         visto is not None and visto[4][:2] == ["CAMBIOS SIN GUARDAR",
+         "Antes de cerrar: estos cambios todavía no están guardados."]
+         and visto[4][2].startswith("•  Antecedentes · formulario con cambios")
+         and visto[5] == [("normal", visto[5][0][1]), ("normal", visto[5][1][1])]
+         and visto[4][-2:] == ["SÍ, GUARDAR", "NO, SALIR SIN GUARDAR"]
+         and 420 <= visto[0] <= 600 and 200 <= visto[1] <= 420, f"{visto}")
+chequear_cierre("14c. diálogo real: su ✕ (o Escape) vuelve a la app sin cerrar "
+         "y sin guardar",
+         c == 0 and (database.get_antecedentes(pid_a) or {}).get(
+             "pat_personales", "") != "Con diálogo real", f"{c}")
+visto, c = c_dialogo_real("descartar")
+chequear_cierre("14d. diálogo real · NO: cierra y no guarda",
+         c == 1 and (database.get_antecedentes(pid_a) or {}).get(
+             "pat_personales", "") != "Con diálogo real", f"{c}")
+c_escribir(c_at.textos["pat_personales"], "Con diálogo real SÍ")
+visto, c = c_dialogo_real("guardar")
+chequear_cierre("14e. diálogo real · SÍ: guarda y cierra",
+         c == 1 and (database.get_antecedentes(pid_a) or {}).get(
+             "pat_personales") == "Con diálogo real SÍ"
+         and app._cambios_pendientes() == [], f"{c} {AVISOS}")
+
+# con un cambio bloqueado: lo marca, SÍ sigue disponible y explica que no
+# se cerrará
+app._limpiar(app.entries_antro)
+app._dueno_impedancia = None
+c_escribir_antro(app.entries_antro["peso"], "70")
+c_escribir(c_at.textos["pat_personales"], "mixto")
+visto, c = c_dialogo_real(None)
+chequear_cierre("14f. diálogo real con un cambio bloqueado: lo marca con ⚠ y su "
+         "motivo, SÍ sigue disponible y avisa que no se cerrará",
+         visto is not None
+         and any("⚠" in t and "falta la fecha de la impedancia" in t
+                 for t in visto[4])
+         and any("NO se cerrará" in t for t in visto[4])
+         and visto[5][0][0] == "normal", f"{visto}")
+# con TODO bloqueado: SÍ deshabilitado (antes se quita el cambio que se
+# pudo guardar en el paso anterior, para que solo quede lo bloqueado)
+RESPUESTAS.clear()
+c_at._escribir({})
+c_at._foto = c_at._estado()
+app._limpiar(app.entries_antro)
+app._dueno_impedancia = None
+c_escribir_antro(app.entries_antro["peso"], "71")
+visto, c = c_dialogo_real(None)
+chequear_cierre("14g. diálogo real con todo bloqueado: SÍ deshabilitado y dice "
+         "que vuelva a la app",
+         visto is not None and visto[5][0][0] == "disabled"
+         and any("vuelve a la aplicación" in t for t in visto[4]), f"{visto}")
+app._limpiar(app.entries_antro)
+app._dueno_impedancia = None
+c_at._escribir({})
+c_at._foto = c_at._estado()
+
+# ---------------------------------------------------------------- 15) si falla algo
+# una pestaña que no se puede revisar no deja cerrar en silencio: se avisa
+_origen_rt = c_rt.cambios_pendientes
+c_rt.cambios_pendientes = lambda: (_ for _ in ()).throw(RuntimeError("fallo de prueba"))
+RESPUESTAS.append("descartar")
+p, c = c_cerrar()
+chequear_cierre("15a. si una pestaña no se puede revisar, aparece en la pregunta "
+         "(bloqueada) en vez de cerrarse sin avisar",
+         len(p) == 1 and p[0][0] == "RutinasTab"
+         and p[0][1] == "no se pudo revisar la pestaña"
+         and "fallo de prueba" in p[0][2] and c == 1, f"{p} {c}")
+c_rt.cambios_pendientes = _origen_rt
+
+# y si falla la propia pregunta, la app no queda sin poder cerrarse
+for responde, esperado in ((True, 1), (False, 0)):
+    CERRADOS.clear()
+    _ask = messagebox.askyesno
+    _preg = cambios.preguntar
+    try:
+        messagebox.askyesno = lambda *a, **k: responde
+        cambios.preguntar = lambda parent, pend: (_ for _ in ()).throw(
+            RuntimeError("fallo de la pregunta"))
+        c_escribir(c_at.textos["pat_personales"], "x")
+        app._al_cerrar()
+        app.update()
+    finally:
+        messagebox.askyesno = _ask
+        cambios.preguntar = _preg
+    chequear_cierre(f"15b. si falla la pregunta al cerrar: pregunta si cerrar de "
+             f"todas formas y hace lo que se responde ({responde})",
+             len(CERRADOS) == esperado and app._cambios_pendientes() != [],
+             f"{CERRADOS}")
+c_at._escribir({})
+c_at._foto = c_at._estado()
+
+
+# restaurar avisos y la pregunta real; cerrar la app
+for _nombre, _funcion in _ORIGINALES_AVISO.items():
+    setattr(messagebox, _nombre, _funcion)
+messagebox.askyesno = _ORIGINAL_ASK
+cambios.preguntar = PREGUNTAR_REAL
+tk.Tk.destroy(app)
+
 fallos = [n for n, ok in chequeos if not ok]
 print("\n=== %d/%d CHEQUEOS TODO OK ===" % (
     len(chequeos) - len(fallos), len(chequeos)))

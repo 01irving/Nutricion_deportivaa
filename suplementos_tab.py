@@ -8,6 +8,7 @@ del paciente activo (persistida en SQLite).
 import tkinter as tk
 from tkinter import messagebox, ttk
 
+import cambios
 import database
 import suplementos_print
 from impresion_utils import destino_reporte
@@ -38,6 +39,7 @@ class SuplementosTab:
         self.seleccion = []
         self._suplementos = []
         self._por_id = {}
+        self._foto = None   # selección tal como se cargó o guardó
 
     # ------------------------------------------------------------------
     def create(self, parent):
@@ -62,6 +64,8 @@ class SuplementosTab:
 
         self._crear_panel_catalogo(paned)
         self._crear_panel_seleccion(paned)
+
+        self._foto = self._estado()
 
     # ------------------------------------------------------------------
     def _crear_panel_catalogo(self, paned):
@@ -363,26 +367,56 @@ class SuplementosTab:
     # ------------------------------------------------------------------
     # Persistencia
     # ------------------------------------------------------------------
+    def _estado(self):
+        """La selección como texto comparable (solo lo que se guarda)."""
+        return cambios.estado_texto([
+            {clave: reg.get(clave) for clave in (
+                "id_suplemento", "nombre", "momento", "dosis", "notas",
+            )}
+            for reg in self.seleccion
+        ])
+
+    def cambios_pendientes(self):
+        """Cambios de la selección sin guardar (para la pregunta al
+        cerrar). Momento, dosis y notas del panel de alta no cuentan: son
+        datos para AÑADIR, no se guardan solos."""
+        if not cambios.hay_cambios(self._foto, self._estado()):
+            return []
+        return [cambios.Pendiente(
+            "Suplementos", self.guardar_cambios,
+            f"selección con cambios ({len(self.seleccion)})",
+            puede=lambda: cambios.motivo_sin_paciente(
+                self, self.paciente_id),
+        )]
+
+    def guardar_cambios(self):
+        """Escribe la selección en la BD, sin avisos: lo que hace
+        GUARDAR. Devuelve (True, confirmación) o (False, motivo)."""
+        if self.paciente_id is None:
+            return False, cambios.SIN_PACIENTE
+        try:
+            database.delete_suplementos_paciente(self.paciente_id)
+            for reg in self.seleccion:
+                database.insert_suplemento_paciente(reg)
+        except Exception as error:
+            return False, f"No se pudo guardar:\n{error}"
+        self._foto = self._estado()
+        return True, (
+            f"Guardados {len(self.seleccion)} suplemento(s) para el "
+            "paciente activo."
+        )
+
     def guardar(self):
         if self.paciente_id is None:
             messagebox.showwarning(
                 "Suplementos", "Selecciona un paciente antes de guardar."
             )
             return
-        try:
-            database.delete_suplementos_paciente(self.paciente_id)
-            for reg in self.seleccion:
-                database.insert_suplemento_paciente(reg)
-        except Exception as error:
-            messagebox.showerror(
-                "Suplementos", f"No se pudo guardar:\n{error}"
-            )
+        ok, texto = self.guardar_cambios()
+        if not ok:
+            messagebox.showerror("Suplementos", texto)
             return
-        messagebox.showinfo(
-            "Suplementos",
-            f"Guardados {len(self.seleccion)} suplemento(s) para el "
-            "paciente activo.",
-        )
+        messagebox.showinfo("Suplementos", texto)
 
     def imprimir(self, guardar=False):
         """Genera el PDF del reporte y lo abre para impresión. Con
@@ -444,6 +478,7 @@ class SuplementosTab:
         self.lbl_estado.configure(text=f"Suplementos de paciente {paciente_id}")
         self.seleccion = database.get_suplementos_paciente(paciente_id)
         self._render_seleccion()
+        self._foto = self._estado()
 
     def refrescar_estado(self):
         """Refresca la lista al entrar en la pestaña (respaldo del paciente activo)."""
@@ -458,12 +493,14 @@ class SuplementosTab:
         """Vacía la lista de trabajo (no borra lo guardado en la BD)."""
         self.seleccion = []
         self._render_seleccion()
+        self._foto = self._estado()
 
     def desvincular(self):
-        """Desvincula el paciente activo y vacía la lista."""
+        """Desvincula al paciente activo y vacía la lista."""
         self.paciente_id = None
         self.seleccion = []
         self._render_seleccion()
+        self._foto = self._estado()
         self.lbl_estado.configure(text="Suplementos: sin paciente seleccionado")
 
     def borrar_del_paciente(self):
@@ -481,6 +518,7 @@ class SuplementosTab:
         database.delete_suplementos_paciente(self.paciente_id)
         self.seleccion = []
         self._render_seleccion()
+        self._foto = self._estado()
         messagebox.showinfo(
             "Suplementos", "Suplementos eliminados del paciente."
         )

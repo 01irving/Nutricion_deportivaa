@@ -8,6 +8,7 @@ import json
 import tkinter as tk
 from tkinter import messagebox, ttk
 
+import cambios
 import database
 import equivalentes_print
 from impresion_utils import destino_reporte
@@ -64,6 +65,7 @@ TIEMPOS_PREDEF = {
 class EquivalesTab:
     def __init__(self, app):
         self.app = app
+        self._foto = None   # plan tal como se cargó o guardó
 
     def create(self, parent):
         self.marco = ttk.Frame(parent, style="Gym.TFrame")
@@ -359,6 +361,62 @@ class EquivalesTab:
         self._registrar_dia_actual()
         self.reconstruir_tabla_distribucion()
         self._resaltar_dia()
+        self._foto = self._estado()
+
+    def _estado(self):
+        """El plan como texto comparable: equivalentes por subgrupo,
+        reparto de los 7 días y porcentajes del cuadro dietosintético.
+        Cada día se cuenta TAL COMO SE MUESTRA al abrirlo (sus tiempos,
+        y «0» donde no hay nada guardado), igual que en
+        reconstruir_tabla_distribucion: así pasar de un día a otro no
+        cuenta como cambio. TEE y peso no cuentan: los copia TOMAR DE
+        FÓRMULAS al entrar en la pestaña y no son cambios del usuario."""
+        self._registrar_dia_actual()
+        dias = {}
+        for dia in DIAS_SEMANA:
+            info = self.dist_datos.get(dia) or {}
+            try:
+                num_t = int(info.get("num_t", 4))
+            except (TypeError, ValueError):
+                num_t = 4
+            guardados = info.get("nombres") or []
+            valores = info.get("valores") or []
+            defecto = TIEMPOS_PREDEF.get(
+                num_t, [f"Tiempo {i + 1}" for i in range(num_t)]
+            )
+            dias[dia] = {
+                "num_t": num_t,
+                "nombres": [
+                    guardados[i] if i < len(guardados) else defecto[i]
+                    for i in range(num_t)
+                ],
+                "valores": [
+                    [
+                        valores[sg][t]
+                        if sg < len(valores) and t < len(valores[sg]) else "0"
+                        for t in range(num_t)
+                    ]
+                    for sg in range(len(EQUIVALENTES_DATA))
+                ],
+            }
+        return cambios.estado_texto({
+            "equivalentes": [var.get() for var in self.equivalentes],
+            "dias": dias,
+            "porcentajes": [
+                self.pct_carb.get(), self.pct_prot.get(), self.pct_grasa.get(),
+            ],
+        })
+
+    def cambios_pendientes(self):
+        """Cambios del plan sin guardar (para la pregunta al cerrar)."""
+        if not cambios.hay_cambios(self._foto, self._estado()):
+            return []
+        return [cambios.Pendiente(
+            "Equivalentes", self.guardar_cambios,
+            "plan de equivalentes con cambios",
+            puede=lambda: cambios.motivo_sin_paciente(
+                self, getattr(self.app, "id_paciente_antro", None)),
+        )]
 
     # ------------------------------------------------------------------
     def _construir_tabla_equivalentes(self):
@@ -884,15 +942,12 @@ class EquivalesTab:
         for var in getattr(self, "dist_nombres_vars", []):
             var.set("")
         self._actualizar_totales()
+        self._foto = self._estado()
 
-    def guardar(self, mensaje=None):
+    def _escribir_plan(self):
+        """Escribe el plan en la BD: lo que hace GUARDAR, sin avisos ni
+        confirmación."""
         paciente_id = getattr(self.app, "id_paciente_antro", None)
-        if paciente_id is None:
-            messagebox.showwarning(
-                "Equivalentes",
-                "Selecciona un paciente antes de guardar.",
-            )
-            return
         try:
             tee = float(self.tee_var.get().replace(",", "."))
         except ValueError:
@@ -932,6 +987,34 @@ class EquivalesTab:
             ),
         }
         database.insert_equivalentes(datos)
+
+    def guardar_cambios(self):
+        """Guarda el plan sin avisos (para la pregunta al cerrar).
+        Devuelve (True, confirmación) o (False, motivo)."""
+        if getattr(self.app, "id_paciente_antro", None) is None:
+            return False, cambios.SIN_PACIENTE
+        try:
+            self._escribir_plan()
+        except ValueError:
+            return False, (
+                "hay un equivalente o un porcentaje que no es un número"
+            )
+        except Exception as error:
+            return False, f"No se pudo guardar:\n{error}"
+        self._foto = self._estado()
+        return True, (
+            "Distribución de equivalentes guardada para el paciente activo."
+        )
+
+    def guardar(self, mensaje=None):
+        if getattr(self.app, "id_paciente_antro", None) is None:
+            messagebox.showwarning(
+                "Equivalentes",
+                "Selecciona un paciente antes de guardar.",
+            )
+            return
+        self._escribir_plan()
+        self._foto = self._estado()
         messagebox.showinfo(
             "Equivalentes",
             mensaje or "Distribución de equivalentes guardada para el paciente activo.",
@@ -1037,6 +1120,7 @@ class EquivalesTab:
         dias = info.get("dias")
         if dias:
             self.cargar_distribuciones(dias)
+        self._foto = self._estado()
 
     # ------------------------------------------------------------------
     def tomar_de_formulas(self, silencioso=False):

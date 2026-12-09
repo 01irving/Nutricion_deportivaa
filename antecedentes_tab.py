@@ -10,6 +10,7 @@ import tkinter as tk
 from tkinter import messagebox, ttk
 
 import antecedentes_print
+import cambios
 import database
 import voz
 from antecedentes_defs import (
@@ -58,6 +59,7 @@ class AntecedentesTab:
         self.habitos = {}
         self.desplegables = {}
         self.selecciones = {}
+        self._foto = None   # estado del formulario tal como se cargó/guardó
 
     # ------------------------------------------------------------------
     def create(self, parent):
@@ -89,6 +91,8 @@ class AntecedentesTab:
         self._crear_panel_nopatologicos(paned)
         self._crear_panel_evaluacion(paned)
         self._crear_panel_estilo(paned)
+
+        self._foto = self._estado()
 
     def _crear_barra_acciones(self, parent):
         """Barra GUARDAR · EDITAR · IMPRIMIR · GUARDAR PDF · LIMPIAR al
@@ -315,23 +319,46 @@ class AntecedentesTab:
     # ------------------------------------------------------------------
     # Persistencia
     # ------------------------------------------------------------------
+    def _estado(self):
+        """Formulario completo como texto comparable (para la foto)."""
+        return cambios.estado_texto(self._leer())
+
+    def cambios_pendientes(self):
+        """Cambios escritos y sin guardar (para la pregunta al cerrar)."""
+        if not cambios.hay_cambios(self._foto, self._estado()):
+            return []
+        return [cambios.Pendiente(
+            "Antecedentes", self.guardar_cambios,
+            "formulario con cambios",
+            puede=lambda: cambios.motivo_sin_paciente(
+                self, self.paciente_id),
+        )]
+
+    def guardar_cambios(self):
+        """Escribe el formulario en la BD, sin avisos: lo que hace
+        GUARDAR. Devuelve (True, confirmación) o (False, motivo)."""
+        if self.paciente_id is None:
+            return False, cambios.SIN_PACIENTE
+        try:
+            database.guardar_antecedentes(self.paciente_id, self._leer())
+        except Exception as error:
+            return False, f"No se pudo guardar:\n{error}"
+        self._foto = self._estado()
+        return True, (
+            "Antecedentes patológicos y no patológicos guardados."
+        )
+
     def guardar(self):
         if self.paciente_id is None:
             messagebox.showwarning(
                 "Antecedentes", "Selecciona un paciente antes de guardar."
             )
             return
-        try:
-            database.guardar_antecedentes(self.paciente_id, self._leer())
-        except Exception as error:
-            messagebox.showerror(
-                "Antecedentes", f"No se pudo guardar:\n{error}"
-            )
+        ok, texto = self.guardar_cambios()
+        if not ok:
+            messagebox.showerror("Antecedentes", texto)
             return
-        messagebox.showinfo(
-            "Antecedentes",
-            "Antecedentes patológicos y no patológicos guardados.",
-        )
+        messagebox.showinfo("Antecedentes", texto)
 
     def editar(self):
         """Trae de la BD los antecedentes guardados del paciente activo
@@ -343,6 +370,7 @@ class AntecedentesTab:
             return
         registro = database.get_antecedentes(self.paciente_id) or {}
         self._escribir(registro)
+        self._foto = self._estado()
         self.lbl_estado.configure(
             text=f"Editando antecedentes del paciente {self.paciente_id}"
         )
@@ -356,6 +384,7 @@ class AntecedentesTab:
         self.paciente_id = paciente_id
         registro = database.get_antecedentes(paciente_id) or {}
         self._escribir(registro)
+        self._foto = self._estado()
         self.lbl_estado.configure(text=f"Antecedentes de paciente {paciente_id}")
 
     def imprimir(self, guardar=False):
@@ -404,6 +433,7 @@ class AntecedentesTab:
 
     def limpiar(self):
         self._escribir({})
+        self._foto = self._estado()
         self.lbl_estado.configure(text="Antecedentes: sin paciente seleccionado")
 
     def desvincular(self):
