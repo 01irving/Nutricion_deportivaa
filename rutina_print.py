@@ -115,6 +115,12 @@ def _estilos():
             "etiqueta", parent=base["Normal"], fontName="Helvetica-Bold",
             fontSize=9, leading=12, textColor=colors.HexColor("#444444"),
         ),
+        # la misma en blanco, para etiquetas sobre fondo oscuro (la columna
+        # gris de los datos del paciente): la oscura no se lee encima
+        "etiqueta_clara": ParagraphStyle(
+            "etiqueta_clara", parent=base["Normal"], fontName="Helvetica-Bold",
+            fontSize=9, leading=12, textColor=colors.white,
+        ),
         "centro": ParagraphStyle(
             "centro", parent=base["Normal"], fontName="Helvetica-Bold",
             fontSize=8.5, leading=11, textColor=colors.white, alignment=TA_CENTER,
@@ -179,7 +185,7 @@ def _tabla_datos(estilos, paciente, momento):
     tabla = Table(
         [
             [
-                Paragraph(f"{etiqueta}:", estilos["etiqueta"]),
+                Paragraph(f"{etiqueta}:", estilos["etiqueta_clara"]),
                 Paragraph(_escapar(valor), estilos["normal"]),
             ]
             for etiqueta, valor in datos
@@ -306,31 +312,90 @@ def _tabla_resumen(estilos, plan):
     return tabla
 
 
-def _bloque_detalle(estilos, fila, posicion):
-    """Flowables del detalle de un ejercicio (texto + ilustración)."""
-    bloque = []
-    bloque.append(
-        Paragraph(f"{posicion}. {_escapar(fila.get('nombre', ''))}", estilos["ejercicio"])
-    )
+def _clave_ejercicio(fila):
+    """Identidad del ejercicio para describirlo una sola vez: el del
+    catálogo (grupo y número) o, si no viene de ahí, su nombre sin
+    mayúsculas ni espacios de más."""
+    grupo, num = fila.get("grupo"), fila.get("num")
+    if grupo and num is not None and str(num) != "":
+        return ("catálogo", str(grupo), str(num))
+    return ("nombre", " ".join(str(fila.get("nombre") or "").lower().split()))
 
-    meta = []
-    if fila.get("equipo"):
-        meta.append(f"Equipo: {_escapar(fila['equipo'])}")
+
+def _prescripcion(fila):
+    """(texto, peso, descansos) de la prescripción de una fila: series ×
+    repeticiones; el peso; y los descansos (solo los que trae)."""
     partes = []
     if fila.get("series"):
         partes.append(f"{_escapar(fila['series'])} series")
     if fila.get("repeticiones"):
         partes.append(f"{_escapar(fila['repeticiones'])} repeticiones")
-    if partes:
-        meta.append("Prescripción: " + " × ".join(partes))
-    if fila.get("peso"):
-        meta.append(f"Peso: {_escapar(fila['peso'])}")
+    peso = f"Peso: {_escapar(fila['peso'])}" if fila.get("peso") else ""
+    descansos = []
     if fila.get("descanso_series"):
-        meta.append(f"Descanso entre series: {_escapar(fila['descanso_series'])} s")
+        descansos.append(
+            f"Descanso entre series: {_escapar(fila['descanso_series'])} s"
+        )
     if fila.get("descanso_rep"):
-        meta.append(
+        descansos.append(
             f"Descanso entre ejercicios: {_escapar(fila['descanso_rep'])} s"
         )
+    return " × ".join(partes), peso, tuple(descansos)
+
+
+def _bloque_detalle(estilos, fila, posicion, apariciones=None):
+    """Flowables del detalle de un ejercicio (texto + ilustración).
+    `apariciones` son todas las filas de la rutina con ese ejercicio (los
+    días en que se hace): como el detalle se imprime una sola vez, con
+    ellas se anotan los días y la prescripción de cada uno si cambia."""
+    bloque = []
+    bloque.append(
+        Paragraph(f"{posicion}. {_escapar(fila.get('nombre', ''))}", estilos["ejercicio"])
+    )
+
+    apariciones = apariciones or [fila]
+    meta = []
+    if fila.get("equipo"):
+        meta.append(f"Equipo: {_escapar(fila['equipo'])}")
+
+    prescripciones = [_prescripcion(f) for f in apariciones]
+    dias = []
+    for otra in apariciones:
+        dia = otra.get("dia") or ""
+        if dia and dia not in dias:
+            dias.append(dia)
+    if all(p == prescripciones[0] for p in prescripciones):
+        # la misma prescripción siempre: como siempre se imprimió
+        texto, peso, descansos = prescripciones[0]
+        if texto:
+            meta.append(f"Prescripción: {texto}")
+        if peso:
+            meta.append(peso)
+        meta.extend(descansos)
+        if len(dias) > 1:
+            meta.append("Días: " + ", ".join(d.capitalize() for d in dias))
+    else:
+        # la prescripción cambia según el día: una línea por prescripción
+        # con los días que la comparten; los descansos, si son los mismos
+        # todos los días, se ponen una sola vez al final
+        mismo_descanso = len({p[2] for p in prescripciones}) == 1
+        grupos = []
+        for otra, p in zip(apariciones, prescripciones):
+            dia = otra.get("dia") or ""
+            if grupos and grupos[-1][0] == p:
+                if dia and dia not in grupos[-1][1]:
+                    grupos[-1][1].append(dia)
+            else:
+                grupos.append((p, [dia] if dia else []))
+        for (texto, peso, descansos), dias_grupo in grupos:
+            partes = [t for t in (texto, peso) if t]
+            if not mismo_descanso:
+                partes.extend(descansos)
+            if partes:
+                quien = ", ".join(d.capitalize() for d in dias_grupo)
+                meta.append((f"{quien}: " if quien else "") + " | ".join(partes))
+        if mismo_descanso:
+            meta.extend(prescripciones[0][2])
     if meta:
         bloque.append(Paragraph(" | ".join(meta), estilos["normal"]))
 
@@ -362,6 +427,9 @@ def generar_pdf_rutina(ruta, paciente, plan, modo="todo", momento_impresion=None
           descripción), "tabla" (solo el plan semanal y las tablas de
           cada día, sin descripciones) o "descripcion" (solo el detalle
           de cada ejercicio con su ilustración y su descripción).
+          Cada ejercicio se describe UNA sola vez, la primera vez que
+          aparece: si la rutina lo repite otro día, su fila sigue en la
+          tabla de ese día pero la descripción no se vuelve a imprimir.
     """
     estilos = _estilos()
     momento = momento_impresion or datetime.now()
@@ -408,9 +476,31 @@ def generar_pdf_rutina(ruta, paciente, plan, modo="todo", momento_impresion=None
             elementos.append(_tabla_plan_semanal(estilos, grupos))
             elementos.append(Spacer(1, 0.1 * inch))
 
+        # cada ejercicio se describe una sola vez: estas son todas sus
+        # filas en la rutina (los días en que se hace)
+        apariciones = {}
+        for fila in plan:
+            if not fila.get("descanso"):
+                apariciones.setdefault(_clave_ejercicio(fila), []).append(fila)
+        descritos = set()
+
         for dia, filas in grupos:
+            es_descanso = any(f.get("descanso") for f in filas)
+            ejercicios = [f for f in filas if not f.get("descanso")]
+            # los que aún no están descritos, y cada uno una sola vez
+            # aunque se repita en la tabla del día
+            nuevas, vistas = [], set()
+            for f in ejercicios:
+                clave = _clave_ejercicio(f)
+                if clave not in descritos and clave not in vistas:
+                    nuevas.append(f)
+                    vistas.add(clave)
+            if modo == "descripcion" and not es_descanso and not nuevas:
+                # los de este día ya quedaron descritos: no se imprime el
+                # título del día solo
+                continue
             elementos.append(Paragraph(dia.upper(), estilos["seccion"]))
-            if any(f.get("descanso") for f in filas):
+            if es_descanso:
                 elementos.append(
                     Paragraph(
                         "Día de descanso: recuperación, sueño e hidratación. "
@@ -420,14 +510,25 @@ def generar_pdf_rutina(ruta, paciente, plan, modo="todo", momento_impresion=None
                 )
                 elementos.append(Spacer(1, 0.1 * inch))
                 continue
-            ejercicios = [f for f in filas if not f.get("descanso")]
             if modo != "descripcion":
                 elementos.append(_tabla_resumen(estilos, ejercicios))
                 elementos.append(Spacer(1, 0.08 * inch))
             if modo != "tabla":
-                for posicion, fila in enumerate(ejercicios, start=1):
-                    elementos.extend(_bloque_detalle(estilos, fila, posicion))
+                # sin tabla el detalle se numera corrido; con tabla, con la
+                # posición que tiene el ejercicio en la de su día
+                posicion_en_dia = {
+                    id(f): i for i, f in enumerate(ejercicios, start=1)
+                }
+                for i, fila in enumerate(nuevas, start=1):
+                    posicion = i if modo == "descripcion" else posicion_en_dia[id(fila)]
+                    elementos.extend(
+                        _bloque_detalle(
+                            estilos, fila, posicion,
+                            apariciones[_clave_ejercicio(fila)],
+                        )
+                    )
                     elementos.append(Spacer(1, 0.14 * inch))
+                descritos.update(_clave_ejercicio(f) for f in ejercicios)
 
     # --- Pie ---
     elementos.append(Spacer(1, 0.2 * inch))

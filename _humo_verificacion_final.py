@@ -41,6 +41,36 @@ según si son para fuerza, hipertrofia o resistencia»):
     luego «arma la semana 4ta normal si selecciono descarga aplicas la
     descarga»): las 4 semanas se arman SIEMPRE — la 4.ª sale normal
     (continúa la rampa) y la casilla la convierte en descarga.
+Y lo nuevo (10 dic): la impresión de la rutina describe cada ejercicio
+UNA sola vez (pedido del autor: «cuando imprima la rutina en la
+descripción revisa que los ejercicios se impriman una vez y no se
+repitan tanto en imprimir descripción o imprimir ambos»):
+  - en DESCRIPCIÓN y en AMBOS el detalle (prescripción, ilustración y
+    descripción) sale la primera vez que aparece el ejercicio, aunque la
+    rutina lo repita otro día, en la misma tabla o con otro nombre; las
+    tablas por día siguen trayendo todas sus filas y TABLA no describe nada;
+  - el ejercicio de varios días anota sus días y, si cambia la
+    prescripción, se agrupa por prescripción en vez de repetir cada día;
+  - los menús de GUARDAR PDF de la rutina (la del paciente y la semanal)
+    guardan lo de la opción elegida (tabla semanal, descripciones de
+    ejercicios o ambas).
+Y lo nuevo (10 dic): el estiramiento (pedido del autor: «revisa si guardar
+pdf en estiramiento guarda los ejercicios seleccionados»; ya lo hacía, no
+hubo que cambiar la app, solo se fija en la prueba):
+  - el botón GUARDAR PDF de la pestaña Estiramiento guarda, donde elija el
+    usuario, un PDF con SOLO los estiramientos de la tabla del paciente
+    (resumen y detalle de cada uno, con su momento, su duración y su
+    ilustración); sin paciente o sin selección solo avisa y cancelar el
+    diálogo no guarda nada; IMPRIMIR ESTIRAMIENTOS genera el mismo PDF.
+Y lo nuevo (11 dic): etiquetas legibles en los PDF (pedido del autor:
+«arregla las etiquetas»):
+  - en los 8 PDF que traen la caja de datos del paciente (rutina,
+    calentamiento, estiramiento, antecedentes, somatotipo, composición
+    corporal, equivalentes y suplementos) las etiquetas Nombre, Edad… van
+    en blanco sobre la columna oscura; antes eran gris oscuro y no se leían;
+  - en equivalentes el renglón TOTAL va oscuro y en negrita sobre su fondo
+    claro (antes era blanco y no se veía); las etiquetas de las filas claras
+    de antropometría siguen oscuras, como deben.
 Y lo nuevo (10 dic): el calentamiento con SELECCIÓN del paciente, con la
 lógica de estiramientos (pedido del autor: «permite seleccionar los
 ejercicios de la rutina de calentamiento y los colocas en una tabla
@@ -51,7 +81,8 @@ como en la logica de estiramiento»):
     + AÑADIR; se guarda en cada acción y no deja nada pendiente al cerrar
     (salió el GUARDAR y la caja de orden del modelo viejo);
   - el orden es el de añadido, un ejercicio no entra dos veces y cada
-    paciente tiene su tabla; solo lo seleccionado va al plan y al PDF, y
+    paciente tiene su tabla; solo lo seleccionado va al plan y a los PDF
+    de IMPRIMIR y de GUARDAR PDF (cancelar el diálogo no guarda nada), y
     con la tabla vacía IMPRIMIR avisa;
   - quien ya tenía orden o duración ajustados conserva su rutina completa
     al convertirse a la selección, y tras vaciar no se vuelve a convertir.
@@ -2255,6 +2286,145 @@ chequear("fórmulas: volver a Schofield-METs QUITA la fila Actividad de "
          and _manejada(ft.combo_actividad_sujeto) == "")
 
 # ==================================================================
+# 14b) Impresión de la rutina (10 dic; pedido del autor: «cuando
+# imprima la rutina en la descripción revisa que los ejercicios se
+# impriman una vez y no se repitan tanto en imprimir descripción o
+# imprimir ambos»). El PDF de la rutina —la del paciente y la semanal de
+# las tablas usan el mismo generador— describe cada ejercicio UNA vez, la
+# primera vez que aparece, aunque la rutina lo repita otro día o en la
+# misma tabla; las tablas por día siguen trayendo todas sus filas.
+# ==================================================================
+import rutina_print  # noqa: E402
+from pypdf import PdfReader  # noqa: E402
+
+
+def rp_ej(dia, nombre, series, reps, peso="", descanso="120", catalogo=None):
+    """Fila de rutina como las arma la app al imprimir (con la ficha del
+    catálogo cuando viene de ahí)."""
+    return {
+        "dia": dia, "orden": 1, "descanso": 0,
+        "grupo": catalogo[0] if catalogo else None,
+        "num": catalogo[1] if catalogo else None,
+        "nombre": nombre, "equipo": "BARRA", "series": series,
+        "repeticiones": reps, "descanso_rep": "",
+        "descanso_series": descanso, "peso": peso, "notas": "Tren",
+        "descripcion": f"DESCRUTINA{nombre.upper()} cómo se realiza",
+        "imagen_blob": None, "imagen_nombre": None,
+    }
+
+
+def rp_texto(ruta):
+    """Texto del PDF en una sola línea y con espacios sencillos."""
+    return " ".join(" ".join(
+        pagina.extract_text() for pagina in PdfReader(str(ruta)).pages
+    ).split())
+
+
+def rp_veces(modo):
+    """Cuántas veces se describe cada ejercicio en ese modo."""
+    return {
+        n: rp_textos[modo].count("DESCRUTINA" + n.upper())
+        for n in rp_nombres
+    }
+
+
+def rp_chequear(nombre, condicion, extra=""):
+    """chequear que además enseña `extra` si no se cumple."""
+    if not condicion:
+        print("     <<<", extra)
+    chequear(nombre, condicion)
+
+
+rp_nombres = ("Sentadilla", "Press banca", "Remo", "Plancha", "Zancada",
+              "Peso muerto", "Farmer")
+rp_plan = [
+    # sentadilla y press banca tres días; remo un solo día; plancha dos
+    # veces el mismo día; zancada con distinto descanso según el día;
+    # farmer sin catálogo repetido otro día
+    rp_ej("Lunes", "Sentadilla", "4", "8", "60 kg",
+          catalogo=("piernas", "10")),
+    rp_ej("Lunes", "Press banca", "3", "10", catalogo=("pectorales", "03")),
+    rp_ej("Lunes", "Remo", "3", "12", catalogo=("espalda", "05")),
+    rp_ej("Lunes", "Plancha", "3", "30 s"),
+    rp_ej("Lunes", "Plancha", "3", "45 s"),
+    rp_ej("Lunes", "Zancada", "3", "10", descanso="60",
+          catalogo=("piernas", "07")),
+    rp_ej("Lunes", "Farmer", "3", "40 s"),
+    {"dia": "Martes", "orden": 1, "descanso": 1, "nombre": "Descanso"},
+    rp_ej("Miércoles", "Sentadilla", "4", "8", "60 kg",
+          catalogo=("piernas", "10")),
+    rp_ej("Miércoles", "Press banca", "3", "10",
+          catalogo=("pectorales", "03")),
+    rp_ej("Miércoles", "Peso muerto", "3", "5", catalogo=("espalda", "01")),
+    rp_ej("Miércoles", "Zancada", "3", "10", descanso="90",
+          catalogo=("piernas", "07")),
+    {"dia": "Jueves", "orden": 1, "descanso": 1, "nombre": "Descanso"},
+    # el viernes la sentadilla llega con OTRO nombre: es el mismo
+    # ejercicio del catálogo y no se vuelve a describir
+    rp_ej("Viernes", "Sentadilla (variante)", "5", "5", "80 kg",
+          catalogo=("piernas", "10")),
+    rp_ej("Viernes", "Press banca", "3", "10",
+          catalogo=("pectorales", "03")),
+    rp_ej("Viernes", "Farmer", "3", "40 s"),
+]
+rp_paciente = {"nombre": "Ana García", "fecha_nacimiento": "1990-05-01"}
+rp_textos = {}
+for rp_modo in ("descripcion", "todo", "tabla"):
+    rp_ruta = TMP / f"humo_rutina_{rp_modo}.pdf"
+    rutina_print.generar_pdf_rutina(
+        str(rp_ruta), rp_paciente, rp_plan, modo=rp_modo
+    )
+    rp_textos[rp_modo] = rp_texto(rp_ruta)
+
+rp_dias = ("LUNES", "MARTES", "MIÉRCOLES", "JUEVES", "VIERNES")
+rp_chequear("impresión · DESCRIPCIÓN: cada ejercicio se describe una sola vez "
+         "(aunque la rutina lo repita otro día, en la misma tabla o con "
+         "otro nombre)",
+         all(v == 1 for v in rp_veces("descripcion").values()),
+         f"{rp_veces('descripcion')}")
+rp_chequear("impresión · DESCRIPCIÓN: no sale el título de un día cuyos "
+         "ejercicios ya están descritos (viernes), y sí los días de descanso",
+         "VIERNES" not in rp_textos["descripcion"]
+         and all(d in rp_textos["descripcion"] for d in rp_dias[:4]),
+         [d for d in rp_dias if d not in rp_textos["descripcion"]])
+rp_sentadilla = rp_textos["descripcion"][
+    rp_textos["descripcion"].find("1. Sentadilla"):
+    rp_textos["descripcion"].find("DESCRUTINASENTADILLA")]
+rp_chequear("impresión · el ejercicio de varios días anota sus días, y si "
+         "cambia la prescripción se agrupa por prescripción en vez de "
+         "repetir cada día",
+         # press banca: igual todos los días → anota sus días
+         "Días: Lunes, Miércoles, Viernes" in rp_textos["descripcion"]
+         # sentadilla: lunes y miércoles comparten prescripción, viernes no
+         # (miércoles no trae línea propia: va con lunes)
+         and "Lunes, Miércoles: 4 series" in rp_sentadilla
+         and "Viernes: 5 series" in rp_sentadilla
+         and "| Miércoles:" not in rp_sentadilla
+         # zancada: cambia el descanso según el día → una línea por día
+         and "Lunes: 3 series" in rp_textos["descripcion"]
+         and "Miércoles: 3 series" in rp_textos["descripcion"]
+         and "Descanso entre series: 60 s" in rp_textos["descripcion"]
+         and "Descanso entre series: 90 s" in rp_textos["descripcion"],
+         rp_sentadilla)
+rp_chequear("impresión · el ejercicio de un solo día conserva su formato de "
+         "siempre, y el repetido sin catálogo se describe una vez con sus días",
+         "Prescripción: 3 series" in rp_textos["descripcion"]
+         and "Días: Lunes, Viernes" in rp_textos["descripcion"]
+         and rp_textos["descripcion"].count("Días:") == 2,
+         rp_textos["descripcion"].count("Días:"))
+rp_chequear("impresión · AMBOS: también una sola vez, con los cinco días y "
+         "todas las filas en las tablas",
+         all(v == 1 for v in rp_veces("todo").values())
+         and all(d in rp_textos["todo"] for d in rp_dias)
+         and rp_textos["todo"].count("80 kg") >= 2
+         and rp_textos["todo"].count("Días: Lunes, Miércoles, Viernes") == 1,
+         f"{rp_veces('todo')} 80 kg x{rp_textos['todo'].count('80 kg')}")
+rp_chequear("impresión · TABLA: no describe ningún ejercicio",
+         all(v == 0 for v in rp_veces("tabla").values())
+         and all(d in rp_textos["tabla"] for d in rp_dias),
+         f"{rp_veces('tabla')}")
+
+# ==================================================================
 # 15) Cierre con cambios sin guardar (8 dic; pedido del autor: «cuando
 # intente cerrar el programa verifica si hubo algún cambio y pregunta si
 # quieres guardar los cambios; si dice sí permite guardar, si dice no no
@@ -3021,15 +3191,16 @@ c_ruta_calent = calentamiento_print.ruta_temporal_pdf
 c_pdf_calent = TMP / "humo_calentamiento.pdf"
 
 
-def c_imprimir_calent_capturado():
-    """IMPRIMIR con el visor interceptado: anota la ruta y no lo abre."""
+def c_imprimir_calent_capturado(guardar=False):
+    """IMPRIMIR (o GUARDAR PDF con guardar=True) con el visor interceptado:
+    anota la ruta y no lo abre."""
     c_abiertos_calent.clear()
     calentamiento_print.abrir_para_imprimir = c_abiertos_calent.append
     calentamiento_print.ruta_temporal_pdf = (
         lambda nombre: str(c_pdf_calent))
     AVISOS.clear()
     try:
-        c_rt._imprimir_calent()
+        c_rt._imprimir_calent(guardar=guardar)
     finally:
         calentamiento_print.abrir_para_imprimir = c_abrir_calent
         calentamiento_print.ruta_temporal_pdf = c_ruta_calent
@@ -3041,6 +3212,44 @@ chequear_cierre(
     c_pdf_calent.is_file() and c_pdf_calent.stat().st_size > 10000
     and c_abiertos_calent == [str(c_pdf_calent)] and AVISOS == [],
     f"{c_abiertos_calent} {AVISOS}")
+
+# GUARDAR PDF (pedido del autor: «en calentamiento guardar pdf guarda los
+# seleccionados»): el mismo PDF, escrito donde elija el usuario; y si
+# cancela el diálogo no se guarda nada
+import tkinter.filedialog as c_filedialog  # noqa: E402
+
+c_dialogo_guardar = c_filedialog.asksaveasfilename
+c_elegida = []
+c_filedialog.asksaveasfilename = lambda **k: c_elegida[-1]
+try:
+    c_pdf_guardado = TMP / "humo_calentamiento_guardado.pdf"
+    if c_pdf_guardado.exists():
+        c_pdf_guardado.unlink()
+    c_elegida.append(str(c_pdf_guardado))
+    c_imprimir_calent_capturado(guardar=True)
+    # el texto sin espacios: los nombres pueden partirse en el renglón
+    c_texto_pdf = "".join("".join(
+        pagina.extract_text()
+        for pagina in PdfReader(str(c_pdf_guardado)).pages
+    ).split())
+    c_nombres = ["".join(str(f["nombre"]).split()) for f in c_rt.calent_items]
+    chequear_cierre(
+        "10l1. GUARDAR PDF guarda, donde elija el usuario, un PDF que trae "
+        "solo los ejercicios seleccionados",
+        c_pdf_guardado.is_file() and c_pdf_guardado.stat().st_size > 10000
+        and c_abiertos_calent == [str(c_pdf_guardado)] and AVISOS == []
+        and c_nombres[-1] in c_texto_pdf      # añadido por Ana
+        and c_nombres[0] in c_texto_pdf       # añadido por Ana
+        and c_nombres[1] not in c_texto_pdf,  # solo lo tiene Beto
+        f"{c_abiertos_calent} {AVISOS} {c_rt.calent_lbl_total.cget('text')}")
+    c_elegida.append("")   # se cancela el diálogo Guardar como
+    c_imprimir_calent_capturado(guardar=True)
+    chequear_cierre(
+        "10l2. ...y cancelar el diálogo Guardar como no guarda nada ni abre nada",
+        c_abiertos_calent == [] and AVISOS == [],
+        f"{c_abiertos_calent} {AVISOS}")
+finally:
+    c_filedialog.asksaveasfilename = c_dialogo_guardar
 
 # quitar: se borra y la tabla se renumera
 c_rt.calent_tree.selection_set(c_rt.calent_tree.get_children()[0])
@@ -3390,6 +3599,525 @@ for responde, esperado in ((True, 1), (False, 0)):
              f"{CERRADOS}")
 c_at._escribir({})
 c_at._foto = c_at._estado()
+
+# ---------------------------------------------------------------- 16) GUARDAR PDF de la rutina
+# (pedido del autor: «en guardar pdf de rutina guarda los creados tablas
+# descripcion o ambos»): los menús de GUARDAR PDF (el de la rutina del
+# paciente y el de la rutina semanal) guardan, donde elija el usuario, un
+# PDF con lo de la opción elegida —tabla semanal, descripciones de
+# ejercicios o ambas—, con cada ejercicio descrito una sola vez aunque la
+# rutina lo repita otro día.
+database.delete_rutinas_paciente(pid_a)
+c_ej_guardar = database.get_rutinas_ejercicios("espalda")[0]
+for c_dia_guardar in ("Lunes", "Miércoles"):
+    database.insert_rutina_paciente({
+        "paciente_id": pid_a, "dia": c_dia_guardar, "grupo": "espalda",
+        "num": c_ej_guardar["num"], "nombre": c_ej_guardar["nombre"],
+        "equipo": c_ej_guardar.get("equipo"), "series": "3",
+        "repeticiones": "5", "descanso_rep": "", "descanso_series": "120",
+        "peso": "", "notas": "Peso muerto",
+    })
+app._asignar_paciente_activo(pac_a, "seguimiento")
+app.update()
+
+c_pedir_guardar_rut = rutina_print.pedir_guardar_pdf
+c_abrir_rut = rutina_print.abrir_para_imprimir
+c_guardados_rut = []
+c_elegida_rut = [""]
+rutina_print.abrir_para_imprimir = c_guardados_rut.append
+rutina_print.pedir_guardar_pdf = (
+    lambda prefijo, nombre, parent=None: c_elegida_rut[0])
+def c_guardar_opciones(menu, etiqueta):
+    """Elige una por una las opciones de un menú de GUARDAR PDF (como al
+    elegirlas con el ratón) y devuelve lo que trae cada PDF guardado."""
+    resultados = {}
+    for opcion, modo in enumerate(("tabla", "descripcion", "todo")):
+        pdf = TMP / f"humo_rutina_guardada_{etiqueta}_{modo}.pdf"
+        if pdf.exists():
+            pdf.unlink()
+        c_elegida_rut[0] = str(pdf)
+        c_guardados_rut.clear()
+        AVISOS.clear()
+        menu.invoke(opcion)
+        app.update()
+        texto = ""
+        dibujos = 0
+        if pdf.is_file():
+            for pagina in PdfReader(str(pdf)).pages:
+                texto += " " + pagina.extract_text() + " "
+                if pagina.get_contents() is not None:
+                    # solo los trazos de imagen («/Nombre Do»): contar " Do" a
+                    # secas también cuenta el texto de una descripción que
+                    # traiga esas letras (p. ej. «…inferior; Dominadas…»)
+                    dibujos += len(re.findall(
+                        rb"/\S+\s+Do\b", pagina.get_contents().get_data()))
+        texto = " ".join(texto.split())
+        resultados[modo] = {
+            "guardado": pdf.is_file(),
+            "abierto": list(c_guardados_rut) == [str(pdf)],
+            "avisos": len(AVISOS),
+            "plan": "PLAN SEMANAL" in texto,
+            "lunes": "LUNES" in texto,
+            "miercoles": "MIÉRCOLES" in texto,
+            "dibujos": dibujos,   # ilustraciones de ejercicios + el membrete
+        }
+    return resultados
+
+
+c_resultados_rut = {}
+c_resultados_sem = {}
+try:
+    c_resultados_rut = c_guardar_opciones(c_rt.menu_guardar_rutina, "rutina")
+    # la semana del paciente, cargada en la tabla de la rutina semanal
+    c_rt._sem_cargar_paciente()
+    app.update()
+    c_resultados_sem = c_guardar_opciones(c_rt.menu_sem_guardar, "semanal")
+finally:
+    rutina_print.abrir_para_imprimir = c_abrir_rut
+    rutina_print.pedir_guardar_pdf = c_pedir_guardar_rut
+
+c_base_rut = c_resultados_rut["tabla"]["dibujos"]   # lo que pinta el membrete
+chequear_cierre(
+    "16a. GUARDAR PDF de la rutina ofrece las tres opciones: tabla semanal, "
+    "descripciones o ambas",
+    [c_rt.menu_guardar_rutina.entrycget(i, "label") for i in range(3)]
+    == ["Tabla semanal", "Descripciones de ejercicios",
+        "Tabla + descripciones (todo)"],
+    [c_rt.menu_guardar_rutina.entrycget(i, "label") for i in range(3)])
+chequear_cierre(
+    "16b. ...«Tabla semanal» guarda el plan y las tablas de los días, sin descripciones",
+    c_resultados_rut["tabla"]["guardado"] and c_resultados_rut["tabla"]["abierto"]
+    and c_resultados_rut["tabla"]["avisos"] == 0
+    and c_resultados_rut["tabla"]["plan"]
+    and c_resultados_rut["tabla"]["lunes"] and c_resultados_rut["tabla"]["miercoles"]
+    and c_resultados_rut["tabla"]["dibujos"] == c_base_rut,
+    f"{c_resultados_rut['tabla']}")
+chequear_cierre(
+    "16c. ...«Descripciones de ejercicios» guarda solo las descripciones, "
+    "y el ejercicio repetido dos días una sola vez",
+    c_resultados_rut["descripcion"]["guardado"]
+    and c_resultados_rut["descripcion"]["abierto"]
+    and c_resultados_rut["descripcion"]["avisos"] == 0
+    and not c_resultados_rut["descripcion"]["plan"]
+    and c_resultados_rut["descripcion"]["lunes"]
+    and not c_resultados_rut["descripcion"]["miercoles"]
+    and c_resultados_rut["descripcion"]["dibujos"] == c_base_rut + 1,
+    f"{c_resultados_rut['descripcion']}")
+chequear_cierre(
+    "16d. ...«Tabla + descripciones (todo)» guarda ambas cosas",
+    c_resultados_rut["todo"]["guardado"] and c_resultados_rut["todo"]["abierto"]
+    and c_resultados_rut["todo"]["avisos"] == 0
+    and c_resultados_rut["todo"]["plan"]
+    and c_resultados_rut["todo"]["lunes"] and c_resultados_rut["todo"]["miercoles"]
+    and c_resultados_rut["todo"]["dibujos"] == c_base_rut + 1,
+    f"{c_resultados_rut['todo']}")
+# lo mismo en la rutina semanal
+chequear_cierre(
+    "16e. El menú de GUARDAR PDF de la rutina semanal ofrece las mismas "
+    "tres opciones",
+    [c_rt.menu_sem_guardar.entrycget(i, "label") for i in range(3)]
+    == ["Tabla semanal", "Descripciones de ejercicios",
+        "Tabla + descripciones (todo)"],
+    [c_rt.menu_sem_guardar.entrycget(i, "label") for i in range(3)])
+chequear_cierre(
+    "16f. Rutina semanal: «Tabla semanal» guarda el plan y las tablas de "
+    "los días, sin descripciones",
+    c_resultados_sem["tabla"]["guardado"] and c_resultados_sem["tabla"]["abierto"]
+    and c_resultados_sem["tabla"]["avisos"] == 0
+    and c_resultados_sem["tabla"]["plan"]
+    and c_resultados_sem["tabla"]["lunes"] and c_resultados_sem["tabla"]["miercoles"]
+    and c_resultados_sem["tabla"]["dibujos"] == c_base_rut,
+    f"{c_resultados_sem['tabla']}")
+chequear_cierre(
+    "16g. Rutina semanal: «Descripciones de ejercicios» guarda solo las "
+    "descripciones, y el ejercicio repetido dos días una sola vez",
+    c_resultados_sem["descripcion"]["guardado"]
+    and c_resultados_sem["descripcion"]["abierto"]
+    and c_resultados_sem["descripcion"]["avisos"] == 0
+    and not c_resultados_sem["descripcion"]["plan"]
+    and c_resultados_sem["descripcion"]["lunes"]
+    and not c_resultados_sem["descripcion"]["miercoles"]
+    and c_resultados_sem["descripcion"]["dibujos"] == c_base_rut + 1,
+    f"{c_resultados_sem['descripcion']}")
+chequear_cierre(
+    "16h. Rutina semanal: «Tabla + descripciones (todo)» guarda ambas cosas",
+    c_resultados_sem["todo"]["guardado"] and c_resultados_sem["todo"]["abierto"]
+    and c_resultados_sem["todo"]["avisos"] == 0
+    and c_resultados_sem["todo"]["plan"]
+    and c_resultados_sem["todo"]["lunes"] and c_resultados_sem["todo"]["miercoles"]
+    and c_resultados_sem["todo"]["dibujos"] == c_base_rut + 1,
+    f"{c_resultados_sem['todo']}")
+
+# ---------------------------------------------------------------- 17) GUARDAR PDF del estiramiento
+# (pedido del autor: «revisa si guardar pdf en estiramiento guarda los
+# ejercicios seleccionados»): el botón GUARDAR PDF de la pestaña
+# Estiramiento guarda, donde elija el usuario, un PDF con SOLO los
+# estiramientos de la tabla del paciente —en su orden, con el momento y la
+# duración elegidos— y ninguno más del catálogo. Sin paciente o sin
+# selección solo avisa, y cancelar el diálogo no guarda nada.
+import estiramientos_print  # noqa: E402
+
+c_sub_est = c_rt.notebook_rut.nametowidget(c_rt.notebook_rut.tabs()[2])
+c_botones_est = {}
+
+
+def _c_botones_est(widget):
+    for hijo in widget.winfo_children():
+        if isinstance(hijo, (tk.Button, ttk.Button)):
+            c_botones_est[str(hijo.cget("text"))] = hijo
+        _c_botones_est(hijo)
+
+
+def c_anadir_est(numero, momento, duracion):
+    """Como el usuario: elige el estiramiento en la lista, el momento y la
+    duración y pulsa + AÑADIR ESTIRAMIENTO."""
+    idx = next(i for i, f in enumerate(c_rt.est_catalogo)
+               if int(f["numero"]) == numero)
+    c_rt.est_combo.current(idx)
+    c_rt._al_seleccionar_est()
+    c_rt.est_momento_var.set(momento)
+    c_rt.est_duracion_var.set(duracion)
+    AVISOS.clear()
+    c_botones_est["+ AÑADIR ESTIRAMIENTO"].invoke()
+
+
+def c_filas_est():
+    """Renglones de la tabla de estiramientos del paciente."""
+    return [c_rt.est_tree.item(i, "values")
+            for i in c_rt.est_tree.get_children()]
+
+
+def c_leer_pdf_est(pdf):
+    """(resumen, detalle, dibujos) de un PDF de estiramientos: los textos
+    sin espacios (los nombres se parten en el renglón) y las imágenes que
+    pinta (ilustraciones + el logo del membrete)."""
+    paginas = PdfReader(str(pdf)).pages
+    texto = " ".join(" ".join(p.extract_text() for p in paginas).split())
+    i = texto.find("ESTIRAMIENTOS SELECCIONADOS")
+    j = texto.find("DETALLE Y FORMA DE REALIZACIÓN")
+    dibujos = 0
+    for pagina in paginas:
+        if pagina.get_contents() is not None:
+            dibujos += len(re.findall(
+                rb"/\S+\s+Do\b", pagina.get_contents().get_data()))
+    return "".join(texto[i:j].split()), "".join(texto[j:].split()), dibujos
+
+
+_c_botones_est(c_sub_est)
+database.delete_estiramientos_paciente(pid_a)
+database.delete_estiramientos_paciente(pid_b)
+c_rt.est_grupo_var.set("Todos")
+c_rt._cargar_catalogo_est()
+c_ficha_est = {int(f["numero"]): f for f in c_rt.est_catalogo}
+# los nombres tal como salen en el texto del PDF
+c_letras_est = ["".join(f["nombre"].split()) for f in c_rt.est_catalogo]
+c_num_est = {int(f["numero"]): n for f, n in zip(c_rt.est_catalogo, c_letras_est)}
+
+
+def c_en_resumen_est(resumen):
+    """Nombres del catálogo que salen en el resumen del PDF, en el orden en
+    que aparecen (la tabla del PDF va en el orden de la tabla del paciente)."""
+    return sorted((n for n in c_letras_est if n in resumen), key=resumen.index)
+
+chequear_cierre(
+    "17a. estiramiento: botones Quitar, Vaciar, IMPRIMIR, GUARDAR PDF y "
+    "+ AÑADIR, y la lista con el catálogo entero",
+    all(nombre in c_botones_est for nombre in (
+        "Quitar seleccionado", "Vaciar selección", "IMPRIMIR ESTIRAMIENTOS",
+        "GUARDAR PDF", "+ AÑADIR ESTIRAMIENTO"))
+    and len(c_rt.est_catalogo) == len(database.get_estiramientos()) > 5,
+    f"{list(c_botones_est)} {len(c_rt.est_catalogo)}")
+
+# el visor no se abre; el diálogo Guardar como devuelve la ruta que diga la
+# prueba (vacía = se cancela) y anota el nombre que sugirió
+c_abrir_est = estiramientos_print.abrir_para_imprimir
+c_abiertos_est = []
+c_ruta_est = [""]
+c_sugerido_est = []
+
+
+def c_dialogo_est(**kwargs):
+    c_sugerido_est.append(kwargs.get("initialfile"))
+    return c_ruta_est[0]
+
+
+def c_guardar_est():
+    """Pulsa el botón GUARDAR PDF de verdad: (avisos, nombres sugeridos,
+    rutas que se mandaron abrir)."""
+    c_abiertos_est.clear()
+    c_sugerido_est.clear()
+    AVISOS.clear()
+    estiramientos_print.abrir_para_imprimir = c_abiertos_est.append
+    try:
+        c_botones_est["GUARDAR PDF"].invoke()
+        app.update()
+    finally:
+        estiramientos_print.abrir_para_imprimir = c_abrir_est
+    return ([args[1] for _n, args in AVISOS], list(c_sugerido_est),
+            list(c_abiertos_est))
+
+
+c_pdf_est = TMP / "humo_estiramientos_guardado.pdf"
+
+
+def c_borrar_pdf_est():
+    if c_pdf_est.exists():
+        c_pdf_est.unlink()
+
+
+c_dialogo_real_est = c_filedialog.asksaveasfilename
+c_filedialog.asksaveasfilename = c_dialogo_est
+try:
+    # sin paciente: GUARDAR PDF solo avisa
+    c_rt._paciente_actual = lambda: None
+    try:
+        c_borrar_pdf_est()
+        c_ruta_est[0] = str(c_pdf_est)
+        c_avisos_est, c_sugeridos_est, c_abiertos_17 = c_guardar_est()
+    finally:
+        del c_rt._paciente_actual
+    c_quedo_est = c_pdf_est.exists()
+    chequear_cierre(
+        "17b. estiramiento: sin paciente, GUARDAR PDF solo avisa (no abre "
+        "el diálogo ni guarda nada)",
+        c_avisos_est == ["Selecciona un paciente antes de imprimir."]
+        and c_sugeridos_est == [] and c_abiertos_17 == [] and not c_quedo_est,
+        f"{c_avisos_est} {c_sugeridos_est} {c_abiertos_17} {c_quedo_est}")
+
+    # con paciente y sin selección: solo avisa
+    app._asignar_paciente_activo(pac_b, "seguimiento")
+    app.update()
+    c_borrar_pdf_est()
+    c_ruta_est[0] = str(c_pdf_est)
+    c_avisos_est, c_sugeridos_est, c_abiertos_17 = c_guardar_est()
+    c_quedo_est = c_pdf_est.exists()
+    chequear_cierre(
+        "17c. estiramiento: con el paciente sin selección, GUARDAR PDF solo "
+        "avisa (no abre el diálogo ni guarda nada)",
+        c_filas_est() == []
+        and c_avisos_est == ["No hay estiramientos seleccionados para imprimir."]
+        and c_sugeridos_est == [] and c_abiertos_17 == [] and not c_quedo_est,
+        f"{c_filas_est()} {c_avisos_est} {c_sugeridos_est} {c_abiertos_17}")
+
+    # Ana elige tres (11, 2 y 5, en ese orden) por el camino real
+    app._asignar_paciente_activo(pac_a, "seguimiento")
+    app.update()
+    c_elige_a = [(11, 1, 4), (2, 6, 0), (5, 0, 3)]   # (número, momento, duración)
+    for c_num, c_m, c_d in c_elige_a:
+        c_anadir_est(c_num, rutinas_tab.MOMENTOS[c_m], rutinas_tab.DURACIONES[c_d])
+    c_nombres_a = [c_num_est[n] for n, _m, _d in c_elige_a]
+    chequear_cierre(
+        "17d. estiramiento: lo añadido va a la tabla del paciente, en orden, "
+        "con su momento y su duración",
+        [(fila[0], fila[2], fila[3]) for fila in c_filas_est()]
+        == [(c_ficha_est[n]["nombre"], rutinas_tab.MOMENTOS[m], rutinas_tab.DURACIONES[d])
+            for n, m, d in c_elige_a]
+        and c_rt.est_lbl_total.cget("text") == "3 estiramientos"
+        and len(database.get_estiramientos_paciente(pid_a)) == 3,
+        f"{c_filas_est()}")
+
+    c_borrar_pdf_est()
+    c_ruta_est[0] = str(c_pdf_est)
+    c_avisos_est, c_sugeridos_est, c_abiertos_17 = c_guardar_est()
+    c_resumen_est, c_detalle_est, c_dibujos_est = c_leer_pdf_est(c_pdf_est)
+    chequear_cierre(
+        "17e. estiramiento: GUARDAR PDF guarda, donde elija el usuario, un "
+        "PDF que trae SOLO los estiramientos seleccionados (resumen y "
+        "detalle de cada uno, con su momento, su duración y su ilustración)",
+        c_pdf_est.is_file() and c_pdf_est.stat().st_size > 10000
+        and c_abiertos_17 == [str(c_pdf_est)] and c_avisos_est == []
+        and c_sugeridos_est
+        == [estiramientos_print.nombre_pdf("Estiramientos", pac_a["nombre"])]
+        and c_sugeridos_est[0].startswith("Estiramientos_Ana")
+        and c_sugeridos_est[0].endswith(".pdf")
+        # en el resumen salen esos tres, en el orden de la tabla, y ningún otro
+        and c_en_resumen_est(c_resumen_est) == c_nombres_a
+        # en el detalle cada uno sale una vez y ninguno más del catálogo
+        and [c_detalle_est.count(n) for n in c_letras_est]
+        == [1 if n in c_nombres_a else 0 for n in c_letras_est]
+        and all("".join(rutinas_tab.MOMENTOS[m].split()) in c_resumen_est
+                and "".join(rutinas_tab.DURACIONES[d].split()) in c_resumen_est
+                for _n, m, d in c_elige_a)
+        # el membrete pinta lo mismo que en la rutina (c_base_rut, bloque 16)
+        and c_dibujos_est == c_base_rut + 3,
+        f"{c_avisos_est} {c_sugeridos_est} {c_abiertos_17} {c_dibujos_est} "
+        f"{c_en_resumen_est(c_resumen_est)} "
+        f"{[(i, c_detalle_est.count(x)) for i, x in enumerate(c_letras_est, 1) if c_detalle_est.count(x)]}")
+
+    # cancelar el diálogo: no se guarda nada nuevo ni se abre nada
+    c_antes_est = sorted(p.name for p in TMP.iterdir())
+    c_ruta_est[0] = ""
+    c_avisos_est, _c_sug, c_abiertos_17 = c_guardar_est()
+    chequear_cierre(
+        "17f. estiramiento: ...y cancelar el diálogo Guardar como no guarda "
+        "nada ni abre nada",
+        c_abiertos_17 == [] and c_avisos_est == []
+        and sorted(p.name for p in TMP.iterdir()) == c_antes_est,
+        f"{c_abiertos_17} {c_avisos_est}")
+
+    # se quita uno de la tabla y el PDF ya no lo trae
+    c_rt.est_tree.selection_set(c_rt.est_tree.get_children()[0])
+    c_botones_est["Quitar seleccionado"].invoke()
+    c_borrar_pdf_est()
+    c_ruta_est[0] = str(c_pdf_est)
+    c_avisos_est, _c_sug, c_abiertos_17 = c_guardar_est()
+    c_resumen_est, c_detalle_est, c_dibujos_est = c_leer_pdf_est(c_pdf_est)
+    chequear_cierre(
+        "17g. estiramiento: tras Quitar uno de la tabla, el PDF ya no lo trae",
+        len(c_filas_est()) == 2
+        and c_en_resumen_est(c_resumen_est) == c_nombres_a[1:]
+        and [c_detalle_est.count(n) for n in c_letras_est]
+        == [1 if n in c_nombres_a[1:] else 0 for n in c_letras_est]
+        and c_dibujos_est == c_base_rut + 2
+        and c_abiertos_17 == [str(c_pdf_est)] and c_avisos_est == [],
+        f"{c_filas_est()} {c_en_resumen_est(c_resumen_est)} "
+        f"{c_dibujos_est} {c_avisos_est}")
+
+    # cada paciente guarda lo suyo
+    app._asignar_paciente_activo(pac_b, "seguimiento")
+    app.update()
+    c_anadir_est(17, rutinas_tab.MOMENTOS[6], rutinas_tab.DURACIONES[2])
+    c_borrar_pdf_est()
+    c_ruta_est[0] = str(c_pdf_est)
+    c_avisos_est, c_sugeridos_est, c_abiertos_17 = c_guardar_est()
+    c_resumen_est, c_detalle_est, c_dibujos_est = c_leer_pdf_est(c_pdf_est)
+    chequear_cierre(
+        "17h. estiramiento: cada paciente guarda lo suyo —el PDF de Beto "
+        "trae solo su selección y ninguno de Ana",
+        [fila[0] for fila in c_filas_est()] == [c_ficha_est[17]["nombre"]]
+        and c_en_resumen_est(c_resumen_est) == [c_num_est[17]]
+        and [c_detalle_est.count(n) for n in c_letras_est]
+        == [1 if n == c_num_est[17] else 0 for n in c_letras_est]
+        and c_dibujos_est == c_base_rut + 1
+        and c_sugeridos_est[0].startswith("Estiramientos_Beto")
+        and c_abiertos_17 == [str(c_pdf_est)] and c_avisos_est == [],
+        f"{c_filas_est()} {c_sugeridos_est} "
+        f"{c_en_resumen_est(c_resumen_est)} {c_dibujos_est}")
+finally:
+    c_filedialog.asksaveasfilename = c_dialogo_real_est
+
+# IMPRIMIR ESTIRAMIENTOS: el mismo PDF, en la carpeta de reportes (que aquí
+# se dirige a la carpeta temporal de la prueba)
+c_ruta_temp_est = estiramientos_print.ruta_temporal_pdf
+c_pdf_imprimir_est = TMP / "humo_estiramientos_imprimir.pdf"
+try:
+    if c_pdf_imprimir_est.exists():
+        c_pdf_imprimir_est.unlink()
+    estiramientos_print.ruta_temporal_pdf = lambda nombre: str(c_pdf_imprimir_est)
+    c_abiertos_est.clear()
+    AVISOS.clear()
+    estiramientos_print.abrir_para_imprimir = c_abiertos_est.append
+    try:
+        c_botones_est["IMPRIMIR ESTIRAMIENTOS"].invoke()
+        app.update()
+    finally:
+        estiramientos_print.abrir_para_imprimir = c_abrir_est
+finally:
+    estiramientos_print.ruta_temporal_pdf = c_ruta_temp_est
+c_resumen_est, _c_det, c_dibujos_est = c_leer_pdf_est(c_pdf_imprimir_est)
+chequear_cierre(
+    "17i. estiramiento: IMPRIMIR ESTIRAMIENTOS genera el mismo PDF (solo lo "
+    "seleccionado) y lo manda a abrir",
+    c_pdf_imprimir_est.is_file() and c_pdf_imprimir_est.stat().st_size > 10000
+    and c_abiertos_est == [str(c_pdf_imprimir_est)] and AVISOS == []
+    and c_en_resumen_est(c_resumen_est) == [c_num_est[17]]
+    and c_dibujos_est == c_base_rut + 1,
+    f"{c_abiertos_est} {AVISOS} {c_dibujos_est}")
+
+# ---------------------------------------------------------------- 18) Etiquetas legibles
+# (pedido del autor: «arregla las etiquetas»): en la caja de datos del
+# paciente de TODOS los PDF las etiquetas (Nombre, Edad…) van en blanco
+# sobre la columna oscura —antes eran gris oscuro y no se leían—; el
+# renglón TOTAL de equivalentes va oscuro sobre su fondo claro —antes era
+# blanco—; y las etiquetas de las filas claras de antropometría siguen
+# oscuras, como deben.
+import antropometria_print  # noqa: E402
+import equivalentes_print  # noqa: E402
+import suplementos_print  # noqa: E402
+
+
+def c_color_de_texto(pdf, texto):
+    """Color de relleno (r, g, b) con que se imprime un texto en el PDF la
+    primera vez que sale; None si el texto no está."""
+    for pagina in PdfReader(str(pdf)).pages:
+        if pagina.get_contents() is None:
+            continue
+        datos = pagina.get_contents().get_data()
+        for hallazgo in re.finditer(
+                rb"\(" + re.escape(texto.encode()) + rb"\)\s*Tj", datos):
+            previos = re.findall(rb"([\d.]+) ([\d.]+) ([\d.]+) rg",
+                                 datos[:hallazgo.start()])
+            if previos:
+                return tuple(round(float(v), 3) for v in previos[-1])
+    return None
+
+
+def c_es_color(color, referencia):
+    return (color is not None
+            and all(abs(a - b) < 0.01 for a, b in zip(color, referencia)))
+
+
+c_blanco, c_gris = (1.0, 1.0, 1.0), (0.267, 0.267, 0.267)
+c_etiquetas = {}
+for c_pdf_nombre, c_pdf_etiqueta in (
+    ("rutina", TMP / "humo_rutina_guardada_rutina_todo.pdf"),   # bloque 16
+    ("calentamiento", c_pdf_calent),                            # bloque 10
+    ("estiramiento", c_pdf_imprimir_est),                       # bloque 17
+):
+    c_etiquetas[c_pdf_nombre] = (
+        c_color_de_texto(c_pdf_etiqueta, "Nombre:"),
+        c_color_de_texto(c_pdf_etiqueta, "Edad:"))
+chequear_cierre(
+    "18a. rutina, calentamiento y estiramiento: las etiquetas de la caja "
+    "de datos del paciente se imprimen en blanco (se leen sobre lo oscuro)",
+    all(c_es_color(a, c_blanco) and c_es_color(b, c_blanco)
+        for a, b in c_etiquetas.values()),
+    f"{c_etiquetas}")
+
+# los demás, con datos mínimos: la caja de datos sale siempre
+c_pdf_somato = TMP / "humo_etiquetas_somatotipo.pdf"
+c_pdf_compo = TMP / "humo_etiquetas_componentes.pdf"
+c_pdf_equiv = TMP / "humo_etiquetas_equivalentes.pdf"
+c_pdf_supl = TMP / "humo_etiquetas_suplementos.pdf"
+c_pdf_ante = TMP / "humo_etiquetas_antecedentes.pdf"
+antropometria_print.generar_pdf_somatotipo(str(c_pdf_somato), pac_a, {
+    "endo": 4.1, "meso": 5.2, "ecto": 2.3, "x": 1.2, "y": -0.5, "hwr": 1.52,
+    "rama": "central", "sum3": 62.0, "xc": 55.0, "cag": 30.4, "ccg": 35.1,
+    "clasificacion": "mesomorfo", "nivel_endo": "medio", "nivel_meso": "alto",
+    "nivel_ecto": "bajo",
+    "medidas": [("Peso corporal", "70.0"), ("Talla", "170.0")],
+})
+antropometria_print.generar_pdf_componentes(str(c_pdf_compo), pac_a, {
+    "piel": 4.9, "adiposa": 14.2, "muscular": 31.5, "osea": 9.8,
+    "residual": 9.6, "total": 70.0,
+})
+equivalentes_print.generar_pdf_equivalentes(str(c_pdf_equiv), pac_a, {})
+suplementos_print.generar_pdf_suplementos(str(c_pdf_supl), pac_a, [])
+antecedentes_print.generar_pdf_antecedentes(str(c_pdf_ante), pac_a, {})
+c_etiquetas = {}
+for c_pdf_etiqueta in (c_pdf_ante, c_pdf_somato, c_pdf_compo,
+                       c_pdf_equiv, c_pdf_supl):
+    c_etiquetas[c_pdf_etiqueta.stem] = (
+        c_color_de_texto(c_pdf_etiqueta, "Nombre:"),
+        c_color_de_texto(c_pdf_etiqueta, "Edad:"))
+chequear_cierre(
+    "18b. antecedentes, somatotipo, composición corporal, equivalentes y "
+    "suplementos: las etiquetas de la caja de datos se imprimen en blanco",
+    all(c_es_color(a, c_blanco) and c_es_color(b, c_blanco)
+        for a, b in c_etiquetas.values()),
+    f"{c_etiquetas}")
+c_color_total = c_color_de_texto(c_pdf_equiv, "TOTAL")
+chequear_cierre(
+    "18c. equivalentes: el renglón TOTAL se imprime en oscuro y se lee "
+    "sobre su fondo claro (antes era blanco y no se veía)",
+    c_color_total is not None and max(c_color_total) < 0.2,
+    f"{c_color_total}")
+c_color_medida = c_color_de_texto(c_pdf_somato, "Peso corporal")
+chequear_cierre(
+    "18d. antropometría: las etiquetas de las filas claras (medidas "
+    "registradas) siguen en gris oscuro",
+    c_es_color(c_color_medida, c_gris),
+    f"{c_color_medida}")
 
 
 # restaurar avisos y la pregunta real; cerrar la app

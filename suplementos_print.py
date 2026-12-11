@@ -85,6 +85,12 @@ def _estilos():
             "etiqueta", parent=base["Normal"], fontName="Helvetica-Bold",
             fontSize=9, leading=12, textColor=colors.HexColor("#444444"),
         ),
+        # la misma en blanco, para etiquetas sobre fondo oscuro (la columna
+        # gris de los datos del paciente): la oscura no se lee encima
+        "etiqueta_clara": ParagraphStyle(
+            "etiqueta_clara", parent=base["Normal"], fontName="Helvetica-Bold",
+            fontSize=9, leading=12, textColor=colors.white,
+        ),
         "centro": ParagraphStyle(
             "centro", parent=base["Normal"], fontName="Helvetica-Bold",
             fontSize=9, leading=12, textColor=colors.white, alignment=TA_CENTER,
@@ -152,7 +158,7 @@ def generar_pdf_suplementos(
     ]
     tabla_datos = Table(
         [
-            [Paragraph(f"{etiqueta}:", estilos["etiqueta"]),
+            [Paragraph(f"{etiqueta}:", estilos["etiqueta_clara"]),
              Paragraph(_escapar(valor), estilos["normal"])]
             for etiqueta, valor in datos
         ],

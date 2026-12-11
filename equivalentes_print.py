@@ -70,12 +70,22 @@ def _estilos():
             "etiqueta", parent=base["Normal"], fontName="Helvetica-Bold",
             fontSize=9, leading=12, textColor=colors.HexColor("#444444"),
         ),
+        # la misma en blanco, para etiquetas sobre fondo oscuro (la columna
+        # gris de los datos del paciente): la oscura no se lee encima
+        "etiqueta_clara": ParagraphStyle(
+            "etiqueta_clara", parent=base["Normal"], fontName="Helvetica-Bold",
+            fontSize=9, leading=12, textColor=colors.white,
+        ),
         "centro": ParagraphStyle(
             "centro", parent=base["Normal"], fontName="Helvetica-Bold",
             fontSize=8, leading=10, textColor=colors.white, alignment=TA_CENTER,
         ),
         "celda": ParagraphStyle(
             "celda", parent=base["Normal"], fontName="Helvetica",
+            fontSize=8, leading=10, textColor=NEGRO,
+        ),
+        "celda_bold": ParagraphStyle(
+            "celda_bold", parent=base["Normal"], fontName="Helvetica-Bold",
             fontSize=8, leading=10, textColor=NEGRO,
         ),
         "pie": ParagraphStyle(
@@ -118,7 +128,7 @@ def _tabla_paciente(estilos, paciente, momento):
     tabla = Table(
         [
             [
-                Paragraph(f"{etiqueta}:", estilos["etiqueta"]),
+                Paragraph(f"{etiqueta}:", estilos["etiqueta_clara"]),
                 Paragraph(_escapar(valor), estilos["normal"]),
             ]
             for etiqueta, valor in datos
@@ -174,16 +184,18 @@ def _cuadro_dietosintetico(estilos, plan):
         + gramos.get("proteina", 0)
         + gramos.get("grasa", 0)
     )
+    # el renglón del total va en negrita y con texto oscuro: el claro no
+    # se ve sobre su fondo gris claro
     filas.append(
         [
-            Paragraph("TOTAL", estilos["centro"]),
+            Paragraph("TOTAL", estilos["celda_bold"]),
             Paragraph(
                 f"{plan.get('pct_carb', 0) + plan.get('pct_prot', 0) + plan.get('pct_grasa', 0):g}",
-                estilos["celda"],
+                estilos["celda_bold"],
             ),
-            Paragraph(f"{plan.get('tee', 0):.1f}", estilos["celda"]),
-            Paragraph(f"{total_g:.1f}", estilos["celda"]),
-            Paragraph("-", estilos["celda"]),
+            Paragraph(f"{plan.get('tee', 0):.1f}", estilos["celda_bold"]),
+            Paragraph(f"{total_g:.1f}", estilos["celda_bold"]),
+            Paragraph("-", estilos["celda_bold"]),
         ]
     )
     tabla = Table(
