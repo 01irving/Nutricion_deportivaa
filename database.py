@@ -424,6 +424,25 @@ def init_db():
             """
         )
 
+        # Calentamiento elegido por el paciente (misma lógica que la
+        # selección de estiramientos); el catálogo vive en
+        # calentamiento_powerlifting.json
+        conn.execute(
+            """
+            CREATE TABLE IF NOT EXISTS calentamiento_seleccion (
+                id_seleccion INTEGER PRIMARY KEY AUTOINCREMENT,
+                paciente_id INTEGER REFERENCES pacientes(id),
+                num TEXT,
+                nombre TEXT,
+                zona TEXT,
+                equipo TEXT,
+                imagen TEXT,
+                duracion TEXT,
+                creado_en TEXT DEFAULT (datetime('now', 'localtime'))
+            )
+            """
+        )
+
         conn.execute(
             """
             CREATE TABLE IF NOT EXISTS rutinas_ejercicios (
@@ -1774,7 +1793,9 @@ def _asegurar_tabla_calentamiento(conn):
 
 
 def get_calentamiento_paciente(paciente_id):
-    """Orden y duración que el profesional fijó para el calentamiento del paciente."""
+    """MODELO VIEJO: orden y duración ajustados para el catálogo completo.
+    Solo se usa para convertir a un paciente a la selección (ver
+    migrar_calentamiento_paciente)."""
     with get_connection() as conn:
         _asegurar_tabla_calentamiento(conn)
         conn.row_factory = sqlite3.Row
@@ -1790,6 +1811,7 @@ def get_calentamiento_paciente(paciente_id):
 
 
 def guardar_calentamiento_item(paciente_id, num, orden, duracion):
+    """MODELO VIEJO: guarda un ajuste de la tabla calentamiento_paciente."""
     with get_connection() as conn:
         _asegurar_tabla_calentamiento(conn)
         conn.execute(
@@ -1799,6 +1821,119 @@ def guardar_calentamiento_item(paciente_id, num, orden, duracion):
             "orden = excluded.orden, duracion = excluded.duracion",
             (paciente_id, str(num), int(orden), duracion),
         )
+
+
+# ----------------------------------------------------------------------
+# Calentamiento: selección del paciente (como estiramientos_paciente)
+# ----------------------------------------------------------------------
+def _asegurar_tabla_calentamiento_seleccion(conn):
+    conn.execute(
+        "CREATE TABLE IF NOT EXISTS calentamiento_seleccion ("
+        "id_seleccion INTEGER PRIMARY KEY AUTOINCREMENT, "
+        "paciente_id INTEGER REFERENCES pacientes(id), "
+        "num TEXT, nombre TEXT, zona TEXT, equipo TEXT, imagen TEXT, "
+        "duracion TEXT, "
+        "creado_en TEXT DEFAULT (datetime('now', 'localtime')))"
+    )
+
+
+def insert_calentamiento_seleccion(data):
+    """Añade un ejercicio al calentamiento del paciente. `data` lleva
+    paciente_id, num, nombre, zona, equipo, imagen y duracion (los datos
+    del ejercicio se copian del catálogo, como en los estiramientos)."""
+    with get_connection() as conn:
+        _asegurar_tabla_calentamiento_seleccion(conn)
+        cur = conn.execute(
+            "INSERT INTO calentamiento_seleccion "
+            "(paciente_id, num, nombre, zona, equipo, imagen, duracion) "
+            "VALUES (:paciente_id, :num, :nombre, :zona, :equipo, :imagen, "
+            ":duracion)",
+            data,
+        )
+        return cur.lastrowid
+
+
+def get_calentamiento_seleccion(paciente_id):
+    """Ejercicios del calentamiento del paciente, en el orden en que se
+    añadieron."""
+    with get_connection() as conn:
+        _asegurar_tabla_calentamiento_seleccion(conn)
+        conn.row_factory = sqlite3.Row
+        filas = conn.execute(
+            "SELECT * FROM calentamiento_seleccion WHERE paciente_id = ? "
+            "ORDER BY id_seleccion",
+            (paciente_id,),
+        ).fetchall()
+    return [dict(f) for f in filas]
+
+
+def delete_calentamiento_seleccion(id_seleccion):
+    with get_connection() as conn:
+        _asegurar_tabla_calentamiento_seleccion(conn)
+        conn.execute(
+            "DELETE FROM calentamiento_seleccion WHERE id_seleccion = ?",
+            (id_seleccion,),
+        )
+
+
+def delete_calentamiento_seleccion_paciente(paciente_id):
+    with get_connection() as conn:
+        _asegurar_tabla_calentamiento_seleccion(conn)
+        conn.execute(
+            "DELETE FROM calentamiento_seleccion WHERE paciente_id = ?",
+            (paciente_id,),
+        )
+
+
+def migrar_calentamiento_paciente(paciente_id, catalogo):
+    """Convierte a la selección a un paciente que todavía solo tiene el
+    orden o la duración ajustados en la tabla vieja. Antes su calentamiento
+    impreso era el catálogo COMPLETO con esos ajustes: la selección queda
+    igual —todas las fichas de `catalogo`, en su orden efectivo y con su
+    duración— y los ajustes viejos se borran para no convertirlos dos veces
+    (si el paciente vacía su selección no vuelven a aparecer). Devuelve la
+    selección ya convertida, o [] si el paciente no tenía ajustes."""
+    with get_connection() as conn:
+        _asegurar_tabla_calentamiento(conn)
+        _asegurar_tabla_calentamiento_seleccion(conn)
+        filas = conn.execute(
+            "SELECT num, orden, duracion FROM calentamiento_paciente "
+            "WHERE paciente_id = ?",
+            (paciente_id,),
+        ).fetchall()
+        if not filas:
+            return []
+        ajustes = {str(f[0]): (f[1], f[2]) for f in filas}
+        plan = []
+        for ficha in catalogo:
+            num = str(ficha.get("num"))
+            if num in ajustes:
+                orden, duracion = ajustes[num]
+                plan.append((
+                    int(orden or 0), num,
+                    duracion or ficha.get("duracion", ""), ficha,
+                ))
+            else:
+                plan.append((
+                    int(ficha.get("orden", 0) or 0), num,
+                    ficha.get("duracion", ""), ficha,
+                ))
+        plan.sort(key=lambda p: (p[0], p[1]))
+        for _orden, num, duracion, ficha in plan:
+            conn.execute(
+                "INSERT INTO calentamiento_seleccion "
+                "(paciente_id, num, nombre, zona, equipo, imagen, duracion) "
+                "VALUES (?, ?, ?, ?, ?, ?, ?)",
+                (
+                    paciente_id, num, ficha.get("nombre"), ficha.get("zona"),
+                    ficha.get("equipo"), ficha.get("imagen"), duracion,
+                ),
+            )
+        conn.execute(
+            "DELETE FROM calentamiento_paciente WHERE paciente_id = ?",
+            (paciente_id,),
+        )
+    return get_calentamiento_seleccion(paciente_id)
 
 
 def contar_estiramientos():

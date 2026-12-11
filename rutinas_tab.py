@@ -57,6 +57,9 @@ DIAS_SEMANA = (
 # Opción del desplegable de Sesión que marca el día como descanso.
 OPCION_DESCANSO = "— Día de descanso —"
 
+# Duraciones que se pueden poner a un ejercicio del calentamiento
+CALENT_DURACIONES = ("30 s", "45 s", "60 s", "75 s", "90 s", "2 min", "3 min")
+
 # ----------------------------------------------------------------------
 # Plantillas de rutina semanal (patrón del combo "Menú:" de la pestaña
 # Menús). Los ejercicios son (grupo, num, marca) del catálogo de
@@ -618,6 +621,11 @@ def _normalizar(texto):
     return "".join(c for c in texto if unicodedata.category(c) != "Mn")
 
 
+def _calent_zona_etiqueta(zona):
+    """Nombre de la zona del calentamiento, igual que lo imprime el PDF."""
+    zona = str(zona or "").strip()
+    return calentamiento_print.ZONAS.get(zona, zona.capitalize())
+
 
 class RutinasTab:
     def __init__(self, app):
@@ -645,14 +653,10 @@ class RutinasTab:
         self.dia_actual = DIAS_SEMANA[0]
         self.dia_buttons = {}
         # cambios sin guardar (pregunta al cerrar la app): foto de la
-        # semana diseñada en las tablas y de los controles del
-        # calentamiento, y el paciente con el que se hicieron
+        # semana diseñada en las tablas y el paciente con el que se hizo
         self._sem_foto_estado = None
         self._sem_dueno = None
         self._sem_editor_commit = None
-        self._calent_foto = None
-        self._calent_dueno = None
-        self._calent_cargando = False
 
     def _abrir_1rm(self):
         """Calculadora de 1RM por ejercicio (ramas de árbol): con una
@@ -4466,10 +4470,9 @@ class RutinasTab:
     # ------------------------------------------------------------------
     def cambios_pendientes(self):
         """Lo de esta pestaña que no está guardado: la semana diseñada en
-        las tablas que no se aplicó al paciente, y el orden o la duración
-        del calentamiento escritos sin pulsar GUARDAR. El resto de la
-        pestaña (rutina diaria, estiramientos) se guarda en cada acción y
-        no deja nada pendiente."""
+        las tablas que no se aplicó al paciente. El resto de la pestaña
+        (rutina diaria, calentamiento, estiramientos) se guarda en cada
+        acción y no deja nada pendiente."""
         self._sem_confirmar_editor()
         pendientes = []
         if self._sem_hay_cambios():
@@ -4487,9 +4490,6 @@ class RutinasTab:
                 ),
                 puede=self._sem_puede_guardar,
             ))
-        calent = self._calent_pendiente()
-        if calent is not None:
-            pendientes.append(calent)
         return pendientes
 
     # --- la semana de las tablas -------------------------------------
@@ -4582,125 +4582,112 @@ class RutinasTab:
         except Exception:
             pass
 
-    # --- orden y duración del calentamiento --------------------------
-    def _calent_valores(self):
-        return (
-            self.calent_orden_var.get().strip(),
-            self.calent_dur_var.get().strip(),
-        )
-
-    def _calent_tomar_foto(self):
-        """Deja el orden y la duración de los controles como «sin
-        cambios»: al mostrar los de un ejercicio y al guardarlos."""
-        self._calent_foto = self._calent_valores()
-
-    def _calent_paciente(self):
-        if self._calent_dueno is not None:
-            return self._calent_dueno
-        return self._paciente_actual()
-
-    def _calent_al_escribir(self, *_evento):
-        """Cambió el orden o la duración escritos: son del paciente activo
-        en ese momento (si luego se cambia de paciente, no se le guardan
-        a otro)."""
-        if self._calent_cargando:
-            return
-        self._calent_dueno = self._paciente_actual()
-
-    def _calent_pendiente(self):
-        num = getattr(self, "calent_actual", None)
-        if not num or self._calent_foto is None:
-            return None
-        if self._calent_valores() == self._calent_foto:
-            return None
-        if cambios.motivo_sin_paciente(self, self._calent_paciente()):
-            return None   # sin paciente no hay dónde guardarlo
-        return cambios.Pendiente(
-            "Rutinas",
-            lambda: self._guardar_calent_cambios(self._calent_paciente()),
-            cambios.detalle_con_paciente(
-                self, "calentamiento: orden o duración sin guardar",
-                self._calent_paciente(),
-            ),
-            puede=lambda: cambios.motivo_sin_paciente(
-                self, self._calent_paciente()),
-        )
-
     def _crear_tab_calentamiento(self):
         marco = ttk.Frame(self.notebook_rut, style="Gym.TFrame")
         self.notebook_rut.add(marco, text="  Calentamiento  ")
 
         self.calent_items = self._cargar_catalogo_calentamiento()
-        self.calent_paciente = {}
-        self.calent_actual = None
-        self.calent_foto = None
-
-        self.lbl_calent = tk.Label(
-            marco,
-            text=f"Calentamiento dinámico · {len(self.calent_items)} fichas",
-            font=("Segoe UI", 10),
-            fg=GRIS_TEXTO,
-            bg=GRIS_OSCURO,
-        )
-        self.lbl_calent.pack(anchor="w", padx=10, pady=(8, 4))
+        self.calent_catalogo = []      # fichas que muestra la lista (la zona elegida)
+        self.calent_actual = None      # ficha del catálogo elegida
+        self.calent_seleccion = []     # ejercicios del paciente (su tabla)
 
         contenedor = ttk.Frame(marco, style="Gym.TFrame")
-        contenedor.pack(fill="both", expand=True, padx=10, pady=(0, 6))
+        contenedor.pack(fill="both", expand=True, padx=10, pady=(2, 6))
 
-        izq = ttk.Frame(contenedor, style="Gym.TFrame")
-        izq.pack(side="left", fill="both", padx=(0, 10))
-
-        # Empaquetar caja abajo antes del árbol para que GUARDAR,
-        # IMPRIMIR y GUARDAR PDF sigan visibles incluso a 880×600.
-        caja = ttk.LabelFrame(izq, text="Orden y duración", padding=6)
-        caja.pack(side="bottom", fill="x", pady=(6, 0))
-
-        self.calent_tree = ttk.Treeview(
-            izq, columns=("orden", "nombre", "dur"), show="headings",
-            height=13, style="Gym.Treeview",
-        )
-        self.calent_tree.heading("orden", text="#")
-        self.calent_tree.heading("nombre", text="Ejercicio")
-        self.calent_tree.heading("dur", text="Duración")
-        self.calent_tree.column("orden", width=36, anchor="center", stretch=False)
-        self.calent_tree.column("nombre", width=268, anchor="w")
-        self.calent_tree.column("dur", width=80, anchor="center", stretch=False)
-        self.calent_tree.pack(fill="both", expand=True)
-        self.calent_tree.bind("<<TreeviewSelect>>", self._al_seleccionar_calent)
-
+        # --- Filtros del catálogo ---
+        filtros = ttk.Frame(contenedor, style="Gym.TFrame")
         tk.Label(
-            caja, text="Orden:", font=("Segoe UI", 8), fg=GRIS_TEXTO, bg=GRIS_OSCURO
-        ).grid(row=0, column=0, sticky="w")
-        self.calent_orden_var = tk.StringVar()
-        self.calent_orden = tk.Spinbox(
-            caja, from_=1, to=40, width=4, textvariable=self.calent_orden_var,
-            bg=GRIS, fg=BLANCO, insertbackground=BLANCO, relief="flat",
-        )
-        self.calent_orden.grid(row=0, column=1, padx=(4, 14))
-
-        tk.Label(
-            caja, text="Duración:", font=("Segoe UI", 8), fg=GRIS_TEXTO, bg=GRIS_OSCURO
-        ).grid(row=0, column=2, sticky="w")
-        self.calent_dur_var = tk.StringVar()
-        # un cambio escrito en orden o duración es del paciente activo en
-        # ese momento (ver _calent_al_escribir)
-        self.calent_orden_var.trace_add("write", self._calent_al_escribir)
-        self.calent_dur_var.trace_add("write", self._calent_al_escribir)
-        self.calent_dur = ttk.Combobox(
-            caja, textvariable=self.calent_dur_var, width=8, state="readonly",
-            values=["30 s", "45 s", "60 s", "75 s", "90 s", "2 min", "3 min"],
+            filtros, text="Zona:", font=("Segoe UI", 8), fg=GRIS_TEXTO, bg=GRIS_OSCURO
+        ).pack(side="left")
+        self.calent_zona_var = tk.StringVar(value="Todos")
+        self.calent_zona_combo = ttk.Combobox(
+            filtros, textvariable=self.calent_zona_var, state="readonly", width=14,
             style="Gym.TCombobox",
         )
-        self.calent_dur.grid(row=0, column=3, padx=(4, 14))
+        self.calent_zona_combo.pack(side="left", padx=(6, 12))
+        self.calent_zona_combo.bind(
+            "<<ComboboxSelected>>", self._al_cambiar_zona_calent
+        )
 
-        fila_btns = ttk.Frame(caja, style="Gym.TFrame")
-        fila_btns.grid(row=1, column=0, columnspan=4, sticky="w", pady=(6, 0))
-        ttk.Button(
-            fila_btns, text="GUARDAR", command=self._guardar_calent
+        tk.Label(
+            filtros, text="Ejercicio:", font=("Segoe UI", 8), fg=GRIS_TEXTO,
+            bg=GRIS_OSCURO,
         ).pack(side="left")
+        self.calent_combo = ttk.Combobox(
+            filtros, state="readonly", style="Gym.TCombobox"
+        )
+        self.calent_combo.pack(side="left", fill="x", expand=True, padx=(6, 0))
+        self.calent_combo.bind("<<ComboboxSelected>>", self._al_seleccionar_calent)
+
+        # --- Vista previa del ejercicio del catálogo ---
+        superior = ttk.Frame(contenedor, style="Gym.TFrame")
+
+        panel_desc = ttk.LabelFrame(superior, text="Cómo realizarlo", padding=4)
+        panel_desc.pack(side="left", fill="both", expand=True, padx=(0, 6))
+        self.calent_desc = tk.Text(
+            panel_desc, width=40, height=8, wrap="word", bg=GRIS_OSCURO, fg=BLANCO,
+            relief="flat", padx=6, pady=4, font=("Segoe UI", 9), highlightthickness=0,
+        )
+        self.calent_desc.configure(state="disabled")
+        barra_desc = ttk.Scrollbar(
+            panel_desc, orient="vertical", command=self.calent_desc.yview
+        )
+        self.calent_desc.configure(yscrollcommand=barra_desc.set)
+        self.calent_desc.pack(side="left", fill="both", expand=True)
+        barra_desc.pack(side="right", fill="y")
+
+        panel_img = ttk.LabelFrame(superior, text="Ilustración", padding=4)
+        panel_img.pack(side="right", fill="both", expand=True)
+        self.calent_img = tk.Label(
+            panel_img, bg=GRIS_OSCURO, fg=GRIS_TEXTO, font=("Segoe UI", 9), text=""
+        )
+        self.calent_img.pack(expand=True, fill="both")
+
+        # --- Selección del paciente ---
+        marco_pac = ttk.LabelFrame(
+            contenedor, text="Calentamiento del paciente", padding=6
+        )
+        # Empaquetar acciones a la derecha antes de la tabla para que
+        # IMPRIMIR CALENTAMIENTO y GUARDAR PDF no se recorten a 880 px.
+        acciones = ttk.Frame(marco_pac, style="Gym.TFrame")
+        acciones.pack(side="right", fill="y", padx=(8, 0))
+
+        cols = ("orden", "nombre", "zona", "duracion")
+        self.calent_tree = ttk.Treeview(
+            marco_pac, columns=cols, show="headings", height=5,
+            selectmode="browse", style="Gym.Treeview",
+        )
+        for col, texto, ancho, alineacion in (
+            ("orden", "#", 36, "center"),
+            ("nombre", "Ejercicio", 240, "w"),
+            ("zona", "Zona", 110, "w"),
+            ("duracion", "Duración", 90, "center"),
+        ):
+            self.calent_tree.heading(col, text=texto, anchor=alineacion)
+            self.calent_tree.column(
+                col, width=ancho,
+                minwidth=120 if col == "nombre" else ancho,
+                anchor=alineacion, stretch=(col == "nombre"),
+            )
+        barra_pac = ttk.Scrollbar(marco_pac, orient="vertical", command=self.calent_tree.yview)
+        self.calent_tree.configure(yscrollcommand=barra_pac.set)
+        self.calent_tree.pack(side="left", fill="both", expand=True)
+        barra_pac.pack(side="left", fill="y")
         tk.Button(
-            fila_btns,
-            text="IMPRIMIR",
+            acciones, text="Quitar seleccionado", command=self._quitar_calent,
+            font=("Segoe UI", 8, "bold"), fg=BLANCO, bg=GRIS,
+            activebackground=NARANJA, activeforeground=BLANCO, relief="flat",
+            padx=8, pady=2, cursor="hand2",
+        ).pack(fill="x", pady=(0, 4))
+        tk.Button(
+            acciones, text="Vaciar selección", command=self._vaciar_calent,
+            font=("Segoe UI", 8, "bold"), fg=BLANCO, bg=GRIS,
+            activebackground=NARANJA, activeforeground=BLANCO, relief="flat",
+            padx=8, pady=2, cursor="hand2",
+        ).pack(fill="x")
+        tk.Button(
+            acciones,
+            text="IMPRIMIR CALENTAMIENTO",
             command=self._imprimir_calent,
             font=("Impact", 9),
             fg=NEGRO,
@@ -4708,12 +4695,12 @@ class RutinasTab:
             activebackground=NARANJA,
             activeforeground=BLANCO,
             relief="flat",
-            padx=9,
+            padx=8,
             pady=3,
             cursor="hand2",
-        ).pack(side="left", padx=(8, 0))
+        ).pack(fill="x", pady=(6, 0))
         tk.Button(
-            fila_btns,
+            acciones,
             text="GUARDAR PDF",
             command=lambda: self._imprimir_calent(guardar=True),
             font=("Impact", 9),
@@ -4722,37 +4709,43 @@ class RutinasTab:
             activebackground=NARANJA,
             activeforeground=BLANCO,
             relief="flat",
-            padx=9,
+            padx=8,
             pady=3,
             cursor="hand2",
-        ).pack(side="left", padx=(6, 0))
-
-        der = ttk.Frame(contenedor, style="Gym.TFrame")
-        der.pack(side="left", fill="both", expand=True)
-
-        self.calent_img = tk.Label(
-            der, text="Selecciona un ejercicio", bg=GRIS_OSCURO, fg=GRIS_TEXTO
+        ).pack(fill="x", pady=(4, 0))
+        self.calent_lbl_total = ttk.Label(
+            acciones, text="0 ejercicios", style="Estado.TLabel"
         )
-        self.calent_img.pack(fill="x")
+        self.calent_lbl_total.pack(anchor="w", pady=(8, 0))
 
-        marco_desc = ttk.Frame(der, style="Gym.TFrame")
-        marco_desc.pack(fill="both", expand=True, pady=(6, 0))
-        self.calent_desc = tk.Text(
-            marco_desc, height=10, wrap="word", bg=GRIS, fg=BLANCO, relief="flat",
-            padx=8, pady=6, font=("Segoe UI", 9),
+        # --- Alta ---
+        marco_alta = ttk.LabelFrame(
+            contenedor, text="Añadir a la selección del paciente", padding=6
         )
-        barra = ttk.Scrollbar(
-            marco_desc, orient="vertical", command=self.calent_desc.yview
-        )
-        self.calent_desc.configure(yscrollcommand=barra.set)
-        barra.pack(side="right", fill="y")
-        self.calent_desc.pack(side="left", fill="both", expand=True)
-        self.calent_desc.configure(state="disabled")
+        tk.Label(
+            marco_alta, text="Duración:", font=("Segoe UI", 8), fg=GRIS_TEXTO,
+            bg=GRIS_OSCURO,
+        ).pack(side="left")
+        self.calent_dur_var = tk.StringVar(value=CALENT_DURACIONES[0])
+        ttk.Combobox(
+            marco_alta, textvariable=self.calent_dur_var, values=CALENT_DURACIONES,
+            state="readonly", width=12, style="Gym.TCombobox",
+        ).pack(side="left", padx=(6, 12))
+        tk.Button(
+            marco_alta, text="+ AÑADIR CALENTAMIENTO", command=self._anadir_calent,
+            font=("Impact", 10), fg=NEGRO, bg=NEON, activebackground=NARANJA,
+            activeforeground=BLANCO, relief="flat", padx=12, pady=3, cursor="hand2",
+        ).pack(side="left")
 
-        self._render_calentamiento()
+        filtros.pack(fill="x", pady=(0, 6))
+        marco_pac.pack(side="bottom", fill="both", expand=True, pady=(6, 0))
+        marco_alta.pack(side="bottom", fill="x", pady=(6, 0))
+        superior.pack(fill="both", expand=True)
+
+        self._cargar_zonas_calent()
 
     # ------------------------------------------------------------------
-    # Calentamiento dinámico: catálogo, selección y orden del paciente
+    # Calentamiento: catálogo y selección del paciente
     # ------------------------------------------------------------------
     def _cargar_catalogo_calentamiento(self):
         ruta = os.path.join(base_dir(), "calentamiento_powerlifting.json")
@@ -4763,100 +4756,63 @@ class RutinasTab:
             return []
         return sorted(datos, key=lambda d: (int(d.get("orden", 0)), str(d.get("num", ""))))
 
-    def _cargar_calentamiento_paciente(self):
-        if not hasattr(self, "calent_tree"):
-            return
-        paciente_id = getattr(self, "paciente_id", None) or getattr(
-            self.app, "id_paciente_antro", None
-        )
-        if paciente_id is None:
-            self.calent_paciente = {}
+    def _cargar_zonas_calent(self):
+        """Filtro por zona con las zonas del catálogo, en el orden en que
+        aparecen."""
+        zonas = []
+        for ficha in getattr(self, "calent_items", []):
+            etiqueta = _calent_zona_etiqueta(ficha.get("zona"))
+            if etiqueta and etiqueta not in zonas:
+                zonas.append(etiqueta)
+        self.calent_zona_combo["values"] = ["Todos"] + zonas
+        self.calent_zona_combo.current(0)
+        self._cargar_catalogo_calent()
+
+    def _al_cambiar_zona_calent(self, event=None):
+        self._cargar_catalogo_calent()
+
+    def _cargar_catalogo_calent(self):
+        """Llena la lista de ejercicios con la zona elegida (o todos)."""
+        zona = self.calent_zona_var.get()
+        self.calent_catalogo = [
+            ficha for ficha in getattr(self, "calent_items", [])
+            if zona == "Todos" or _calent_zona_etiqueta(ficha.get("zona")) == zona
+        ]
+        opciones = []
+        for ficha in self.calent_catalogo:
+            num = str(ficha.get("num") or "")
+            prefijo = f"{int(num):02d}. " if num.isdigit() else ""
+            opciones.append(prefijo + (ficha.get("nombre") or ""))
+        self.calent_combo["values"] = opciones
+        if opciones:
+            self.calent_combo.current(0)
+            self._al_seleccionar_calent()
         else:
-            try:
-                self.calent_paciente = database.get_calentamiento_paciente(paciente_id) or {}
-            except Exception:
-                self.calent_paciente = {}
-        self._render_calentamiento()
-
-    def _ficha_calentamiento(self, num):
-        for ficha in getattr(self, "calent_items", []):
-            if str(ficha.get("num")) == str(num):
-                return ficha
-        return None
-
-    def _render_calentamiento(self):
-        if not hasattr(self, "calent_tree"):
-            return
-        seleccion = self.calent_tree.selection()
-        for item in self.calent_tree.get_children():
-            self.calent_tree.delete(item)
-
-        filas = []
-        for ficha in getattr(self, "calent_items", []):
-            num = str(ficha.get("num"))
-            ajuste = (getattr(self, "calent_paciente", {}) or {}).get(num, {})
-            orden = ajuste.get("orden", ficha.get("orden", 0))
-            duracion = ajuste.get("duracion", ficha.get("duracion", ""))
-            filas.append((int(orden), num, ficha.get("nombre", ""), duracion))
-        filas.sort(key=lambda f: (f[0], f[1]))
-
-        for orden, num, nombre, duracion in filas:
-            self.calent_tree.insert("", "end", iid=num, values=(orden, nombre, duracion))
-
-        if not seleccion:
-            hijos = self.calent_tree.get_children()
-            if hijos:
-                self.calent_tree.selection_set(hijos[0])
-                self.calent_tree.focus(hijos[0])
-                self._al_seleccionar_calent()
-            return
-
-        for num in seleccion:
-            if self.calent_tree.exists(num):
-                self.calent_tree.selection_set(num)
-                break
+            self.calent_combo.set("")
+            self.calent_actual = None
+            self._mostrar_calent({})
 
     def _al_seleccionar_calent(self, event=None):
-        seleccion = self.calent_tree.selection()
-        if not seleccion:
+        idx = self.calent_combo.current()
+        if idx < 0 or idx >= len(self.calent_catalogo):
             return
-        num = seleccion[0]
-        ficha = self._ficha_calentamiento(num)
-        if not ficha:
-            return
-        if (
-            num == getattr(self, "calent_actual", None)
-            and self._calent_foto is not None
-            and self._calent_valores() != self._calent_foto
-        ):
-            # No se cambió de ejercicio: la lista se volvió a pintar (al
-            # cambiar de paciente) y Tk repite la selección del mismo. Lo
-            # escrito sin GUARDAR se queda en los controles y sigue siendo
-            # de su dueño; recargar aquí los valores del paciente nuevo lo
-            # perdería sin avisar.
-            return
-        self.calent_actual = num
+        self.calent_actual = self.calent_catalogo[idx]
+        self._mostrar_calent(self.calent_actual)
 
-        ajuste = (getattr(self, "calent_paciente", {}) or {}).get(num, {})
-        # los controles muestran los valores guardados de este ejercicio:
-        # no son una edición del usuario (la foto se toma al terminar)
-        self._calent_cargando = True
-        try:
-            self.calent_orden_var.set(
-                str(ajuste.get("orden", ficha.get("orden", ""))))
-            self.calent_dur_var.set(
-                str(ajuste.get("duracion", ficha.get("duracion", ""))))
-        finally:
-            self._calent_cargando = False
-        self._calent_tomar_foto()
-
-        texto = f"{ficha.get('nombre', '')}\n\n{ficha.get('descripcion', '')}"
+    def _mostrar_calent(self, ficha):
+        """Muestra el ejercicio del catálogo elegido y deja seleccionada su
+        duración sugerida (se puede cambiar antes de añadirlo)."""
+        texto = ""
+        if ficha:
+            texto = f"{ficha.get('nombre', '')}\n\n{ficha.get('descripcion', '')}"
         self.calent_desc.configure(state="normal")
         self.calent_desc.delete("1.0", "end")
         self.calent_desc.insert("1.0", texto)
         self.calent_desc.configure(state="disabled")
-
         self._cargar_imagen_calent(ficha)
+        sugerida = str(ficha.get("duracion") or "").strip()
+        if sugerida in CALENT_DURACIONES:
+            self.calent_dur_var.set(sugerida)
 
     def _cargar_imagen_calent(self, ficha):
         if ImageTk is None:
@@ -4876,92 +4832,159 @@ class RutinasTab:
             return
         self.calent_img.configure(image=self.calent_foto, text="")
 
-    def _calent_orden_duracion(self):
-        """(orden, duración) de los controles, ya validados. Si falta algo
-        devuelve (None, motivo)."""
-        try:
-            orden = int(str(self.calent_orden_var.get()).strip())
-        except Exception:
-            return None, "El orden debe ser un número entero."
-        duracion = str(self.calent_dur_var.get()).strip()
-        if not duracion:
-            return None, "Elige una duración."
-        return (orden, duracion), ""
-
-    def _guardar_calent(self):
-        num = getattr(self, "calent_actual", None)
-        if not num:
-            messagebox.showinfo("Calentamiento", "Selecciona un ejercicio de la lista.")
-            return
-        valores, motivo = self._calent_orden_duracion()
-        if valores is None:
-            messagebox.showwarning("Calentamiento", motivo)
-            return
-        orden, duracion = valores
-
-        self.calent_paciente[num] = {"orden": orden, "duracion": duracion}
-        paciente_id = getattr(self, "paciente_id", None) or getattr(
-            self.app, "id_paciente_antro", None
-        )
-        if paciente_id is not None:
-            try:
-                database.guardar_calentamiento_item(paciente_id, num, orden, duracion)
-            except Exception as exc:
-                messagebox.showerror("Calentamiento", "No se pudo guardar:\n%s" % exc)
-                return
-        self._calent_tomar_foto()
-        self._calent_dueno = None
-        self._render_calentamiento()
-        self._mensaje("Calentamiento: orden %s, %s" % (orden, duracion))
-
-    def _guardar_calent_cambios(self, paciente_id):
-        """Guarda el orden y la duración escritos, sin avisos: lo que hace
-        GUARDAR en Calentamiento. Devuelve (True, texto) o (False, motivo)."""
+    def _anadir_calent(self):
+        """+ AÑADIR CALENTAMIENTO: guarda al momento en la selección del
+        paciente (igual que los estiramientos) y recarga la tabla."""
+        paciente_id = self._paciente_actual()
         if paciente_id is None:
-            return False, cambios.SIN_PACIENTE
-        num = getattr(self, "calent_actual", None)
-        if not num:
-            return False, "no hay un ejercicio de calentamiento elegido"
-        valores, motivo = self._calent_orden_duracion()
-        if valores is None:
-            return False, motivo
-        orden, duracion = valores
-        try:
-            database.guardar_calentamiento_item(
-                paciente_id, num, orden, duracion
+            messagebox.showwarning(
+                "Calentamiento", "Selecciona un paciente antes de añadir."
             )
-        except Exception as exc:
-            return False, f"No se pudo guardar:\n{exc}"
-        self.calent_paciente[num] = {"orden": orden, "duracion": duracion}
-        self._calent_tomar_foto()
-        self._calent_dueno = None
-        return True, f"Calentamiento: orden {orden}, {duracion}"
+            return
+        ficha = self.calent_actual
+        if not ficha:
+            messagebox.showwarning(
+                "Calentamiento", "Selecciona un ejercicio del catálogo."
+            )
+            return
+        num = str(ficha.get("num"))
+        if any(
+            str(registro.get("num")) == num
+            for registro in getattr(self, "calent_seleccion", [])
+        ):
+            messagebox.showwarning(
+                "Calentamiento",
+                "Ese ejercicio ya está en el calentamiento del paciente.",
+            )
+            return
+        try:
+            database.insert_calentamiento_seleccion(
+                {
+                    "paciente_id": paciente_id,
+                    "num": num,
+                    "nombre": ficha.get("nombre"),
+                    "zona": ficha.get("zona"),
+                    "equipo": ficha.get("equipo"),
+                    "imagen": ficha.get("imagen"),
+                    "duracion": self.calent_dur_var.get(),
+                }
+            )
+        except Exception as error:
+            messagebox.showerror(
+                "Calentamiento", f"No se pudo añadir el ejercicio:\n{error}"
+            )
+            return
+        self._cargar_calentamiento_paciente()
+        self._mensaje(f"Añadido: {ficha.get('nombre')}")
+
+    def _quitar_calent(self):
+        seleccion = self.calent_tree.selection()
+        if not seleccion:
+            messagebox.showwarning(
+                "Calentamiento", "Selecciona un ejercicio de la lista."
+            )
+            return
+        try:
+            database.delete_calentamiento_seleccion(int(seleccion[0]))
+        except Exception as error:
+            messagebox.showerror(
+                "Calentamiento", f"No se pudo quitar:\n{error}"
+            )
+            return
+        self._cargar_calentamiento_paciente()
+        self._mensaje("Ejercicio quitado del calentamiento.")
+
+    def _vaciar_calent(self):
+        paciente_id = self._paciente_actual()
+        if paciente_id is None or not getattr(self, "calent_seleccion", []):
+            return
+        if not messagebox.askyesno(
+            "Calentamiento",
+            "¿Vaciar todo el calentamiento de este paciente?",
+        ):
+            return
+        try:
+            database.delete_calentamiento_seleccion_paciente(paciente_id)
+        except Exception as error:
+            messagebox.showerror("Calentamiento", f"No se pudo vaciar:\n{error}")
+            return
+        self._cargar_calentamiento_paciente()
+        self._mensaje("Calentamiento del paciente vaciado.")
+
+    def _cargar_calentamiento_paciente(self):
+        """Trae la selección del paciente activo. Si todavía solo tiene el
+        orden o la duración del modelo viejo (catálogo completo con
+        ajustes), se convierten aquí, la primera vez que se abre."""
+        if not hasattr(self, "calent_tree"):
+            return
+        paciente_id = self._paciente_actual()
+        if paciente_id is None:
+            self.calent_seleccion = []
+        else:
+            try:
+                self.calent_seleccion = database.get_calentamiento_seleccion(paciente_id)
+                if not self.calent_seleccion:
+                    self.calent_seleccion = database.migrar_calentamiento_paciente(
+                        paciente_id, getattr(self, "calent_items", [])
+                    )
+            except Exception:
+                self.calent_seleccion = []
+        self._render_calentamiento()
+
+    def _ficha_calentamiento(self, num):
+        for ficha in getattr(self, "calent_items", []):
+            if str(ficha.get("num")) == str(num):
+                return ficha
+        return None
+
+    def _render_calentamiento(self):
+        for item in self.calent_tree.get_children():
+            self.calent_tree.delete(item)
+        for posicion, registro in enumerate(
+            getattr(self, "calent_seleccion", []), start=1
+        ):
+            self.calent_tree.insert(
+                "",
+                "end",
+                iid=str(registro.get("id_seleccion")),
+                values=(
+                    posicion,
+                    registro.get("nombre") or "-",
+                    _calent_zona_etiqueta(registro.get("zona")) or "-",
+                    registro.get("duracion") or "-",
+                ),
+            )
+        total = len(getattr(self, "calent_seleccion", []))
+        self.calent_lbl_total.configure(
+            text=f"{total} ejercicio" + ("" if total == 1 else "s")
+        )
 
     def _plan_calentamiento(self):
-        """Fichas del calentamiento en el orden fijado para el paciente."""
+        """Ejercicios del calentamiento del paciente —solo los de su tabla,
+        en su orden— con la ficha del catálogo (descripción e ilustración)."""
         plan = []
-        for ficha in getattr(self, "calent_items", []):
-            num = str(ficha.get("num"))
-            ajuste = (getattr(self, "calent_paciente", {}) or {}).get(num, {})
+        for posicion, registro in enumerate(
+            getattr(self, "calent_seleccion", []), start=1
+        ):
+            ficha = self._ficha_calentamiento(registro.get("num")) or {}
             plan.append(
                 {
-                    "num": num,
-                    "nombre": ficha.get("nombre", ""),
-                    "zona": ficha.get("zona", ""),
-                    "equipo": ficha.get("equipo", ""),
-                    "orden": int(ajuste.get("orden", ficha.get("orden", 0)) or 0),
-                    "duracion": ajuste.get("duracion", ficha.get("duracion", "")),
-                    "imagen": ficha.get("imagen", ""),
+                    "num": str(registro.get("num")),
+                    "nombre": registro.get("nombre") or ficha.get("nombre", ""),
+                    "zona": registro.get("zona") or ficha.get("zona", ""),
+                    "equipo": registro.get("equipo") or ficha.get("equipo", ""),
+                    "orden": posicion,
+                    "duracion": registro.get("duracion") or ficha.get("duracion", ""),
+                    "imagen": registro.get("imagen") or ficha.get("imagen", ""),
                     "descripcion": ficha.get("descripcion", ""),
                 }
             )
-        plan.sort(key=lambda f: (f["orden"], f["num"]))
         return plan
 
     def _imprimir_calent(self, guardar=False):
-        """Genera el PDF del calentamiento y lo abre para impresión. Con
-        guardar=True (botón GUARDAR PDF) se escribe donde elija el
-        usuario."""
+        """Genera el PDF del calentamiento —solo los ejercicios de la tabla
+        del paciente— y lo abre para impresión. Con guardar=True (botón
+        GUARDAR PDF) se escribe donde elija el usuario."""
         paciente_id = self._paciente_actual()
         if paciente_id is None:
             messagebox.showwarning(
@@ -4971,7 +4994,8 @@ class RutinasTab:
         plan = self._plan_calentamiento()
         if not plan:
             messagebox.showwarning(
-                "Calentamiento", "No hay ejercicios de calentamiento para imprimir."
+                "Calentamiento",
+                "No hay ejercicios de calentamiento seleccionados para imprimir.",
             )
             return
 

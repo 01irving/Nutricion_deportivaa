@@ -41,6 +41,20 @@ según si son para fuerza, hipertrofia o resistencia»):
     luego «arma la semana 4ta normal si selecciono descarga aplicas la
     descarga»): las 4 semanas se arman SIEMPRE — la 4.ª sale normal
     (continúa la rampa) y la casilla la convierte en descarga.
+Y lo nuevo (10 dic): el calentamiento con SELECCIÓN del paciente, con la
+lógica de estiramientos (pedido del autor: «permite seleccionar los
+ejercicios de la rutina de calentamiento y los colocas en una tabla
+propios del paciente los cuales son los que se guardan y se imprimen
+como en la logica de estiramiento»):
+  - filtro de zona y lista del catálogo, tabla del paciente (#, Ejercicio,
+    Zona, Duración) con Quitar, Vaciar, IMPRIMIR, GUARDAR PDF y
+    + AÑADIR; se guarda en cada acción y no deja nada pendiente al cerrar
+    (salió el GUARDAR y la caja de orden del modelo viejo);
+  - el orden es el de añadido, un ejercicio no entra dos veces y cada
+    paciente tiene su tabla; solo lo seleccionado va al plan y al PDF, y
+    con la tabla vacía IMPRIMIR avisa;
+  - quien ya tenía orden o duración ajustados conserva su rutina completa
+    al convertirse a la selección, y tras vaciar no se vuelve a convertir.
 Y lo nuevo (8 dic): la pregunta al cerrar con cambios sin guardar
 (pedido del autor: «cuando intente cerrar el programa verifica si hubo
 algún cambio y pregunta si quieres guardar los cambios; si dice sí
@@ -53,8 +67,7 @@ permite guardar, si dice no no guardes los cambios realizados»):
     (nunca un registro sin paciente);
   - un paciente nuevo guarda primero y lo demás queda bajo él;
   - lo escrito es del paciente que estaba activo: se le guarda a él
-    aunque después se cambie de paciente (impedancia, ISAK, semana
-    y calentamiento);
+    aunque después se cambie de paciente (impedancia, ISAK y semana);
   - falsos positivos: buscar un paciente por el nombre, cambiar de
     paciente, recorrer pestañas, días y ranuras, TOMAR DE FÓRMULAS,
     GUARDAR/LIMPIAR... no cuentan como cambios;
@@ -2841,63 +2854,307 @@ app.update()
 c_rt._sem_cargar_paciente()
 
 # ---------------------------------------------------------------- 10) calentamiento
-num = c_rt.calent_actual
-c_rt.calent_orden_var.set("27")
-p = app._cambios_pendientes()
-chequear_cierre("10a. orden del calentamiento cambiado sin GUARDAR: pregunta",
-         len(p) == 1 and p[0].seccion == "Rutinas"
-         and "calentamiento" in p[0].detalle, f"{p}")
-RESPUESTAS.append("guardar")
-c_cerrar()
-ajuste = database.get_calentamiento_paciente(pid_a)
-chequear_cierre("10b. SÍ guarda el orden del calentamiento",
-         ajuste.get(num, {}).get("orden") == 27, f"{ajuste}")
-p = app._cambios_pendientes()
-chequear_cierre("10c. tras guardar, el calentamiento queda sin cambios",
-         p == [], f"{p}")
-otro = [n for n in c_rt.calent_tree.get_children() if n != num][0]
-c_rt.calent_tree.selection_set(otro)
-c_rt.calent_tree.focus(otro)
-c_rt._al_seleccionar_calent()
-p = app._cambios_pendientes()
-chequear_cierre("10d. elegir otro ejercicio del calentamiento (otros valores en "
-         "los controles) no es un cambio", p == [], f"{p}")
+# La selección del paciente con la lógica de estiramientos (pedido del
+# autor: «permite seleccionar los ejercicios de la rutina de calentamiento
+# y los colocas en una tabla propios del paciente los cuales son los que
+# se guardan y se imprimen como en la logica de estiramiento»): se elige
+# del catálogo, va a la tabla del paciente y se guarda al momento —igual
+# que estiramientos, ya no deja nada pendiente al cerrar— y solo eso se
+# imprime.
+import calentamiento_print  # noqa: E402
 
-# escrito con Ana activa y cambio de paciente: se guarda bajo Ana
-c_rt.calent_tree.selection_set(num)
-c_rt.calent_tree.focus(num)
-c_rt._al_seleccionar_calent()
-c_rt.calent_orden_var.set("21")
-app._asignar_paciente_activo(pac_b, "seguimiento")   # cambia de paciente
-app.update()
-item = [x for x in app._cambios_pendientes()
-        if x.seccion == "Rutinas" and "calentamiento" in x.detalle]
-chequear_cierre("10e. orden escrito con Ana y cambio a Beto: la pregunta "
-         "nombra a Ana", len(item) == 1 and "Ana García" in item[0].detalle
-         and "Beto" not in item[0].detalle, f"{[x.detalle for x in item]}")
-RESPUESTAS.append("guardar")
-c_cerrar()
-ajuste_a = database.get_calentamiento_paciente(pid_a)
-ajuste_b = database.get_calentamiento_paciente(pid_b)
-chequear_cierre("10f. se guarda bajo Ana y no bajo Beto",
-         ajuste_a.get(num, {}).get("orden") == 21 and not ajuste_b,
-         f"{ajuste_a.get(num)} {ajuste_b}")
+c_sub_calent = c_rt.notebook_rut.nametowidget(c_rt.notebook_rut.tabs()[0])
+c_botones_calent = {}
 
-# lo mismo pero pulsando GUARDAR (no al cerrar): lo que hay en los
-# controles va al paciente ACTIVO —así lo decidió el autor—, aunque se
-# hubiera escrito con el otro
-c_rt.calent_orden_var.set("33")
-app._asignar_paciente_activo(pac_a, "seguimiento")   # cambia de paciente
+
+def _c_botones_calent(widget):
+    for hijo in widget.winfo_children():
+        if isinstance(hijo, (tk.Button, ttk.Button)):
+            c_botones_calent[str(hijo.cget("text"))] = hijo
+        _c_botones_calent(hijo)
+
+
+def c_elegir_calent(num):
+    """Elige en la lista del catálogo el ejercicio con ese número."""
+    idx = next(i for i, f in enumerate(c_rt.calent_catalogo)
+               if str(f["num"]) == str(num))
+    c_rt.calent_combo.current(idx)
+    c_rt._al_seleccionar_calent()
+
+
+def c_filas_calent():
+    """Renglones de la tabla del calentamiento del paciente."""
+    return [c_rt.calent_tree.item(i, "values")
+            for i in c_rt.calent_tree.get_children()]
+
+
+_c_botones_calent(c_sub_calent)
+chequear_cierre(
+    "10a. calentamiento: filtro de zona, lista con el catálogo y la tabla "
+    "del paciente (#, Ejercicio, Zona, Duración)",
+    list(c_rt.calent_zona_combo["values"])
+    == ["Todos", "Movilidad", "Activación", "Activación neural"]
+    and len(c_rt.calent_combo["values"]) == len(c_rt.calent_items) == 11
+    and [c_rt.calent_tree.heading(c, "text")
+         for c in c_rt.calent_tree["columns"]]
+    == ["#", "Ejercicio", "Zona", "Duración"],
+    f"{list(c_rt.calent_zona_combo['values'])} {c_rt.calent_tree['columns']}")
+chequear_cierre(
+    "10b. calentamiento: botones Quitar, Vaciar, IMPRIMIR, GUARDAR PDF y "
+    "+ AÑADIR; sin el GUARDAR ni la caja de orden de antes",
+    all(nombre in c_botones_calent for nombre in (
+        "Quitar seleccionado", "Vaciar selección",
+        "IMPRIMIR CALENTAMIENTO", "GUARDAR PDF", "+ AÑADIR CALENTAMIENTO"))
+    and "GUARDAR" not in c_botones_calent
+    and not hasattr(c_rt, "calent_orden_var"),
+    f"{list(c_botones_calent)}")
+
+# el filtro de zona deja en la lista solo los de esa zona (en el catálogo
+# la zona está escrita con acento: «activación»)
+c_rt.calent_zona_var.set("Activación")
+c_rt._al_cambiar_zona_calent()
+chequear_cierre(
+    "10c. calentamiento: el filtro de zona deja en la lista solo los de esa zona",
+    [str(f["num"]) for f in c_rt.calent_catalogo]
+    == [str(f["num"]) for f in c_rt.calent_items
+        if str(f.get("zona")).lower().startswith("activaci")]
+    and 0 < len(c_rt.calent_catalogo) < len(c_rt.calent_items),
+    f"{c_rt.calent_combo['values']}")
+c_rt.calent_zona_var.set("Todos")
+c_rt._al_cambiar_zona_calent()
+
+# sin paciente: añadir e imprimir solo avisan
+c_rt._paciente_actual = lambda: None
+try:
+    AVISOS.clear()
+    c_rt._anadir_calent()
+    c_rt._imprimir_calent()
+    c_avisos_sin = [args[1] for _n, args in AVISOS]
+finally:
+    del c_rt._paciente_actual
+chequear_cierre(
+    "10d. calentamiento: sin paciente, añadir e imprimir solo avisan",
+    len(c_avisos_sin) == 2
+    and database.get_calentamiento_seleccion(pid_a) == [],
+    f"{c_avisos_sin}")
+
+# alta con Ana: primero el ÚLTIMO del catálogo y después el primero, para
+# ver que manda el orden en que se añaden y no el del catálogo
+c_pri = str(c_rt.calent_items[0]["num"])
+c_ult = str(c_rt.calent_items[-1]["num"])
+c_dur_ult = str(c_rt.calent_items[-1]["duracion"])
+c_ter = str(c_rt.calent_items[1]["num"])
+c_elegir_calent(c_ult)
+chequear_cierre(
+    "10e. calentamiento: al elegir un ejercicio queda seleccionada su "
+    "duración sugerida",
+    str(c_rt.calent_actual["num"]) == c_ult
+    and c_rt.calent_dur_var.get() == c_dur_ult,
+    f"{c_rt.calent_dur_var.get()}")
+c_rt._anadir_calent()
+c_elegir_calent(c_pri)
+c_rt.calent_dur_var.set("60 s")
+c_rt._anadir_calent()
+c_sel_a = database.get_calentamiento_seleccion(pid_a)
+chequear_cierre(
+    "10f. + AÑADIR guarda al momento bajo el paciente activo, en el orden "
+    "en que se añaden, y la tabla los muestra",
+    [(str(f["num"]), f["duracion"]) for f in c_sel_a]
+    == [(c_ult, c_dur_ult), (c_pri, "60 s")]
+    and [str(f["id_seleccion"]) for f in c_sel_a]
+    == list(c_rt.calent_tree.get_children())
+    and [fila[0] for fila in c_filas_calent()] == ["1", "2"]
+    and c_filas_calent()[0][1] == c_rt.calent_items[-1]["nombre"]
+    and c_filas_calent()[0][3] == c_dur_ult
+    and c_rt.calent_lbl_total.cget("text") == "2 ejercicios",
+    f"{[(f['num'], f['duracion']) for f in c_sel_a]} {c_filas_calent()}")
+
+AVISOS.clear()
+c_rt._anadir_calent()
+chequear_cierre(
+    "10g. un ejercicio no se añade dos veces",
+    len(AVISOS) == 1
+    and len(database.get_calentamiento_seleccion(pid_a)) == 2,
+    f"{[args[1] for _n, args in AVISOS]}")
+
+p, c = c_cerrar()
+chequear_cierre(
+    "10h. el calentamiento se guarda en cada acción (como estiramientos): "
+    "al cerrar no queda nada pendiente", p == [] and c == 1, f"{p} {c}")
+
+# cada paciente tiene su tabla
+app._asignar_paciente_activo(pac_b, "seguimiento")
 app.update()
-c_rt._guardar_calent()
-ajuste_a = database.get_calentamiento_paciente(pid_a)
-ajuste_b = database.get_calentamiento_paciente(pid_b)
-chequear_cierre("10g. ...y pulsando GUARDAR con el otro paciente activo "
-         "guarda bajo el ACTIVO (Ana) y no queda nada pendiente",
-         ajuste_a.get(num, {}).get("orden") == 33 and not ajuste_b
-         and not [x for x in app._cambios_pendientes()
-                  if "calentamiento" in x.detalle],
-         f"{ajuste_a.get(num)} {ajuste_b}")
+chequear_cierre(
+    "10i. cada paciente tiene su tabla: Beto empieza vacío",
+    c_filas_calent() == []
+    and c_rt.calent_lbl_total.cget("text") == "0 ejercicios",
+    f"{c_filas_calent()}")
+c_elegir_calent(c_ter)
+c_rt._anadir_calent()
+app._asignar_paciente_activo(pac_a, "seguimiento")
+app.update()
+chequear_cierre(
+    "10j. lo añadido con Beto queda bajo Beto y Ana conserva lo suyo",
+    [str(f["num"]) for f in database.get_calentamiento_seleccion(pid_b)]
+    == [c_ter]
+    and [(str(f["num"]), f["duracion"])
+         for f in database.get_calentamiento_seleccion(pid_a)]
+    == [(c_ult, c_dur_ult), (c_pri, "60 s")]
+    and [fila[1] for fila in c_filas_calent()]
+    == [c_rt.calent_items[-1]["nombre"], c_rt.calent_items[0]["nombre"]],
+    f"{c_filas_calent()}")
+
+# plan y PDF: solo lo seleccionado, en el orden de la tabla
+c_plan = c_rt._plan_calentamiento()
+chequear_cierre(
+    "10k. el plan trae solo lo seleccionado, en el orden de la tabla, con "
+    "la ficha del catálogo (descripción e ilustración)",
+    [(f["orden"], str(f["num"]), f["duracion"]) for f in c_plan]
+    == [(1, c_ult, c_dur_ult), (2, c_pri, "60 s")]
+    and all(f["descripcion"] and f["imagen"] for f in c_plan),
+    f"{[(f['orden'], f['num'], f['duracion']) for f in c_plan]}")
+
+c_abiertos_calent = []
+c_abrir_calent = calentamiento_print.abrir_para_imprimir
+c_ruta_calent = calentamiento_print.ruta_temporal_pdf
+c_pdf_calent = TMP / "humo_calentamiento.pdf"
+
+
+def c_imprimir_calent_capturado():
+    """IMPRIMIR con el visor interceptado: anota la ruta y no lo abre."""
+    c_abiertos_calent.clear()
+    calentamiento_print.abrir_para_imprimir = c_abiertos_calent.append
+    calentamiento_print.ruta_temporal_pdf = (
+        lambda nombre: str(c_pdf_calent))
+    AVISOS.clear()
+    try:
+        c_rt._imprimir_calent()
+    finally:
+        calentamiento_print.abrir_para_imprimir = c_abrir_calent
+        calentamiento_print.ruta_temporal_pdf = c_ruta_calent
+
+
+c_imprimir_calent_capturado()
+chequear_cierre(
+    "10l. IMPRIMIR genera el PDF del calentamiento y lo manda a abrir",
+    c_pdf_calent.is_file() and c_pdf_calent.stat().st_size > 10000
+    and c_abiertos_calent == [str(c_pdf_calent)] and AVISOS == [],
+    f"{c_abiertos_calent} {AVISOS}")
+
+# quitar: se borra y la tabla se renumera
+c_rt.calent_tree.selection_set(c_rt.calent_tree.get_children()[0])
+c_rt._quitar_calent()
+chequear_cierre(
+    "10m. Quitar seleccionado lo borra y la tabla se renumera",
+    [str(f["num"]) for f in database.get_calentamiento_seleccion(pid_a)]
+    == [c_pri]
+    and [fila[0] for fila in c_filas_calent()] == ["1"]
+    and c_rt.calent_lbl_total.cget("text") == "1 ejercicio",
+    f"{c_filas_calent()}")
+
+# vaciar: pregunta; con NO no se borra nada y con SÍ se vacía
+c_ask = messagebox.askyesno
+try:
+    messagebox.askyesno = lambda *a, **k: False
+    c_rt._vaciar_calent()
+    c_queda = len(database.get_calentamiento_seleccion(pid_a))
+    messagebox.askyesno = lambda *a, **k: True
+    c_rt._vaciar_calent()
+finally:
+    messagebox.askyesno = c_ask
+chequear_cierre(
+    "10n. Vaciar selección pregunta: con NO no se borra nada y con SÍ se vacía",
+    c_queda == 1 and database.get_calentamiento_seleccion(pid_a) == []
+    and c_filas_calent() == []
+    and c_rt.calent_lbl_total.cget("text") == "0 ejercicios",
+    f"{c_queda} {c_filas_calent()}")
+
+c_imprimir_calent_capturado()
+chequear_cierre(
+    "10o. con la tabla vacía IMPRIMIR avisa y no genera PDF",
+    len(AVISOS) == 1 and "seleccionados" in AVISOS[0][1][1]
+    and c_abiertos_calent == [],
+    f"{[args[1] for _n, args in AVISOS]} {c_abiertos_calent}")
+
+# conversión: quien ya tenía orden o duración ajustados (modelo viejo:
+# catálogo completo con ajustes) conserva su rutina completa
+pid_c = database.guardar_paciente({"nombre": "Carla Ruiz", "peso": "70"})
+database.guardar_calentamiento_item(pid_c, c_ult, 1, "30 s")
+database.guardar_calentamiento_item(pid_c, c_pri, 9, "60 s")
+app._asignar_paciente_activo(database.obtener_paciente(pid_c), "seguimiento")
+app.update()
+c_sel_c = database.get_calentamiento_seleccion(pid_c)
+c_orden_c = [str(f["num"]) for f in c_sel_c]
+c_dur_c = {str(f["num"]): f["duracion"] for f in c_sel_c}
+# el orden que imprimía el modelo viejo: el ajustado si lo había, si no el
+# del catálogo, y a igual orden gana el número menor
+c_ajuste_viejo_c = {c_ult: 1, c_pri: 9}
+c_orden_viejo_c = [
+    num for _orden, num in sorted(
+        (c_ajuste_viejo_c.get(str(f["num"]), int(f["orden"])), str(f["num"]))
+        for f in c_rt.calent_items
+    )
+]
+chequear_cierre(
+    "10p. quien ya tenía orden o duración ajustados conserva su rutina "
+    "completa al convertirse a la selección",
+    len(c_sel_c) == len(c_rt.calent_items) and c_orden_c == c_orden_viejo_c
+    and c_orden_c[0] == c_ult
+    and c_dur_c[c_ult] == "30 s" and c_dur_c[c_pri] == "60 s"
+    and all(c_dur_c[str(f["num"])] == f["duracion"]
+            for f in c_rt.calent_items
+            if str(f["num"]) not in (c_ult, c_pri))
+    and database.get_calentamiento_paciente(pid_c) == {},
+    f"{[(f['num'], f['duracion']) for f in c_sel_c]}")
+
+# ...y tras vaciar, los ajustes viejos no vuelven a convertirse
+try:
+    messagebox.askyesno = lambda *a, **k: True
+    c_rt._vaciar_calent()
+finally:
+    messagebox.askyesno = c_ask
+app._asignar_paciente_activo(pac_a, "seguimiento")
+app.update()
+app._asignar_paciente_activo(database.obtener_paciente(pid_c), "seguimiento")
+app.update()
+chequear_cierre(
+    "10q. tras vaciar la selección, los ajustes viejos no vuelven a convertirse",
+    database.get_calentamiento_seleccion(pid_c) == [] and c_filas_calent() == [],
+    f"{c_filas_calent()}")
+
+# ventana chica (900x600): los botones del calentamiento siguen visibles
+app._asignar_paciente_activo(pac_a, "seguimiento")
+app.update()
+c_pestana_antes = app.notebook.select()
+c_sub_antes = c_rt._subpestana_actual()
+c_rt.notebook_rut.select(0)
+app.notebook.select(c_rt.marco)
+app.geometry("900x600+40+40")
+app.update_idletasks()
+app.update()
+chequear_cierre(
+    "10r. calentamiento: con ventana de 900x600 los 5 botones SIGUEN "
+    "visibles y dentro de la ventana",
+    all(c_botones_calent[nombre].winfo_ismapped()
+        and c_botones_calent[nombre].winfo_height() >= 20
+        and c_botones_calent[nombre].winfo_rooty()
+        + c_botones_calent[nombre].winfo_height()
+        <= app.winfo_rooty() + app.winfo_height()
+        and c_botones_calent[nombre].winfo_rootx()
+        + c_botones_calent[nombre].winfo_width()
+        <= app.winfo_rootx() + app.winfo_width()
+        for nombre in c_botones_calent),
+    [(nombre, c_botones_calent[nombre].winfo_ismapped(),
+      c_botones_calent[nombre].winfo_rooty()
+      + c_botones_calent[nombre].winfo_height() - app.winfo_rooty(),
+      c_botones_calent[nombre].winfo_rootx()
+      + c_botones_calent[nombre].winfo_width() - app.winfo_rootx())
+     for nombre in c_botones_calent])
+app.geometry("960x800+40+40")
+c_rt.notebook_rut.select(c_sub_antes)
+app.notebook.select(c_pestana_antes)
+app.update()
 c_rt._sem_cargar_paciente()
 
 # ---------------------------------------------------------------- 11) menús
