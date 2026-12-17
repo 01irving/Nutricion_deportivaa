@@ -1,112 +1,272 @@
 [
   {
-    "num": "04",
-    "nombre": "Gato-camello",
+    "num": "16",
+    "nombre": "Trote suave en el sitio",
     "equipo": "PESO CORPORAL",
-    "zona": "movilidad",
+    "zona": "dinamico",
     "orden": 1,
-    "duracion": "45 s",
-    "imagen": "04_gato_camello",
-    "descripcion": "POSICIÓN INICIAL\nEn cuadrupedia, manos bajo los hombros, rodillas bajo la cadera, columna neutra.\n\nEJECUCIÓN DEL MOVIMIENTO\nRedondear la columna llevando el pubis hacia el ombligo y la barbilla al pecho (gato); después arquearla suavemente mirando al frente (camello). Movimiento segmentado, 6 a 8 ciclos lentos.\n\nMÚSCULOS TRABAJADOS\nMusculatura erectora de la columna, recto y transverso del abdomen, multífidos.\n\nCOMENTARIOS\nAbre la movilidad segmentaria del raquis antes de cargar la barra. Coincide con el capítulo «Spinal mobility» del calentamiento de Axiom/NASM."
+    "duracion": "2 min",
+    "imagen": "16_trote",
+    "descripcion": "POSICIÓN INICIAL\nDe pie, pies a la anchura de la cadera, tronco erguido y hombros relajados.\n\nEJECUCIÓN DEL MOVIMIENTO\nTrota sin desplazarte, apoyando primero la planta por delante y dejando que los brazos acompañen el ritmo de las piernas. 1 a 2 minutos a un ritmo suave, hasta empezar a sudar.\n\nMÚSCULOS TRABAJADOS\nCuádriceps, isquiotibiales, gemelos y sóleo, flexores de la cadera. Eleva la temperatura corporal y la frecuencia cardíaca.\n\nCOMENTARIOS\nEs el primer bloque de los tres programas con evidencia: el FIFA 11+ empieza con trote hacia delante («straight ahead», 8 minutos de carreras suaves en su parte 1), el PEP con trote de lado a lado de la pista y las recomendaciones de Sople y Wilcox (2025) también lo incluyen. No hace falta cansarse: es la base sobre la que viene el resto."
   },
   {
-    "num": "05",
-    "nombre": "Apertura torácica en cuadrupedia («open book»)",
+    "num": "17",
+    "nombre": "Saltos de tijera",
     "equipo": "PESO CORPORAL",
-    "zona": "movilidad",
+    "zona": "dinamico",
     "orden": 2,
     "duracion": "45 s",
-    "imagen": "05_open_book",
-    "descripcion": "POSICIÓN INICIAL\nRodillas flexionadas sentado sobre los tobillos, la palma de una mano sobre la nuca y la otra apoyada en el suelo a la altura del hombro.\n\nEJECUCIÓN DEL MOVIMIENTO\nGirar el tronco en dirección al suelo y en dirección al techo. 6 a 8 veces por lado.\n\nMÚSCULOS TRABAJADOS\nPectoral mayor, dorsal ancho, romboides, rotadores torácicos.\n\nCOMENTARIOS\nEl press banca necesita extensión torácica para apoyar y retraer la escápula. Capítulo «Thoracic rotation» del video."
+    "imagen": "17_tijeras",
+    "descripcion": "POSICIÓN INICIAL\nDe pie, pies juntos y brazos a los lados del cuerpo.\n\nEJECUCIÓN DEL MOVIMIENTO\nSalta abriendo los pies a los lados mientras subes los brazos por encima de la cabeza; salta de nuevo para juntar los pies y bajar los brazos. Mantén el ritmo 30 a 45 segundos y cae suave sobre las puntas.\n\nMÚSCULOS TRABAJADOS\nCuádriceps, glúteo medio, gemelos, deltoides.\n\nCOMENTARIOS\nLos «jumping jacks» son uno de los componentes del calentamiento dinámico descrito por Sople y Wilcox (2025). La forma de ejecución sigue la ficha de dominio público de Free Exercise DB. Ojo con el nombre: en el programa PEP el «scissor jump» es un salto cambiando de zancada, que es otro ejercicio."
+  },
+  {
+    "num": "18",
+    "nombre": "Rodillas altas",
+    "equipo": "PESO CORPORAL",
+    "zona": "dinamico",
+    "orden": 3,
+    "duracion": "45 s",
+    "imagen": "18_rodillas_altas",
+    "descripcion": "POSICIÓN INICIAL\nDe pie, tronco erguido, codos flexionados a 90 grados.\n\nEJECUCIÓN DEL MOVIMIENTO\nCamina o trota levantando cada rodilla hasta la altura de la cadera, apoyando con toda la planta y bombeando los brazos al ritmo de las piernas. 2 pasadas de 10 a 20 m, o 30 a 45 segundos en el sitio.\n\nMÚSCULOS TRABAJADOS\nFlexores de la cadera (psoas y recto femoral), glúteo mayor, cuádriceps.\n\nCOMENTARIOS\nEn el calentamiento dinámico de Ayala et al. (2017, PLoS One) las rodillas altas («high knees») son el primer ejercicio: 3 pasadas de 20 m, seguidas de una variante más rápida. También aparece en el programa Harmoknee."
+  },
+  {
+    "num": "19",
+    "nombre": "Talones al glúteo",
+    "equipo": "PESO CORPORAL",
+    "zona": "dinamico",
+    "orden": 4,
+    "duracion": "45 s",
+    "imagen": "19_talones_gluteo",
+    "descripcion": "POSICIÓN INICIAL\nDe pie, tronco erguido.\n\nEJECUCIÓN DEL MOVIMIENTO\nDa pasos cortos llevando cada talón al glúteo, con la rodilla apuntando al suelo y el apoyo con toda la planta. 2 pasadas de 10 a 20 m, o 30 a 45 segundos en el sitio.\n\nMÚSCULOS TRABAJADOS\nIsquiotibiales, gemelos, glúteo mayor.\n\nCOMENTARIOS\nSon los «butt flicks» del calentamiento dinámico de Ayala et al. (2017, PLoS One): 3 pasadas de 20 m, justo después de las rodillas altas."
+  },
+  {
+    "num": "20",
+    "nombre": "Paso lateral",
+    "equipo": "PESO CORPORAL",
+    "zona": "dinamico",
+    "orden": 5,
+    "duracion": "45 s",
+    "imagen": "20_paso_lateral",
+    "descripcion": "POSICIÓN INICIAL\nPostura atlética: rodillas y cadera algo flexionadas, peso en las puntas.\n\nEJECUCIÓN DEL MOVIMIENTO\nDa pasos laterales sin cruzar los pies, empujando con la pierna de atrás y manteniendo cadera, rodilla y pie alineados. 2 pasadas de 10 a 15 m, de ida y vuelta.\n\nMÚSCULOS TRABAJADOS\nGlúteo medio, abductores y aductores, cuádriceps.\n\nCOMENTARIOS\nEs el «shuttle run» con el que arranca el PEP (paso lateral empujando con la pierna de atrás) y el «side stepping» del calentamiento dinámico de Ayala et al. (2017), que lo hace a más intensidad: 2 pasadas de 30 m al 80 por ciento de la velocidad máxima."
+  },
+  {
+    "num": "21",
+    "nombre": "Carrera hacia atrás",
+    "equipo": "PESO CORPORAL",
+    "zona": "dinamico",
+    "orden": 6,
+    "duracion": "45 s",
+    "imagen": "21_carrera_atras",
+    "descripcion": "POSICIÓN INICIAL\nDe pie en un pasillo despejado, mirando hacia delante.\n\nEJECUCIÓN DEL MOVIMIENTO\nCorre hacia atrás despacio y con pasos cortos, de puntas y con las rodillas algo flexionadas en todo momento; mira por encima del hombro para controlar el recorrido. 2 pasadas de unos 10 m.\n\nMÚSCULOS TRABAJADOS\nIsquiotibiales, glúteo mayor, cuádriceps, gemelos.\n\nCOMENTARIOS\nEl PEP incluye 30 segundos de carrera atrás de puntas, sin extender la rodilla; el FIFA 11+ la usa en su ejercicio 6 (sprints rápidos adelante y atrás) y el Harmoknee la mantiene 1 minuto. Despeja el recorrido antes de empezar."
+  },
+  {
+    "num": "22",
+    "nombre": "Círculos de brazos",
+    "equipo": "PESO CORPORAL",
+    "zona": "dinamico",
+    "orden": 7,
+    "duracion": "45 s",
+    "imagen": "22_circulos_brazos",
+    "descripcion": "POSICIÓN INICIAL\nDe pie, brazos en cruz a la altura de los hombros.\n\nEJECUCIÓN DEL MOVIMIENTO\nCírculos pequeños hacia delante durante 10 segundos, después hacia atrás otros 10; repite con círculos más grandes. Hombros relajados y respiración normal.\n\nMÚSCULOS TRABAJADOS\nDeltoides, rotadores del hombro, trapecio, romboides.\n\nCOMENTARIOS\nLos «arm swings» adelante y atrás del programa de Ayala et al. (2017) se hacen delante de cualquier trabajo de tren superior, 10 repeticiones en cada sentido; Sople y Wilcox (2025) también los incluyen. La descripción sigue la ficha de dominio público de Free Exercise DB."
+  },
+  {
+    "num": "23",
+    "nombre": "Balanceos de pierna",
+    "equipo": "PARED O MÁQUINA",
+    "zona": "dinamico",
+    "orden": 8,
+    "duracion": "45 s",
+    "imagen": "23_balanceo_pierna",
+    "descripcion": "POSICIÓN INICIAL\nDe pie junto a una pared o máquina, una mano apoyada y el peso sobre la pierna de apoyo.\n\nEJECUCIÓN DEL MOVIMIENTO\nBalancea la pierna libre adelante y atrás con la rodilla casi estirada, 10 veces; después de lado a lado otras 10, sin arquear la zona lumbar. Cambia de pierna.\n\nMÚSCULOS TRABAJADOS\nIsquiotibiales, flexores de la cadera, aductores, glúteo mayor.\n\nCOMENTARIOS\nLos «dynamic hamstring swings» y «dynamic groin swings» de Ayala et al. (2017, PLoS One) son 10 repeticiones por pierna de cada uno. Es el tipo de estiramiento dinámico que mejora la fuerza explosiva, mientras que el estático previo la reduce (Li et al., 2023; Behm et al., 2016)."
   },
   {
     "num": "02",
-    "nombre": "Círculos de cadera",
+    "nombre": "Círculos de cadera caminando",
     "equipo": "PESO CORPORAL",
     "zona": "movilidad",
-    "orden": 3,
+    "orden": 9,
     "duracion": "45 s",
-    "imagen": "02_circulos_cadera",
-    "descripcion": "POSICIÓN INICIAL\nSentado en el suelo con las rodillas flexionadas, gira la cadera hasta que las rodillas formen ángulos de 90 grados.\n\nEJECUCIÓN DEL MOVIMIENTO\nGira la cadera a ambos lados manteniendo el movimiento 20 seg.\n\nMÚSCULOS TRABAJADOS\nGlúteo medio y mayor, psoas ilíaco, cápsula de la cadera, rotadores profundos.\n\nCOMENTARIOS\nPrepara la cadera para el rango de la sentadilla y del peso muerto. Capítulo «Hip mobility»."
+    "imagen": "02_circulos_cadera_caminando",
+    "descripcion": "POSICIÓN INICIAL\nDe pie, tronco erguido, en un pasillo de unos 10 m.\n\nEJECUCIÓN DEL MOVIMIENTO\nCadera fuera: levanta una rodilla hacia delante, gírala hacia fuera y apoya el pie; continúa con la otra pierna. Cadera dentro: levanta la rodilla ya abierta hacia fuera y gírala hacia delante al apoyar. 2 pasadas de cada una.\n\nMÚSCULOS TRABAJADOS\nGlúteo medio y mayor, rotadores de la cadera, psoas ilíaco.\n\nCOMENTARIOS\nSon los ejercicios 2 («hip out») y 3 («hip in») del FIFA 11+, el programa cuya versión completa redujo las lesiones en un ensayo aleatorizado (Soligard et al., 2008, BMJ). Aquí se hace caminando y con la pelvis quieta, en vez de sentado: así la cadera recorre todo su rango mientras el cuerpo ya está en movimiento."
   },
   {
-    "num": "03",
-    "nombre": "Zancada lateral con movilidad",
+    "num": "24",
+    "nombre": "Caminata de araña",
     "equipo": "PESO CORPORAL",
     "zona": "movilidad",
-    "orden": 4,
+    "orden": 10,
     "duracion": "60 s",
-    "imagen": "03_zancada_lateral",
-    "descripcion": "POSICIÓN INICIAL\nDe pie, pies muy separados y punta ligeramente hacia fuera.\n\nEJECUCIÓN DEL MOVIMIENTO\nFlexionar una rodilla llevando la cadera atrás y abajo, con la otra pierna completamente extendida; volver y alternar. 6 a 8 repeticiones por lado.\n\nMÚSCULOS TRABAJADOS\nAductores (adductor mayor), glúteo mayor y medio, cuádriceps.\n\nCOMENTARIOS\nAbre el aductor mayor, el músculo que más se lesiona en el squat cuando el tronco se inclina con cargas altas. Capítulo «Lateral lunge mobility»."
-  },
-  {
-    "num": "06",
-    "nombre": "Puente de glúteo",
-    "equipo": "PESO CORPORAL",
-    "zona": "activación",
-    "orden": 5,
-    "duracion": "45 s",
-    "imagen": "06_puente_gluteo",
-    "descripcion": "POSICIÓN INICIAL\nTumbado supino, rodillas flexionadas, pies a la anchura de la cadera, brazos al lado.\n\nEJECUCIÓN DEL MOVIMIENTO\nEmpujar con los talones y elevar la pelvis hasta la línea rodillas-cadera-hombros, apretando el glúteo un segundo arriba. 12 a 15 repeticiones.\n\nMÚSCULOS TRABAJADOS\nGlúteo mayor, isquiotibiales, transverso del abdomen.\n\nCOMENTARIOS\nActiva el glúteo antes de que la barra lo exija. Capítulo «Glute activation»."
-  },
-  {
-    "num": "01",
-    "nombre": "Movilidad de tobillo contra la pared",
-    "equipo": "PESO CORPORAL",
-    "zona": "movilidad",
-    "orden": 6,
-    "duracion": "45 s",
-    "imagen": "01_tobillo",
-    "descripcion": "POSICIÓN INICIAL\nDe pie frente a una pared, en media rodilla, con el pie de delante a unos 10 cm y el talón apoyado.\n\nEJECUCIÓN DEL MOVIMIENTO\nLlevar la rodilla hacia la pared sin despegar el talón ni perder el arco del pie; sostener un segundo y volver. 8 a 10 por lado.\n\nMÚSCULOS TRABAJADOS\nSóleo, gastrocnemio profundo, cápsula posterior del tobillo, fascia plantar.\n\nCOMENTARIOS\nSin dorsiflexión el atleta adelanta el tronco o levanta el talón y pierde profundidad en la sentadilla."
+    "imagen": "24_arana",
+    "descripcion": "POSICIÓN INICIAL\nDe pie, pies a la anchura de la cadera.\n\nEJECUCIÓN DEL MOVIMIENTO\nFlexiona el tronco y apoya las manos en el suelo; avanza un pie hasta junto a la mano, con la cadera baja y la pierna de atrás estirada; da un paso con las manos y repite con la otra pierna. 1 pasada de 10 a 20 m.\n\nMÚSCULOS TRABAJADOS\nFlexores de la cadera, aductores, isquiotibiales, glúteo mayor, hombros.\n\nCOMENTARIOS\nSon los «spiderman walks» del calentamiento dinámico de Ayala et al. (2017, PLoS One): 1 pasada de 20 m. Abre en un solo movimiento la flexión y la rotación de cadera y estira los isquiotibiales."
   },
   {
     "num": "07",
     "nombre": "Walkout (caminar con las manos)",
     "equipo": "PESO CORPORAL",
     "zona": "movilidad",
-    "orden": 7,
+    "orden": 11,
     "duracion": "60 s",
     "imagen": "07_walkout",
-    "descripcion": "POSICIÓN INICIAL\nDe pie, pies a la anchura de la cadera, rodillas ligeramente flexionadas.\n\nEJECUCIÓN DEL MOVIMIENTO\nFlexionar el tronco y apoyar las manos; caminar con las manos hasta la plancha, sostener dos segundos y volver caminando con las manos. 4 a 6 repeticiones.\n\nMÚSCULOS TRABAJADOS\nIsquiotibiales, glúteo mayor, deltoides anterior, serrato anterior y core.\n\nCOMENTARIOS\nEncadena la bisagra de cadera con el apoyo de hombro y la estabilidad del tronco. Capítulo «Walkout mobility»."
+    "descripcion": "POSICIÓN INICIAL\nDe pie, pies a la anchura de la cadera, rodillas ligeramente flexionadas.\n\nEJECUCIÓN DEL MOVIMIENTO\nFlexionar el tronco y apoyar las manos; caminar con las manos hasta la plancha, sostener dos segundos y volver caminando con las manos hasta estar de pie. Piernas casi estiradas y columna neutra. 4 a 6 repeticiones.\n\nMÚSCULOS TRABAJADOS\nIsquiotibiales, glúteo mayor, deltoides anterior, serrato anterior y recto del abdomen.\n\nCOMENTARIOS\nMcGill et al. (2009, J Strength Cond Res) midieron la activación muscular de varios ejercicios de tronco en pie: el «floor walkout» fue la única tarea que activó el recto del abdomen al máximo. Encadena la bisagra de cadera con el apoyo de hombro. La técnica sigue la ficha «inchworm» de dominio público de Free Exercise DB."
+  },
+  {
+    "num": "25",
+    "nombre": "Zancada caminando",
+    "equipo": "PESO CORPORAL",
+    "zona": "movilidad",
+    "orden": 12,
+    "duracion": "60 s",
+    "imagen": "25_zancada_caminando",
+    "descripcion": "POSICIÓN INICIAL\nDe pie, pies a la anchura de la cadera, manos en la cadera.\n\nEJECUCIÓN DEL MOVIMIENTO\nDa un paso largo flexionando ambas rodillas hasta que la de delante quede a 90 grados, sin que pase de la punta; sube y avanza con la otra pierna. Tronco recto y pelvis horizontal. 2 series de 10 zancadas por pierna.\n\nMÚSCULOS TRABAJADOS\nGlúteo mayor, cuádriceps, isquiotibiales, flexores de la cadera.\n\nCOMENTARIOS\nEs el ejercicio 11.2 del FIFA 11+ («squats: walking lunges», 2 series de 10 por pierna) y el primer ejercicio de fortalecimiento del PEP. Escamilla et al. (2022) analizaron cómo cambian las fuerzas de la rodilla con la longitud del paso y la altura de la zancada."
+  },
+  {
+    "num": "03",
+    "nombre": "Zancada lateral con movilidad",
+    "equipo": "PESO CORPORAL",
+    "zona": "movilidad",
+    "orden": 13,
+    "duracion": "60 s",
+    "imagen": "03_zancada_lateral",
+    "descripcion": "POSICIÓN INICIAL\nDe pie, pies muy separados y punta ligeramente hacia fuera.\n\nEJECUCIÓN DEL MOVIMIENTO\nFlexionar una rodilla llevando la cadera atrás y abajo, con la otra pierna completamente extendida y el pie apoyado; volver y alternar. 6 a 8 repeticiones por lado.\n\nMÚSCULOS TRABAJADOS\nAductores (aductor largo), glúteo mayor y medio, cuádriceps.\n\nCOMENTARIOS\nDelmore et al. (2014, J Sport Rehabil) midieron la activación del aductor largo en seis ejercicios y la zancada lateral quedó en tercer lugar. Ayala et al. (2017) incluyen una variante parecida, las «sideways low squat walks»: 1 serie de 10 pasos por dirección."
+  },
+  {
+    "num": "26",
+    "nombre": "Sentadilla con elevación de talones",
+    "equipo": "PESO CORPORAL",
+    "zona": "movilidad",
+    "orden": 14,
+    "duracion": "45 s",
+    "imagen": "26_sentadilla_talones",
+    "descripcion": "POSICIÓN INICIAL\nDe pie, manos en la cadera y pies a la anchura de la cadera.\n\nEJECUCIÓN DEL MOVIMIENTO\nFlexiona cadera, rodillas y tobillos a la vez hasta 90 grados, con el tronco inclinado y la espalda recta; sube y, al estar de pie, elévate sobre las puntas; baja despacio y repite. 2 series de 30 segundos.\n\nMÚSCULOS TRABAJADOS\nCuádriceps, glúteo mayor, isquiotibiales, gemelos y sóleo.\n\nCOMENTARIOS\nEs el ejercicio 11.1 del FIFA 11+ («squats: with toe raise», 2 series de 30 s), el nivel con el que se empieza antes de pasar a zancadas o a la sentadilla a una pierna. Moviliza tobillo, rodilla y cadera con el mismo gesto de la sentadilla con barra."
+  },
+  {
+    "num": "01",
+    "nombre": "Movilidad de tobillo contra la pared",
+    "equipo": "PARED",
+    "zona": "movilidad",
+    "orden": 15,
+    "duracion": "45 s",
+    "imagen": "01_tobillo",
+    "descripcion": "POSICIÓN INICIAL\nDe pie frente a una pared, en media rodilla, con el pie de delante a unos 10 cm y el talón apoyado.\n\nEJECUCIÓN DEL MOVIMIENTO\nLlevar la rodilla hacia la pared sin despegar el talón ni hundir el arco del pie; sostener un segundo y volver. 8 a 10 repeticiones por lado.\n\nMÚSCULOS TRABAJADOS\nSóleo y gastrocnemio (se estiran), cápsula posterior del tobillo, fascia plantar.\n\nCOMENTARIOS\nEs la prueba de flexión dorsal de rodilla a la pared, usada como ejercicio. Kim et al. (2015, J Hum Kinet) hallaron que la flexión dorsal del tobillo se relaciona con la profundidad de la sentadilla, y Dill et al. (2014, J Athl Train) que quien tiene más rango en esta prueba hace la sentadilla con más flexión de rodilla y de tobillo."
+  },
+  {
+    "num": "04",
+    "nombre": "Gato-camello",
+    "equipo": "ESTERA",
+    "zona": "movilidad",
+    "orden": 16,
+    "duracion": "45 s",
+    "imagen": "04_gato_camello",
+    "descripcion": "POSICIÓN INICIAL\nEn cuadrupedia, manos bajo los hombros, rodillas bajo la cadera, columna neutra.\n\nEJECUCIÓN DEL MOVIMIENTO\nRedondear la columna llevando el pubis hacia el ombligo y la barbilla al pecho (gato); después arquearla suavemente mirando al frente (camello). Movimiento segmentado, 6 a 8 ciclos lentos.\n\nMÚSCULOS TRABAJADOS\nMusculatura erectora de la columna, recto y transverso del abdomen, multífidos, glúteos.\n\nCOMENTARIOS\nLa fuente es el libro de texto de McGill (Low Back Disorders, Human Kinetics), que lo usa como movilidad sin carga; Dewan et al. (2023) midieron su activación muscular con electromiografía. No hay ensayos que midan su efecto sobre el rendimiento: se incluye como movilidad segmentaria suave, sin forzar el arqueo."
+  },
+  {
+    "num": "05",
+    "nombre": "Apertura torácica en cuadrupedia («open book»)",
+    "equipo": "ESTERA",
+    "zona": "movilidad",
+    "orden": 17,
+    "duracion": "45 s",
+    "imagen": "05_open_book",
+    "descripcion": "POSICIÓN INICIAL\nDe rodillas sentado sobre los talones, la palma de una mano sobre la nuca y la otra apoyada en el suelo a la altura del hombro.\n\nEJECUCIÓN DEL MOVIMIENTO\nGirar el tronco llevando el codo hacia el suelo y después ábrelo hacia el techo, sin mover la pelvis. 6 a 8 veces por lado.\n\nMÚSCULOS TRABAJADOS\nPectoral mayor, dorsal ancho, romboides, rotadores torácicos, oblicuos.\n\nCOMENTARIOS\nNo encontramos estudios que usen esta variante concreta como calentamiento. Sí hay evidencia del movimiento en que se basa: Murofushi et al. (2024, Acta Med Okayama) comprobaron que la rotación torácica en cuadrupedia aumenta el rango de movimiento en dos semanas, y Ayala et al. (2017) incluyen rotaciones del tren superior en su calentamiento dinámico."
+  },
+  {
+    "num": "06",
+    "nombre": "Puente de glúteo",
+    "equipo": "ESTERA",
+    "zona": "activacion",
+    "orden": 18,
+    "duracion": "45 s",
+    "imagen": "06_puente_gluteo",
+    "descripcion": "POSICIÓN INICIAL\nTumbado supino, rodillas flexionadas, pies a la anchura de la cadera, brazos al lado.\n\nEJECUCIÓN DEL MOVIMIENTO\nEmpujar con los talones y elevar la pelvis hasta la línea rodillas-cadera-hombros, apretando el glúteo un segundo arriba. 12 a 15 repeticiones.\n\nMÚSCULOS TRABAJADOS\nGlúteo mayor, isquiotibiales, transverso del abdomen.\n\nCOMENTARIOS\nEs la fase «Activate» del modelo RAMP de Jeffreys (2007, UK Strength and Conditioning Association): despertar los músculos que van a estabilizar antes de cargar. El programa Harmoknee, que redujo las lesiones de rodilla en futbolistas adolescentes (Waldén et al., 2012, BMJ), incluye puentes de glúteo, 2 series de 12."
+  },
+  {
+    "num": "10",
+    "nombre": "Plancha lateral",
+    "equipo": "ESTERA",
+    "zona": "activacion",
+    "orden": 19,
+    "duracion": "60 s",
+    "imagen": "10_plancha_lateral",
+    "descripcion": "POSICIÓN INICIAL\nTumbado de lado, apoyo en el antebrazo con el codo bajo el hombro, pies uno delante del otro, cuerpo alineado.\n\nEJECUCIÓN DEL MOVIMIENTO\nElevar la cadera y mantener 20 a 30 segundos por lado sin que la cadera caiga ni suba. 2 series por lado.\n\nMÚSCULOS TRABAJADOS\nOblicuos, transverso del abdomen, glúteo medio y cuadrado lumbar.\n\nCOMENTARIOS\nEs la «sideways bench» del FIFA 11+ (banca lateral), uno de sus seis ejercicios de fuerza y equilibrio, que el manual dosifica en 3 series de 20 a 30 segundos por lado. Da estabilidad lateral para no perder la posición del tronco en sentadilla y peso muerto."
   },
   {
     "num": "08",
     "nombre": "Empuje con banda",
     "equipo": "BANDA ELÁSTICA",
-    "zona": "activación",
-    "orden": 8,
+    "zona": "activacion",
+    "orden": 20,
     "duracion": "45 s",
     "imagen": "08_band_pressing",
-    "descripcion": "POSICIÓN INICIAL\nDe pie, banda anclada detrás a la altura del pecho, codos flexionados y palmas al frente.\n\nEJECUCIÓN DEL MOVIMIENTO\nEmpujar al frente extendiendo los codos sin perder la posición de las escápulas; 12 a 15 repeticiones.\n\nMÚSCULOS TRABAJADOS\nPectoral mayor, deltoides anterior, serrato anterior y tríceps braquial.\n\nCOMENTARIOS\nActiva el patrón de empuje antes de la banca y calienta el hombro en su rango funcional. Capítulo «Band pressing»."
+    "descripcion": "POSICIÓN INICIAL\nDe pie, banda anclada detrás a la altura del pecho, codos flexionados y palmas al frente.\n\nEJECUCIÓN DEL MOVIMIENTO\nEmpujar al frente extendiendo los codos sin perder la posición de los omóplatos; volver lento. 12 a 15 repeticiones.\n\nMÚSCULOS TRABAJADOS\nPectoral mayor, deltoides anterior, serrato anterior y tríceps braquial.\n\nCOMENTARIOS\nChen et al. (2022, J Strength Cond Res) hallaron que un calentamiento con banda elástica mejoró el rendimiento del tren superior (potencia y velocidad de lanzamiento) más que uno tradicional. La revisión de McCrary et al. (2015, Br J Sports Med) encuentra evidencia sólida de que los calentamientos dinámicos con carga mejoran la potencia y la fuerza del tren superior; la banda es un primer peldaño de baja carga antes de la barra."
   },
   {
     "num": "09",
     "nombre": "Remo con banda",
     "equipo": "BANDA ELÁSTICA",
-    "zona": "activación",
-    "orden": 9,
+    "zona": "activacion",
+    "orden": 21,
     "duracion": "60 s",
     "imagen": "09_band_rows",
-    "descripcion": "POSICIÓN INICIAL\nDe pie con las piernas flexionadas, de frente a la banda, tomada con las manos a la altura del pecho para calentar.\n\nEJECUCIÓN DEL MOVIMIENTO\nTirar hacia el tronco con el codo pegado al cuerpo; 12 a 15 repeticiones.\n\nMÚSCULOS TRABAJADOS\nDorsal ancho, romboides, trapecio medio y bíceps braquial.\n\nCOMENTARIOS\nEquilibra el empuje y prepara la retracción escapular que sostiene el press banca. Capítulo «Circuit: band rows»."
+    "descripcion": "POSICIÓN INICIAL\nDe frente al anclaje, banda a la altura del pecho, tomada con las dos manos.\n\nEJECUCIÓN DEL MOVIMIENTO\nTirar hacia el tronco llevando los codos pegados al cuerpo y apretando los omóplatos; volver lento. 12 a 15 repeticiones.\n\nMÚSCULOS TRABAJADOS\nDorsal ancho, romboides, trapecio medio y bíceps braquial.\n\nCOMENTARIOS\nIgual que el empuje: el trabajo dinámico con banda mejora el rendimiento del tren superior (Chen et al., 2022, J Strength Cond Res). Equilibra el empuje y prepara la retracción escapular que sostiene el press banca."
   },
   {
-    "num": "10",
-    "nombre": "Plancha lateral",
+    "num": "11",
+    "nombre": "Rotación externa con banda",
+    "equipo": "BANDA ELÁSTICA",
+    "zona": "activacion",
+    "orden": 22,
+    "duracion": "45 s",
+    "imagen": "11_rotacion_externa",
+    "descripcion": "POSICIÓN INICIAL\nDe pie de lado a la banda, anclada a la altura del codo, con el codo pegado al costado y flexionado a 90 grados.\n\nEJECUCIÓN DEL MOVIMIENTO\nGirar el antebrazo hacia fuera sin separar el codo del cuerpo y volver lento. 12 a 15 repeticiones por lado.\n\nMÚSCULOS TRABAJADOS\nManguito rotador (infraespinoso y redondo menor), deltoides posterior, serrato anterior.\n\nCOMENTARIOS\nCalienta el hombro en el gesto que estabiliza el press banca. La revisión de McCrary et al. (2015, Br J Sports Med), con 31 ensayos de calentamiento del tren superior, respalda los calentamientos dinámicos para la potencia y la fuerza, pero no encontró ningún estudio sobre prevención de lesiones; Chen et al. (2022) hallaron mejor rendimiento tras el trabajo con banda."
+  },
+  {
+    "num": "27",
+    "nombre": "Salto vertical",
     "equipo": "PESO CORPORAL",
-    "zona": "activación",
-    "orden": 10,
-    "duracion": "60 s",
-    "imagen": "10_plancha_lateral",
-    "descripcion": "POSICIÓN INICIAL\nTumbado de lado, apoyo en el antebrazo, pies uno delante del otro, cuerpo alineado.\n\nEJECUCIÓN DEL MOVIMIENTO\nElevar la cadera y mantener 20 a 30 segundos por lado sin que la cadera caiga ni suba.\n\nMÚSCULOS TRABAJADOS\nOblicuos, transverso del abdomen, glúteo medio y cuadrado lumbar.\n\nCOMENTARIOS\nEstabilidad lateral para no perder la posición del tronco en sentadilla y peso muerto. Capítulo «Circuit: lateral planks»."
+    "zona": "neural",
+    "orden": 23,
+    "duracion": "45 s",
+    "imagen": "27_salto_vertical",
+    "descripcion": "POSICIÓN INICIAL\nDe pie, pies a la anchura de la cadera, manos en la cadera.\n\nEJECUCIÓN DEL MOVIMIENTO\nFlexiona cadera, rodillas y tobillos hasta 90 grados, sostén un segundo y salta lo más alto que puedas con el cuerpo estirado; aterriza suave sobre las puntas y amortigua. 5 saltos subiendo la intensidad; hasta 2 series de 30 segundos.\n\nMÚSCULOS TRABAJADOS\nCuádriceps, glúteo mayor, gemelos y sistema nervioso central.\n\nCOMENTARIOS\nEs el ejercicio 12.1 del FIFA 11+ («jumping: vertical jumps», 2 series de 30 s) y el «vertical jump» del programa dinámico de Ayala et al. (2017), 5 repeticiones subiendo la intensidad. Los dos coinciden en que importa el aterrizaje amortiguado, no la altura. Un pliométrico ligero en el calentamiento mejora después el sprint (Creekmur et al., 2017; Turner et al., 2015)."
   },
   {
     "num": "12",
     "nombre": "Saltos al cajón",
-    "equipo": "CAJÓN",
+    "equipo": "CAJÓN BAJO",
     "zona": "neural",
-    "orden": 12,
+    "orden": 24,
     "duracion": "60 s",
     "imagen": "12_box_jumps",
-    "descripcion": "POSICIÓN INICIAL\nDe pie frente a un cajón bajo, pies a la anchura de la cadera.\n\nEJECUCIÓN DEL MOVIMIENTO\nSaltar al cajón con caída suave y rodillas alineadas; bajar caminando. 6 repeticiones, 2 series.\n\nMÚSCULOS TRABAJADOS\nCuádriceps, glúteo mayor, tríceps sural y sistema nervioso central.\n\nCOMENTARIOS\nActiva el sistema nervioso al cerrar el calentamiento; si el atleta llega fatigado, una sola serie. Capítulo «Circuit: box jumps»."
+    "descripcion": "POSICIÓN INICIAL\nDe pie frente a un cajón bajo (20 a 30 cm), pies a la anchura de la cadera.\n\nEJECUCIÓN DEL MOVIMIENTO\nFlexiona y salta al cajón con los brazos hacia delante; aterriza suave, con las rodillas alineadas con las puntas. Baja caminando, no saltando. 2 series de 6 saltos.\n\nMÚSCULOS TRABAJADOS\nCuádriceps, glúteo mayor, gemelos y sistema nervioso central.\n\nCOMENTARIOS\nNo encontramos estudios que usen el salto al cajón como calentamiento. Lo que sí está estudiado es la pliometría ligera antes de esforzarse: Creekmur et al. (2017) mejoraron el sprint de 20 y 40 m con un pliométrico en el calentamiento y Turner et al. (2015) la aceleración. Aviso: el «box jumps» del FIFA 11+ es otro ejercicio (saltos en cruz sobre el suelo), no saltar a un cajón."
+  },
+  {
+    "num": "13",
+    "nombre": "Peso muerto rumano con barra vacía",
+    "equipo": "BARRA VACÍA",
+    "zona": "especifico",
+    "orden": 25,
+    "duracion": "45 s",
+    "imagen": "13_rdl",
+    "descripcion": "POSICIÓN INICIAL\nDe pie, barra vacía a la anchura de los hombros, delante de los muslos.\n\nEJECUCIÓN DEL MOVIMIENTO\nLleva la cadera atrás con la espalda recta y las rodillas semiflexionadas; baja la barra rozando los muslos hasta pasar las rodillas y vuelve a extenderte. 2 series de 6 a 8 repeticiones.\n\nMÚSCULOS TRABAJADOS\nIsquiotibiales, glúteo mayor, erectores de la columna, dorsal ancho.\n\nCOMENTARIOS\nEs el primer peldaño del calentamiento específico. Ribeiro et al. (2020, Int J Environ Res Public Health) comprobaron que, antes de 3 series de 6 al 80 por ciento de la carga de entrenamiento, calentar con pocas repeticiones y poca carga no basta: hay que seguir subiendo el peso por series hasta acercarse a la carga de trabajo."
+  },
+  {
+    "num": "14",
+    "nombre": "Sentadilla con barra vacía",
+    "equipo": "BARRA VACÍA",
+    "zona": "especifico",
+    "orden": 26,
+    "duracion": "45 s",
+    "imagen": "14_sentadilla",
+    "descripcion": "POSICIÓN INICIAL\nDe pie, barra en la espalda alta, pies a la anchura de los hombros.\n\nEJECUCIÓN DEL MOVIMIENTO\nFlexiona cadera, rodillas y tobillos a la vez hasta donde la técnica se mantenga, con los talones apoyados, la espalda recta y las rodillas hacia las puntas; sube empujando el suelo. 2 series de 6 a 8 repeticiones.\n\nMÚSCULOS TRABAJADOS\nCuádriceps, glúteo mayor, isquiotibiales, erectores de la columna, abdomen.\n\nCOMENTARIOS\nRibeiro et al. (2020): en sentadilla el mejor resultado fue para el calentamiento que llegó hasta el 80 por ciento de la carga de trabajo, así que la barra vacía es solo el comienzo. La técnica sigue la ficha de sentadilla de dominio público de Free Exercise DB."
+  },
+  {
+    "num": "15",
+    "nombre": "Press banca con barra vacía",
+    "equipo": "BANCO Y BARRA VACÍA",
+    "zona": "especifico",
+    "orden": 27,
+    "duracion": "45 s",
+    "imagen": "15_banca",
+    "descripcion": "POSICIÓN INICIAL\nTumbado en el banco, omóplatos retraídos y pies en el suelo, barra tomada algo más ancha que los hombros.\n\nEJECUCIÓN DEL MOVIMIENTO\nBaja la barra con control hasta el pecho y empuja hasta extender los codos, que quedan a unos 45 grados del tronco. 2 series de 6 a 8 repeticiones.\n\nMÚSCULOS TRABAJADOS\nPectoral mayor, deltoides anterior, tríceps braquial, serrato anterior.\n\nCOMENTARIOS\nEn banca, el mejor calentamiento en Ribeiro et al. (2020) fue 2 series de 6 al 40 por ciento y 2 series de 6 al 80 por ciento de la carga de trabajo; la barra vacía es la primera de ellas. McCrary et al. (2015, Br J Sports Med) respaldan el calentamiento dinámico para la fuerza del tren superior."
   }
 ]

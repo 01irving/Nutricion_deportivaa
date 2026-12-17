@@ -2,9 +2,11 @@
 Generación del reporte imprimible de calentamiento.
 
 Exporta a PDF con ReportLab: membrete institucional, datos del paciente,
-resumen ordenado del calentamiento y el detalle de cada ejercicio con su
-ilustración, ejecución, músculos trabajados y comentarios.
+rutina predefinida (si la selección del paciente es una), resumen ordenado
+del calentamiento y el detalle de cada ejercicio con su ilustración,
+ejecución, músculos trabajados y comentarios.
 """
+import json
 import os
 from datetime import datetime
 
@@ -16,6 +18,7 @@ from reportlab.lib.units import inch
 from reportlab.lib.utils import ImageReader
 from reportlab.platypus import (
     Image as RLImage,
+    KeepTogether,
     Paragraph,
     SimpleDocTemplate,
     Spacer,
@@ -35,9 +38,12 @@ from rutas import base_dir
 __all__ = [
     "abrir_para_imprimir",
     "calcular_edad",
+    "cargar_rutinas",
+    "duracion_total",
     "generar_pdf_calentamiento",
     "nombre_pdf",
     "ruta_temporal_pdf",
+    "rutina_del_plan",
 ]
 
 NEGRO = colors.HexColor("#121212")
@@ -48,10 +54,14 @@ GRIS_TEXTO = colors.HexColor("#B0B0B0")
 
 RUTA_IMAGENES = os.path.join(base_dir(), "assets", "rutinas", "calentamiento")
 
-MAX_ANCHO_IMAGEN = 3.1 * inch
-MAX_ALTO_IMAGEN = 3.4 * inch
+# Las láminas miden 2560 x 2134 px. A esta anchura las claves del dibujo
+# salen a más de 12 puntos; con la descripción, cada ejercicio ocupa una
+# página (se empaqueta entero, sin partirlo).
+MAX_ANCHO_IMAGEN = 6.0 * inch
+MAX_ALTO_IMAGEN = 5.0 * inch
 
 ZONAS = {
+    "dinamico": "Dinámico",
     "movilidad": "Movilidad",
     "activacion": "Activación",
     "neural": "Activación neural",
@@ -94,6 +104,45 @@ def _duracion_segundos(texto):
     return None
 
 
+def cargar_rutinas(carpeta=None):
+    """Rutinas predefinidas (calentamiento_rutinas.json, junto al catálogo).
+    Si el archivo falta o está mal formado devuelve [] y la app sigue sin
+    ellas."""
+    ruta = os.path.join(carpeta or base_dir(), "calentamiento_rutinas.json")
+    try:
+        with open(ruta, encoding="utf-8") as fh:
+            datos = json.load(fh)
+    except Exception:
+        return []
+    if not isinstance(datos, list):
+        return []
+    return [
+        r for r in datos
+        if isinstance(r, dict) and r.get("nombre") and r.get("ejercicios")
+    ]
+
+
+def duracion_total(duraciones):
+    """Suma en segundos de una lista de duraciones; None si alguna no se
+    puede interpretar o la lista está vacía."""
+    segundos = [_duracion_segundos(d) for d in duraciones]
+    if not segundos or any(s is None for s in segundos):
+        return None
+    return sum(segundos)
+
+
+def rutina_del_plan(plan, rutinas):
+    """Rutina predefinida cuya lista de ejercicios es exactamente la del
+    plan (da igual el orden y la duración), o None si no coincide ninguna."""
+    nums = {str(ficha.get("num")) for ficha in plan}
+    if not nums:
+        return None
+    for rutina in rutinas:
+        if nums == {str(e.get("num")) for e in rutina.get("ejercicios", [])}:
+            return rutina
+    return None
+
+
 def _estilos():
     base = getSampleStyleSheet()
     return {
@@ -114,6 +163,11 @@ def _estilos():
             "ejercicio", parent=base["Heading3"], fontName="Helvetica-Bold",
             fontSize=11.5, leading=15, textColor=NEGRO, spaceAfter=2,
             keepWithNext=1,
+        ),
+        # nombre de la rutina predefinida, dentro de su recuadro
+        "rutina": ParagraphStyle(
+            "rutina", parent=base["Heading3"], fontName="Helvetica-Bold",
+            fontSize=12, leading=15, textColor=NEGRO, spaceAfter=2,
         ),
         "normal": ParagraphStyle(
             "normal", parent=base["Normal"], fontName="Helvetica",
@@ -273,6 +327,7 @@ def _bloque_detalle(estilos, ficha):
     imagen = _imagen_flowable(ficha.get("imagen"))
     if imagen is not None:
         bloque.append(imagen)
+        bloque.append(Spacer(1, 0.08 * inch))
 
     if ficha.get("descripcion"):
         bloque.append(Paragraph(_multi(ficha["descripcion"]), estilos["normal"]))
@@ -280,13 +335,48 @@ def _bloque_detalle(estilos, ficha):
     return bloque
 
 
-def generar_pdf_calentamiento(ruta, paciente, plan, momento_impresion=None):
+def _bloque_rutina(estilos, rutina, plan):
+    """Recuadro con la rutina predefinida: nombre, objetivo, duración total,
+    fuente y descripción."""
+    total = duracion_total([ficha.get("duracion") for ficha in plan])
+    meta = []
+    if rutina.get("objetivo"):
+        meta.append(f"Objetivo: {_escapar(rutina['objetivo'])}")
+    if total is not None:
+        meta.append(f"Duración total aproximada: {int(round(total / 60))} min.")
+    if rutina.get("fuente"):
+        meta.append(f"Fuente: {_escapar(rutina['fuente'])}")
+    celdas = [Paragraph(_escapar(rutina.get("nombre", "")), estilos["rutina"])]
+    if meta:
+        celdas.append(Paragraph(" | ".join(meta), estilos["normal"]))
+    if rutina.get("descripcion"):
+        celdas.append(Paragraph(_multi(rutina["descripcion"]), estilos["normal"]))
+    caja = Table([[celdas]], colWidths=[7.0 * inch], hAlign="LEFT")
+    caja.setStyle(
+        TableStyle(
+            [
+                ("BACKGROUND", (0, 0), (-1, -1), colors.HexColor("#F2F2F2")),
+                ("BOX", (0, 0), (-1, -1), 0.8, NARANJA),
+                ("LEFTPADDING", (0, 0), (-1, -1), 8),
+                ("RIGHTPADDING", (0, 0), (-1, -1), 8),
+                ("TOPPADDING", (0, 0), (-1, -1), 6),
+                ("BOTTOMPADDING", (0, 0), (-1, -1), 6),
+            ]
+        )
+    )
+    return [Paragraph("RUTINA PREDEFINIDA", estilos["seccion"]), caja]
+
+
+def generar_pdf_calentamiento(ruta, paciente, plan, momento_impresion=None,
+                              rutina=None):
     """
     Genera el PDF del reporte de calentamiento.
 
     paciente: dict con nombre, fecha_nacimiento/dob, direccion, telefono.
     plan: lista de fichas del calentamiento ya ordenadas, cada una con
           num, nombre, zona, equipo, orden, duracion, imagen y descripcion.
+    rutina: rutina predefinida (nombre, objetivo, descripcion, fuente) cuando
+            la selección del paciente es una; si no, None.
     """
     estilos = _estilos()
     momento = momento_impresion or datetime.now()
@@ -320,6 +410,10 @@ def generar_pdf_calentamiento(ruta, paciente, plan, momento_impresion=None):
     elementos.append(_tabla_datos(estilos, paciente, momento))
     elementos.append(Spacer(1, 0.12 * inch))
 
+    # --- Rutina predefinida ---
+    if rutina:
+        elementos.extend(_bloque_rutina(estilos, rutina, plan))
+
     # --- Resumen en orden ---
     elementos.append(Paragraph("CALENTAMIENTO EN ORDEN", estilos["seccion"]))
     if not plan:
@@ -328,9 +422,8 @@ def generar_pdf_calentamiento(ruta, paciente, plan, momento_impresion=None):
         )
     else:
         elementos.append(_tabla_resumen(estilos, plan))
-        duraciones = [_duracion_segundos(f.get("duracion")) for f in plan]
-        if duraciones and all(d is not None for d in duraciones):
-            total = sum(duraciones)
+        total = duracion_total([f.get("duracion") for f in plan])
+        if total is not None:
             elementos.append(
                 Paragraph(
                     f"Duración total aproximada: {int(round(total / 60))} min.",
@@ -339,10 +432,15 @@ def generar_pdf_calentamiento(ruta, paciente, plan, momento_impresion=None):
             )
 
     # --- Detalle por ejercicio ---
-    elementos.append(Paragraph("DETALLE Y FORMA DE REALIZACIÓN", estilos["seccion"]))
-    for ficha in plan:
-        elementos.extend(_bloque_detalle(estilos, ficha))
-        elementos.append(Spacer(1, 0.14 * inch))
+    detalle = Paragraph("DETALLE Y FORMA DE REALIZACIÓN", estilos["seccion"])
+    for i, ficha in enumerate(plan):
+        # cada ejercicio va entero en una página: nombre, ilustración y
+        # descripción nunca se parten (el título de la sección, con el
+        # primero, para que no se quede solo al pie de la página anterior)
+        bloque = _bloque_detalle(estilos, ficha) + [Spacer(1, 0.14 * inch)]
+        elementos.append(KeepTogether(([detalle] if i == 0 else []) + bloque))
+    if not plan:
+        elementos.append(detalle)
 
     # --- Pie ---
     elementos.append(Spacer(1, 0.2 * inch))

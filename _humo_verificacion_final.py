@@ -1,6 +1,18 @@
 # -*- coding: utf-8 -*-
 """Prueba de humo de verificación final (14 dic): RutinasTab real en BD
 temporal SIN semanales guardadas (el caso de la BD de uso diario).
+Y lo nuevo (17 dic; calentamiento con láminas propias y rutinas
+predefinidas):
+  - el catálogo de calentamiento pasa a 27 ejercicios en 5 zonas (nueva
+    zona Dinámico), con descripciones respaldadas por la literatura y una
+    ilustración propia por ejercicio;
+  - rutinas predefinidas en calentamiento_rutinas.json: un desplegable
+    muestra su ficha con miniaturas y CARGAR RUTINA las añade al paciente;
+    si su selección es una rutina, el PDF la presenta con descripción y
+    fuente, y cada ejercicio va entero en su página;
+  - lo guardado con el catálogo anterior se muestra con los datos de ahora,
+    y al convertir a quien aún tenía el modelo viejo se le dan solo los 11
+    ejercicios de entonces.
 Y lo nuevo (14 dic; pedido del autor: «quita la pestaña de ciclos y sus
 relaciones dentro de rutina»):
   - Rutinas queda con 3 sub-pestañas: Calentamiento, Rutina y
@@ -41,6 +53,7 @@ import os
 import re
 import sys
 import tempfile
+import time
 from pathlib import Path
 
 import tkinter as tk
@@ -2231,21 +2244,23 @@ def c_filas_calent():
 
 _c_botones_calent(c_sub_calent)
 chequear_cierre(
-    "10a. calentamiento: filtro de zona, lista con el catálogo y la tabla "
-    "del paciente (#, Ejercicio, Zona, Duración)",
+    "10a. calentamiento: filtro de zona (con la zona Dinámico), lista con "
+    "el catálogo de 27 y la tabla del paciente (#, Ejercicio, Zona, Duración)",
     list(c_rt.calent_zona_combo["values"])
-    == ["Todos", "Movilidad", "Activación", "Activación neural"]
-    and len(c_rt.calent_combo["values"]) == len(c_rt.calent_items) == 11
+    == ["Todos", "Dinámico", "Movilidad", "Activación", "Activación neural",
+        "Específico con barra"]
+    and len(c_rt.calent_combo["values"]) == len(c_rt.calent_items) == 27
     and [c_rt.calent_tree.heading(c, "text")
          for c in c_rt.calent_tree["columns"]]
     == ["#", "Ejercicio", "Zona", "Duración"],
     f"{list(c_rt.calent_zona_combo['values'])} {c_rt.calent_tree['columns']}")
 chequear_cierre(
-    "10b. calentamiento: botones Quitar, Vaciar, IMPRIMIR, GUARDAR PDF y "
-    "+ AÑADIR; sin el GUARDAR ni la caja de orden de antes",
+    "10b. calentamiento: botones Quitar, Vaciar, IMPRIMIR, GUARDAR PDF, "
+    "+ AÑADIR y CARGAR RUTINA; sin el GUARDAR ni la caja de orden de antes",
     all(nombre in c_botones_calent for nombre in (
         "Quitar seleccionado", "Vaciar selección",
-        "IMPRIMIR CALENTAMIENTO", "GUARDAR PDF", "+ AÑADIR CALENTAMIENTO"))
+        "IMPRIMIR CALENTAMIENTO", "GUARDAR PDF", "+ AÑADIR CALENTAMIENTO",
+        "CARGAR RUTINA"))
     and "GUARDAR" not in c_botones_calent
     and not hasattr(c_rt, "calent_orden_var"),
     f"{list(c_botones_calent)}")
@@ -2458,10 +2473,14 @@ chequear_cierre(
     f"{[args[1] for _n, args in AVISOS]} {c_abiertos_calent}")
 
 # conversión: quien ya tenía orden o duración ajustados (modelo viejo:
-# catálogo completo con ajustes) conserva su rutina completa
+# catálogo completo con ajustes) conserva su rutina completa —la de
+# entonces: los 11 ejercicios originales, no los añadidos después al catálogo
 pid_c = database.guardar_paciente({"nombre": "Carla Ruiz", "peso": "70"})
-database.guardar_calentamiento_item(pid_c, c_ult, 1, "30 s")
-database.guardar_calentamiento_item(pid_c, c_pri, 9, "60 s")
+c_origen = [f for f in c_rt.calent_items if str(f["num"]) in database.CALENT_ORIGEN]
+c_viejo_ult = str(c_origen[-1]["num"])
+c_viejo_pri = str(c_origen[0]["num"])
+database.guardar_calentamiento_item(pid_c, c_viejo_ult, 1, "30 s")
+database.guardar_calentamiento_item(pid_c, c_viejo_pri, 9, "60 s")
 app._asignar_paciente_activo(database.obtener_paciente(pid_c), "seguimiento")
 app.update()
 c_sel_c = database.get_calentamiento_seleccion(pid_c)
@@ -2469,22 +2488,25 @@ c_orden_c = [str(f["num"]) for f in c_sel_c]
 c_dur_c = {str(f["num"]): f["duracion"] for f in c_sel_c}
 # el orden que imprimía el modelo viejo: el ajustado si lo había, si no el
 # del catálogo, y a igual orden gana el número menor
-c_ajuste_viejo_c = {c_ult: 1, c_pri: 9}
+c_ajuste_viejo_c = {c_viejo_ult: 1, c_viejo_pri: 9}
 c_orden_viejo_c = [
     num for _orden, num in sorted(
         (c_ajuste_viejo_c.get(str(f["num"]), int(f["orden"])), str(f["num"]))
-        for f in c_rt.calent_items
+        for f in c_origen
     )
 ]
 chequear_cierre(
     "10p. quien ya tenía orden o duración ajustados conserva su rutina "
-    "completa al convertirse a la selección",
-    len(c_sel_c) == len(c_rt.calent_items) and c_orden_c == c_orden_viejo_c
-    and c_orden_c[0] == c_ult
-    and c_dur_c[c_ult] == "30 s" and c_dur_c[c_pri] == "60 s"
+    "completa al convertirse a la selección (solo los ejercicios de entonces)",
+    len(c_origen) == 11
+    and len(c_sel_c) == len(c_origen) and c_orden_c == c_orden_viejo_c
+    and c_orden_c[0] == c_viejo_ult
+    and set(c_orden_c) == database.CALENT_ORIGEN == {
+        "01", "02", "03", "04", "05", "06", "07", "08", "09", "10", "12"}
+    and c_dur_c[c_viejo_ult] == "30 s" and c_dur_c[c_viejo_pri] == "60 s"
     and all(c_dur_c[str(f["num"])] == f["duracion"]
-            for f in c_rt.calent_items
-            if str(f["num"]) not in (c_ult, c_pri))
+            for f in c_origen
+            if str(f["num"]) not in (c_viejo_ult, c_viejo_pri))
     and database.get_calentamiento_paciente(pid_c) == {},
     f"{[(f['num'], f['duracion']) for f in c_sel_c]}")
 
@@ -2514,7 +2536,7 @@ app.geometry("900x600+40+40")
 app.update_idletasks()
 app.update()
 chequear_cierre(
-    "10r. calentamiento: con ventana de 900x600 los 5 botones SIGUEN "
+    "10r. calentamiento: con ventana de 900x600 los 6 botones SIGUEN "
     "visibles y dentro de la ventana",
     all(c_botones_calent[nombre].winfo_ismapped()
         and c_botones_calent[nombre].winfo_height() >= 20
@@ -2536,6 +2558,207 @@ c_rt.notebook_rut.select(c_sub_antes)
 app.notebook.select(c_pestana_antes)
 app.update()
 c_rt._sem_cargar_paciente()
+
+# rutinas predefinidas (calentamiento_rutinas.json): el desplegable arranca
+# en su rótulo; al elegir una se ve su ficha con las miniaturas de sus
+# ejercicios, y CARGAR RUTINA se los añade al paciente en orden
+from rutinas_tab import CALENT_SIN_RUTINA  # noqa: E402
+
+c_rutinas = c_rt.calent_rutinas
+chequear_cierre(
+    "10s. rutinas predefinidas: el desplegable arranca en su rótulo y trae "
+    "las 7 rutinas del archivo, cada una con ejercicios, descripción y fuente",
+    list(c_rt.calent_rutina_combo["values"])
+    == [CALENT_SIN_RUTINA] + [r["nombre"] for r in c_rutinas]
+    and len(c_rutinas) == 7 and c_rt._rutina_calent_elegida() is None
+    and all(r.get("descripcion") and r.get("fuente") and r.get("ejercicios")
+            and all(c_rt._ficha_calentamiento(e["num"]) for e in r["ejercicios"])
+            for r in c_rutinas),
+    f"{list(c_rt.calent_rutina_combo['values'])}")
+
+c_rutina = c_rutinas[0]
+# con la pestaña en pantalla, para medir la ilustración en su hueco de verdad
+c_pestana_rutinas = app.notebook.select()
+app.notebook.select(c_rt.marco)
+c_rt.notebook_rut.select(0)
+app.update()
+c_rt.calent_rutina_combo.current(1)
+c_rt._al_elegir_rutina_calent()
+app.update()
+time.sleep(0.3)
+app.update()
+c_texto_rutina = c_rt.calent_desc.get("1.0", "end")
+chequear_cierre(
+    "10t. al elegir una rutina se ve su ficha (nombre, ejercicios en orden, "
+    "descripción y fuente) con sus miniaturas; al elegir un ejercicio "
+    "vuelve el rótulo",
+    f"RUTINA: {c_rutina['nombre']}" in c_texto_rutina
+    and c_rutina["descripcion"] in c_texto_rutina
+    and c_rutina["fuente"] in c_texto_rutina
+    and [c_rt._ficha_calentamiento(e["num"])["nombre"] for e in c_rutina["ejercicios"]]
+    == [c_rt._ficha_calentamiento(e["num"])["nombre"]
+        for e in c_rutina["ejercicios"]
+        if c_rt._ficha_calentamiento(e["num"])["nombre"] in c_texto_rutina]
+    and c_rt.calent_foto is not None
+    and c_rt.calent_foto.width() <= c_rt.calent_img.winfo_width()
+    and c_rt.calent_foto.height() <= c_rt.calent_img.winfo_height()
+    and c_rt.calent_foto.width() > 200,
+    f"{c_texto_rutina[:200]} {c_rt.calent_foto}")
+c_elegir_calent(c_ter)
+app.update()
+time.sleep(0.3)
+app.update()
+chequear_cierre(
+    "10t1. al volver a un ejercicio del catálogo, el desplegable de rutinas "
+    "queda en el rótulo y se ve la ilustración del ejercicio, entera",
+    c_rt.calent_rutina_combo.current() == 0
+    and c_rt._rutina_calent_elegida() is None
+    and c_rt.calent_actual["num"] == c_rt._ficha_calentamiento(c_ter)["num"]
+    and c_rt.calent_foto is not None
+    and c_rt.calent_foto.width() <= c_rt.calent_img.winfo_width()
+    and c_rt.calent_foto.height() <= c_rt.calent_img.winfo_height()
+    # aprovecha todo el alto (o todo el ancho) de su panel
+    and (c_rt.calent_foto.height() >= c_rt.calent_img.winfo_height() - 1
+         or c_rt.calent_foto.width() >= c_rt.calent_img.winfo_width() - 1)
+    # panel bajo: se ve solo la zona del dibujo (lámina más ancha que alta,
+    # sin título ni claves); panel alto: la lámina entera (1280 x 1067)
+    and ((c_rt.calent_img.winfo_height() < 230
+          and c_rt.calent_foto.width() / c_rt.calent_foto.height() > 1.4)
+         or (c_rt.calent_img.winfo_height() >= 230
+             and abs(c_rt.calent_foto.width() / c_rt.calent_foto.height()
+                     - 1280 / 1067) < 0.02)),
+    f"{c_rt.calent_rutina_combo.current()} {c_rt.calent_img.winfo_width()}x"
+    f"{c_rt.calent_img.winfo_height()} "
+    f"{c_rt.calent_foto and c_rt.calent_foto.width()}x"
+    f"{c_rt.calent_foto and c_rt.calent_foto.height()}")
+
+# con una ventana más alta, la ilustración es la que crece (la tabla del
+# paciente conserva su alto) y se reencuadra entera
+c_alto_app_antes = app.winfo_height()
+c_alto_img_chico = c_rt.calent_img.winfo_height()
+c_alto_tabla_chico = c_rt.calent_tree.winfo_height()
+app.geometry("960x900+40+40")
+app.update()
+time.sleep(0.3)
+app.update()
+c_crecio = app.winfo_height() - c_alto_app_antes
+if c_crecio < 40:
+    print(f"     (10t2 no se puede medir en esta pantalla: la ventana no pasa "
+          f"de {app.winfo_height()} px de alto)")
+else:
+    chequear_cierre(
+        "10t2. al hacer la ventana más alta, el espacio extra va a la "
+        "ilustración (entera, sin recortes) y no a la tabla del paciente",
+        c_rt.calent_img.winfo_height() > c_alto_img_chico + 40
+        and c_rt.calent_foto is not None
+        and c_rt.calent_foto.height() <= c_rt.calent_img.winfo_height()
+        and c_rt.calent_foto.width() <= c_rt.calent_img.winfo_width()
+        and c_rt.calent_tree.winfo_height() == c_alto_tabla_chico,
+        f"{c_alto_img_chico}->{c_rt.calent_img.winfo_height()} "
+        f"tabla {c_alto_tabla_chico}->{c_rt.calent_tree.winfo_height()} "
+        f"foto {c_rt.calent_foto and c_rt.calent_foto.width()}x"
+        f"{c_rt.calent_foto and c_rt.calent_foto.height()}")
+app.geometry("960x800+40+40")
+app.update()
+time.sleep(0.3)
+app.update()
+app.notebook.select(c_pestana_rutinas)
+app.update()
+
+# CARGAR RUTINA con Ana (su tabla está vacía)
+c_nums_rutina = [str(e["num"]) for e in c_rutina["ejercicios"]]
+c_rt.calent_rutina_combo.current(1)
+AVISOS.clear()
+c_rt._cargar_rutina_calent()
+c_sel_rutina = database.get_calentamiento_seleccion(pid_a)
+chequear_cierre(
+    "10u. CARGAR RUTINA añade al paciente los ejercicios de la rutina, en "
+    "su orden y con su duración, sin preguntar nada",
+    [str(f["num"]) for f in c_sel_rutina] == c_nums_rutina
+    and [f["duracion"] for f in c_sel_rutina] == [e["duracion"] for e in c_rutina["ejercicios"]]
+    and [fila[0] for fila in c_filas_calent()]
+    == [str(i) for i in range(1, len(c_nums_rutina) + 1)]
+    and c_rt.calent_lbl_total.cget("text") == f"{len(c_nums_rutina)} ejercicios"
+    and AVISOS == [],
+    f"{[(f['num'], f['duracion']) for f in c_sel_rutina]} {AVISOS}")
+
+c_plan_rutina = c_rt._plan_calentamiento()
+c_imprimir_calent_capturado()
+c_paginas_rut = PdfReader(str(c_pdf_calent)).pages
+c_texto_rut = "".join("".join(p.extract_text() for p in c_paginas_rut).split())
+chequear_cierre(
+    "10v. si lo que tiene el paciente es una rutina, el PDF trae su bloque "
+    "RUTINA PREDEFINIDA (nombre, descripción y fuente) y cada ejercicio "
+    "entero en su propia página",
+    calentamiento_print.rutina_del_plan(c_plan_rutina, c_rutinas) is c_rutina
+    and "RUTINAPREDEFINIDA" in c_texto_rut
+    and "".join(c_rutina["nombre"].split()) in c_texto_rut
+    and "".join(c_rutina["descripcion"].split())[:60] in c_texto_rut
+    and "Fuente:" in c_texto_rut
+    and sum("POSICIÓNINICIAL" in "".join(p.extract_text().split())
+            for p in c_paginas_rut) == len(c_nums_rutina)
+    and len(c_paginas_rut) == len(c_nums_rutina) + 1
+    and c_abiertos_calent == [str(c_pdf_calent)],
+    f"{len(c_paginas_rut)} páginas {c_abiertos_calent}")
+
+# cargarla otra vez no duplica nada: solo avisa
+AVISOS.clear()
+c_rt._cargar_rutina_calent()
+chequear_cierre(
+    "10w. cargar la rutina otra vez no duplica nada: solo informa",
+    [str(f["num"]) for f in database.get_calentamiento_seleccion(pid_a)]
+    == c_nums_rutina
+    and len(AVISOS) == 1 and AVISOS[0][0] == "showinfo",
+    f"{len(database.get_calentamiento_seleccion(pid_a))} {AVISOS}")
+
+# si le falta un ejercicio, ya no es la rutina y el PDF no la presenta como tal
+c_rt.calent_tree.selection_set(c_rt.calent_tree.get_children()[0])
+c_rt._quitar_calent()
+c_rt.calent_rutina_combo.current(1)
+AVISOS.clear()
+c_imprimir_calent_capturado()
+c_texto_sin_rut = "".join("".join(
+    p.extract_text() for p in PdfReader(str(c_pdf_calent)).pages).split())
+chequear_cierre(
+    "10x. si al paciente le falta un ejercicio de la rutina, el PDF ya no "
+    "la presenta como rutina predefinida",
+    calentamiento_print.rutina_del_plan(c_rt._plan_calentamiento(), c_rutinas) is None
+    and "RUTINAPREDEFINIDA" not in c_texto_sin_rut and AVISOS == [],
+    f"{AVISOS}")
+
+# un ejercicio guardado con el catálogo anterior (nombre o ilustración
+# viejos) se muestra y se imprime con los datos del catálogo de ahora
+with database.get_connection() as c_conn:
+    c_conn.execute(
+        "UPDATE calentamiento_seleccion SET nombre = 'NOMBRE VIEJO', "
+        "imagen = 'no_existe' WHERE paciente_id = ? AND num = ?",
+        (pid_a, c_nums_rutina[1]),
+    )
+c_rt._cargar_calentamiento_paciente()
+c_plan_viejo = c_rt._plan_calentamiento()
+chequear_cierre(
+    "10y. un ejercicio guardado con el catálogo anterior se muestra y se "
+    "imprime con el nombre y la ilustración del catálogo de ahora",
+    "NOMBRE VIEJO" not in [fila[1] for fila in c_filas_calent()]
+    and all(f["imagen"] == c_rt._ficha_calentamiento(f["num"])["imagen"]
+            and f["nombre"] == c_rt._ficha_calentamiento(f["num"])["nombre"]
+            for f in c_plan_viejo),
+    f"{[(f['num'], f['nombre'], f['imagen']) for f in c_plan_viejo]}")
+
+# sin paciente: CARGAR RUTINA solo avisa
+c_rt._paciente_actual = lambda: None
+try:
+    AVISOS.clear()
+    c_rt._cargar_rutina_calent()
+finally:
+    del c_rt._paciente_actual
+chequear_cierre(
+    "10z. sin paciente, CARGAR RUTINA solo avisa",
+    len(AVISOS) == 1 and AVISOS[0][0] == "showwarning"
+    and len(database.get_calentamiento_seleccion(pid_a)) == len(c_nums_rutina) - 1,
+    f"{AVISOS}")
+c_rt.calent_rutina_combo.current(0)
+c_elegir_calent(c_ter)
 
 # ---------------------------------------------------------------- 11) menús
 biblio = {"tiempos": ["Desayuno", "Comida"],

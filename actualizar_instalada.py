@@ -46,6 +46,7 @@ ARCHIVOS_DATOS = (
     "abdominales_ejercicios.json",
     "brazos_ejercicios.json",
     "calentamiento_powerlifting.json",
+    "calentamiento_rutinas.json",  # rutinas de calentamiento predefinidas
     "catalogo_smae_web.json",
     "espalda_ejercicios.json",
     "gluteos_ejercicios.json",

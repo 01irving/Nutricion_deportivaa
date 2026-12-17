@@ -1,0 +1,285 @@
+[
+  {
+    "id": "general",
+    "nombre": "Calentamiento dinámico general",
+    "objetivo": "Cualquier sesión de fuerza",
+    "fuente": "Ayala et al., 2017 (PLoS One) · Sople y Wilcox, 2025 · Li et al., 2023",
+    "descripcion": "Plantilla corta para cualquier día de entrenamiento: eleva la temperatura con trote y recorre los grandes grupos con estiramientos en movimiento. Se apoya en el calentamiento dinámico de Ayala et al. (2017) y en las recomendaciones de Sople y Wilcox (2025). El metaanálisis de Li et al. (2023) halló que 7 a 10 minutos de trabajo dinámico dan el mejor resultado y que el estiramiento estático previo reduce la fuerza explosiva.",
+    "ejercicios": [
+      {
+        "num": "16",
+        "duracion": "2 min"
+      },
+      {
+        "num": "17",
+        "duracion": "45 s"
+      },
+      {
+        "num": "18",
+        "duracion": "45 s"
+      },
+      {
+        "num": "19",
+        "duracion": "45 s"
+      },
+      {
+        "num": "20",
+        "duracion": "45 s"
+      },
+      {
+        "num": "23",
+        "duracion": "45 s"
+      },
+      {
+        "num": "22",
+        "duracion": "45 s"
+      },
+      {
+        "num": "25",
+        "duracion": "60 s"
+      },
+      {
+        "num": "26",
+        "duracion": "45 s"
+      }
+    ]
+  },
+  {
+    "id": "ramp_inferior",
+    "nombre": "RAMP tren inferior",
+    "objetivo": "Sentadilla, peso muerto, zancadas",
+    "fuente": "Jeffreys, 2007 (UK Strength and Conditioning Association) · Ribeiro et al., 2020",
+    "descripcion": "Estructura RAMP de Jeffreys (2007): Raise (elevar la temperatura), Activate y Mobilise (activar y movilizar) y Potentiate (potenciar con el gesto del día). Termina con saltos y con el gesto de la sentadilla con barra vacía. Después hay que seguir subiendo la carga por series antes de las series de trabajo (Ribeiro et al., 2020).",
+    "ejercicios": [
+      {
+        "num": "16",
+        "duracion": "2 min"
+      },
+      {
+        "num": "02",
+        "duracion": "45 s"
+      },
+      {
+        "num": "24",
+        "duracion": "60 s"
+      },
+      {
+        "num": "01",
+        "duracion": "45 s"
+      },
+      {
+        "num": "06",
+        "duracion": "45 s"
+      },
+      {
+        "num": "26",
+        "duracion": "45 s"
+      },
+      {
+        "num": "27",
+        "duracion": "45 s"
+      },
+      {
+        "num": "14",
+        "duracion": "45 s"
+      }
+    ]
+  },
+  {
+    "id": "ramp_superior",
+    "nombre": "RAMP tren superior",
+    "objetivo": "Press banca, press militar, remo, dominadas",
+    "fuente": "Jeffreys, 2007 (UK Strength and Conditioning Association) · Chen et al., 2022 · Ribeiro et al., 2020",
+    "descripcion": "El mismo esquema RAMP centrado en hombro y torso: círculos y rotación torácica, activación con banda de empuje, remo y manguito rotador, plancha lateral y el gesto del press banca con barra vacía. El trabajo con banda mejoró el rendimiento del tren superior en Chen et al. (2022).",
+    "ejercicios": [
+      {
+        "num": "16",
+        "duracion": "2 min"
+      },
+      {
+        "num": "22",
+        "duracion": "45 s"
+      },
+      {
+        "num": "05",
+        "duracion": "45 s"
+      },
+      {
+        "num": "04",
+        "duracion": "45 s"
+      },
+      {
+        "num": "08",
+        "duracion": "45 s"
+      },
+      {
+        "num": "09",
+        "duracion": "60 s"
+      },
+      {
+        "num": "11",
+        "duracion": "45 s"
+      },
+      {
+        "num": "10",
+        "duracion": "60 s"
+      },
+      {
+        "num": "15",
+        "duracion": "45 s"
+      }
+    ]
+  },
+  {
+    "id": "sentadilla_peso_muerto",
+    "nombre": "Día de sentadilla y peso muerto",
+    "objetivo": "Bisagra de cadera y sentadilla profunda",
+    "fuente": "Kim et al., 2015 · Dill et al., 2014 · McGill et al., 2009 · Ribeiro et al., 2020",
+    "descripcion": "Movilidad de lo que limita la sentadilla profunda: tobillo (Kim et al., 2015; Dill et al., 2014), cadera y cadena posterior (McGill et al., 2009), activación de glúteo y, al final, los dos gestos del día con barra vacía. Después se sigue subiendo la carga por series (Ribeiro et al., 2020).",
+    "ejercicios": [
+      {
+        "num": "01",
+        "duracion": "45 s"
+      },
+      {
+        "num": "02",
+        "duracion": "45 s"
+      },
+      {
+        "num": "03",
+        "duracion": "60 s"
+      },
+      {
+        "num": "07",
+        "duracion": "60 s"
+      },
+      {
+        "num": "06",
+        "duracion": "45 s"
+      },
+      {
+        "num": "26",
+        "duracion": "45 s"
+      },
+      {
+        "num": "13",
+        "duracion": "45 s"
+      },
+      {
+        "num": "14",
+        "duracion": "45 s"
+      }
+    ]
+  },
+  {
+    "id": "fifa11",
+    "nombre": "FIFA 11+ adaptado (sin pareja)",
+    "objetivo": "Prevención de lesiones",
+    "fuente": "Manual FIFA 11+ (F-MARC) · Soligard et al., 2008 (BMJ) · Bizzini y Dvorak, 2015",
+    "descripcion": "Versión reducida del FIFA 11+: carreras de la parte 1 y los ejercicios de fuerza y salto de la parte 2 que no necesitan pareja (banca lateral, sentadilla con talones, zancada caminando y saltos verticales). Se quitan los ejercicios con pareja y las carreras de la parte 3. Es un programa para prevenir lesiones, no para rendir al máximo: tras el programa completo se esprinta algo más lento que tras un calentamiento dinámico corto (Ayala et al., 2017).",
+    "ejercicios": [
+      {
+        "num": "16",
+        "duracion": "2 min"
+      },
+      {
+        "num": "02",
+        "duracion": "45 s"
+      },
+      {
+        "num": "20",
+        "duracion": "45 s"
+      },
+      {
+        "num": "21",
+        "duracion": "45 s"
+      },
+      {
+        "num": "10",
+        "duracion": "60 s"
+      },
+      {
+        "num": "26",
+        "duracion": "45 s"
+      },
+      {
+        "num": "25",
+        "duracion": "60 s"
+      },
+      {
+        "num": "27",
+        "duracion": "45 s"
+      }
+    ]
+  },
+  {
+    "id": "ayala_dinamico",
+    "nombre": "Calentamiento dinámico de Ayala et al. (2017)",
+    "objetivo": "Rendimiento en sprint y salto",
+    "fuente": "Ayala et al., 2017 (PLoS One 12(1):e0169660)",
+    "descripcion": "Recreación del calentamiento dinámico de 16 ejercicios que Ayala et al. (2017) compararon con el FIFA 11+ y el Harmoknee en futbolistas aficionados: fue el único que no empeoró el sprint de 10 y 20 m. Se omiten los que necesitan pista o balón (carioca, esprints con cambio de dirección y saltos con sprint).",
+    "ejercicios": [
+      {
+        "num": "18",
+        "duracion": "45 s"
+      },
+      {
+        "num": "19",
+        "duracion": "45 s"
+      },
+      {
+        "num": "23",
+        "duracion": "45 s"
+      },
+      {
+        "num": "22",
+        "duracion": "45 s"
+      },
+      {
+        "num": "20",
+        "duracion": "45 s"
+      },
+      {
+        "num": "24",
+        "duracion": "60 s"
+      },
+      {
+        "num": "03",
+        "duracion": "60 s"
+      },
+      {
+        "num": "27",
+        "duracion": "45 s"
+      }
+    ]
+  },
+  {
+    "id": "pep",
+    "nombre": "PEP adaptado (Santa Monica)",
+    "objetivo": "Prevención de lesión de rodilla",
+    "fuente": "PEP (Santa Monica Orthopaedic and Sports Medicine Research Foundation) · Mandelbaum et al., 2005 · Gilchrist et al., 2008",
+    "descripcion": "Partes de calentamiento, fortalecimiento y pliometría del programa PEP, que redujo las roturas del ligamento cruzado anterior en futbolistas (Mandelbaum et al., 2005; Gilchrist et al., 2008). Se omiten el ejercicio de isquiotibiales con pareja, las elevaciones de talón a una pierna y los estiramientos estáticos del final, que el propio programa permite dejar para después de entrenar.",
+    "ejercicios": [
+      {
+        "num": "16",
+        "duracion": "2 min"
+      },
+      {
+        "num": "20",
+        "duracion": "45 s"
+      },
+      {
+        "num": "21",
+        "duracion": "45 s"
+      },
+      {
+        "num": "25",
+        "duracion": "60 s"
+      },
+      {
+        "num": "27",
+        "duracion": "45 s"
+      }
+    ]
+  }
+]

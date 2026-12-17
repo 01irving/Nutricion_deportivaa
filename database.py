@@ -1869,14 +1869,22 @@ def delete_calentamiento_seleccion_paciente(paciente_id):
         )
 
 
+# Ejercicios que tenía el catálogo de calentamiento cuando el calentamiento
+# impreso era el catálogo COMPLETO con ajustes (modelo viejo): del 01 al 10
+# y el 12 —el 11 tenía imagen pero no ficha—. Al convertir a alguien que
+# todavía tiene ajustes de entonces se le dan solo estos; los añadidos
+# después al catálogo no se le cuelan en la rutina.
+CALENT_ORIGEN = {f"{i:02d}" for i in (1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 12)}
+
+
 def migrar_calentamiento_paciente(paciente_id, catalogo):
     """Convierte a la selección a un paciente que todavía solo tiene el
     orden o la duración ajustados en la tabla vieja. Antes su calentamiento
     impreso era el catálogo COMPLETO con esos ajustes: la selección queda
-    igual —todas las fichas de `catalogo`, en su orden efectivo y con su
-    duración— y los ajustes viejos se borran para no convertirlos dos veces
-    (si el paciente vacía su selección no vuelven a aparecer). Devuelve la
-    selección ya convertida, o [] si el paciente no tenía ajustes."""
+    igual —las fichas de entonces (CALENT_ORIGEN), en su orden efectivo y
+    con su duración— y los ajustes viejos se borran para no convertirlos dos
+    veces (si el paciente vacía su selección no vuelven a aparecer). Devuelve
+    la selección ya convertida, o [] si el paciente no tenía ajustes."""
     with get_connection() as conn:
         _asegurar_tabla_calentamiento(conn)
         _asegurar_tabla_calentamiento_seleccion(conn)
@@ -1891,6 +1899,8 @@ def migrar_calentamiento_paciente(paciente_id, catalogo):
         plan = []
         for ficha in catalogo:
             num = str(ficha.get("num"))
+            if num not in CALENT_ORIGEN:
+                continue
             if num in ajustes:
                 orden, duracion = ajustes[num]
                 plan.append((

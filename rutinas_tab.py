@@ -57,6 +57,10 @@ OPCION_DESCANSO = "— Día de descanso —"
 # Duraciones que se pueden poner a un ejercicio del calentamiento
 CALENT_DURACIONES = ("30 s", "45 s", "60 s", "75 s", "90 s", "2 min", "3 min")
 
+# Primera opción del desplegable de rutinas de calentamiento: es el rótulo,
+# no una rutina (así no hay ninguna elegida al abrir la pestaña)
+CALENT_SIN_RUTINA = "Rutina predefinida…"
+
 # ----------------------------------------------------------------------
 # Plantillas de rutina semanal (patrón del combo "Menú:" de la pestaña
 # Menús). Los ejercicios son (grupo, num, marca) del catálogo de
@@ -3280,6 +3284,7 @@ class RutinasTab:
         self.calent_catalogo = []      # fichas que muestra la lista (la zona elegida)
         self.calent_actual = None      # ficha del catálogo elegida
         self.calent_seleccion = []     # ejercicios del paciente (su tabla)
+        self.calent_rutinas = calentamiento_print.cargar_rutinas()
 
         contenedor = ttk.Frame(marco, style="Gym.TFrame")
         contenedor.pack(fill="both", expand=True, padx=10, pady=(2, 6))
@@ -3326,12 +3331,21 @@ class RutinasTab:
         self.calent_desc.pack(side="left", fill="both", expand=True)
         barra_desc.pack(side="right", fill="y")
 
-        panel_img = ttk.LabelFrame(superior, text="Ilustración", padding=4)
+        panel_img = ttk.LabelFrame(superior, text="Ilustración", padding=4,
+                                   width=330, height=40)
         panel_img.pack(side="right", fill="both", expand=True)
+        # el panel no toma el tamaño de la ilustración: al encajarla en su
+        # hueco no cambia el reparto de anchos con «Cómo realizarlo»
+        panel_img.pack_propagate(False)
         self.calent_img = tk.Label(
             panel_img, bg=GRIS_OSCURO, fg=GRIS_TEXTO, font=("Segoe UI", 9), text=""
         )
         self.calent_img.pack(expand=True, fill="both")
+        self.calent_img.bind("<Configure>", self._al_cambiar_tamano_calent)
+        self.calent_previa = None       # ("ejercicio" | "rutina", [imágenes])
+        self._calent_repinto = None     # reencuadrado pendiente (after)
+        self._calent_pintado_en = None  # tamaño del panel del último encaje
+        self._calent_minis = {}         # láminas ya reducidas, por clave
 
         # --- Selección del paciente ---
         marco_pac = ttk.LabelFrame(
@@ -3427,11 +3441,35 @@ class RutinasTab:
             activeforeground=BLANCO, relief="flat", padx=12, pady=3, cursor="hand2",
         ).pack(side="left")
 
-        filtros.pack(fill="x", pady=(0, 6))
-        marco_pac.pack(side="bottom", fill="both", expand=True, pady=(6, 0))
-        marco_alta.pack(side="bottom", fill="x", pady=(6, 0))
-        superior.pack(fill="both", expand=True)
+        # --- Rutinas predefinidas (calentamiento_rutinas.json) ---
+        self.calent_rutina_combo = ttk.Combobox(
+            marco_alta, state="readonly", width=24, style="Gym.TCombobox",
+        )
+        self.calent_rutina_combo.pack(side="left", fill="x", expand=True, padx=(18, 6))
+        self.calent_rutina_combo.bind(
+            "<<ComboboxSelected>>", self._al_elegir_rutina_calent
+        )
+        tk.Button(
+            marco_alta, text="CARGAR RUTINA", command=self._cargar_rutina_calent,
+            font=("Impact", 9), fg=NEGRO, bg=NEON, activebackground=NARANJA,
+            activeforeground=BLANCO, relief="flat", padx=8, pady=3, cursor="hand2",
+        ).pack(side="left")
 
+        # Rejilla en vez de pack: la fila de arriba («Cómo realizarlo» e
+        # «Ilustración») es la única que crece con la ventana; la tabla del
+        # paciente conserva su alto (cinco renglones y sus botones). Si la
+        # ventana es más baja que el contenido, lo que se sacrifica es esa
+        # fila de arriba, nunca los botones.
+        contenedor.columnconfigure(0, weight=1)
+        filtros.grid(row=0, column=0, sticky="ew", pady=(0, 6))
+        superior.grid(row=1, column=0, sticky="nsew")
+        marco_pac.grid(row=2, column=0, sticky="nsew", pady=(6, 0))
+        marco_alta.grid(row=3, column=0, sticky="ew", pady=(6, 0))
+        contenedor.rowconfigure(1, weight=1)
+
+        # antes de mostrar el primer ejercicio, que devuelve el desplegable
+        # de rutinas a su rótulo
+        self._cargar_rutinas_calent()
         self._cargar_zonas_calent()
 
     # ------------------------------------------------------------------
@@ -3457,6 +3495,252 @@ class RutinasTab:
         self.calent_zona_combo["values"] = ["Todos"] + zonas
         self.calent_zona_combo.current(0)
         self._cargar_catalogo_calent()
+
+    def _cargar_rutinas_calent(self):
+        """Llena el desplegable de rutinas predefinidas."""
+        self.calent_rutina_combo["values"] = [CALENT_SIN_RUTINA] + [
+            str(r.get("nombre") or "") for r in getattr(self, "calent_rutinas", [])
+        ]
+        self.calent_rutina_combo.current(0)
+
+    def _rutina_calent_elegida(self):
+        """Rutina del desplegable, o None si está en el rótulo inicial."""
+        idx = self.calent_rutina_combo.current()
+        rutinas = getattr(self, "calent_rutinas", [])
+        if idx <= 0 or idx > len(rutinas):
+            return None
+        return rutinas[idx - 1]
+
+    def _al_elegir_rutina_calent(self, event=None):
+        rutina = self._rutina_calent_elegida()
+        if rutina:
+            self._mostrar_rutina_calent(rutina)
+
+    def _mostrar_rutina_calent(self, rutina):
+        """Describe la rutina en el panel «Cómo realizarlo» y pone en el de
+        ilustración sus ejercicios en orden."""
+        ejercicios = rutina.get("ejercicios", [])
+        total = calentamiento_print.duracion_total([e.get("duracion") for e in ejercicios])
+        texto = [f"RUTINA: {rutina.get('nombre', '')}"
+                 + (f"  ·  unos {int(round(total / 60))} min" if total is not None else "")]
+        if rutina.get("objetivo"):
+            texto.append(f"Objetivo: {rutina['objetivo']}")
+        texto.append("")
+        for posicion, item in enumerate(ejercicios, start=1):
+            ficha = self._ficha_calentamiento(item.get("num")) or {}
+            texto.append(
+                f"{posicion}. {ficha.get('nombre') or item.get('num')}"
+                f" — {item.get('duracion') or ficha.get('duracion', '')}"
+            )
+        if rutina.get("descripcion"):
+            texto.extend(["", rutina["descripcion"]])
+        if rutina.get("fuente"):
+            texto.extend(["", "Fuente: " + str(rutina["fuente"])])
+        texto.extend(["", "Pulsa CARGAR RUTINA para añadírsela al paciente."])
+        self.calent_desc.configure(state="normal")
+        self.calent_desc.delete("1.0", "end")
+        self.calent_desc.insert("1.0", "\n".join(texto))
+        self.calent_desc.configure(state="disabled")
+
+        miniaturas = [m for m in (self._miniatura_calent(
+            (self._ficha_calentamiento(item.get("num")) or {}).get("imagen"))
+            for item in rutina.get("ejercicios", [])) if m is not None]
+        self.calent_previa = ("rutina", miniaturas)
+        self._calent_franja = None
+        self._pintar_previa_calent()
+
+    def _miniatura_calent(self, clave):
+        """Versión reducida (640 px de ancho) de una lámina, leída una sola
+        vez: así reencuadrar al redimensionar la ventana es inmediato.
+        None si la lámina no existe."""
+        clave = str(clave or "")
+        minis = self.__dict__.setdefault("_calent_minis", {})
+        if clave not in minis:
+            ruta = os.path.join(RUTA_IMAGENES, "calentamiento", f"cal_{clave}.jpeg")
+            try:
+                with Image.open(ruta) as imagen:
+                    # decodifica el JPEG ya reducido (una cuarta parte)
+                    imagen.draft("RGB", (640, 534))
+                    minis[clave] = imagen.convert("RGB")
+            except Exception:
+                minis[clave] = None
+        return minis[clave]
+
+    def _zona_dibujo_calent(self, clave):
+        """[arriba, abajo] —fracciones del alto— que ocupa el dibujo dentro de
+        una lámina, según laminas.json (lo escribe el generador de láminas).
+        None si esa lámina no está anotada."""
+        zonas = self.__dict__.setdefault("_calent_zonas", {})
+        if not zonas:
+            try:
+                with open(os.path.join(RUTA_IMAGENES, "calentamiento", "laminas.json"),
+                          encoding="utf-8") as fh:
+                    zonas.update(json.load(fh))
+            except Exception:
+                pass
+        valor = zonas.get(str(clave or ""))
+        if not (isinstance(valor, list) and len(valor) == 2
+                and 0 <= valor[0] < valor[1] <= 1):
+            return None
+        return float(valor[0]), float(valor[1])
+
+    def _al_cambiar_tamano_calent(self, event=None):
+        """El panel cambia de tamaño: se reencuadra la ilustración, esperando
+        un instante para no pintar en cada paso del redimensionado."""
+        if getattr(self, "_calent_repinto", None) is not None:
+            self.calent_img.after_cancel(self._calent_repinto)
+        self._calent_repinto = self.calent_img.after(120, self._repintar_previa_calent)
+
+    def _repintar_previa_calent(self):
+        self._calent_repinto = None
+        if ImageTk is None:
+            return
+        if (self.calent_img.winfo_width(), self.calent_img.winfo_height()) != \
+                getattr(self, "_calent_pintado_en", None):
+            self._pintar_previa_calent()
+
+    def _pintar_previa_calent(self):
+        """Encaja la vista previa —un ejercicio o la hoja de una rutina— en
+        el espacio que tenga el panel «Ilustración», entera y sin recortes."""
+        ancho, alto = self.calent_img.winfo_width(), self.calent_img.winfo_height()
+        self._calent_pintado_en = (ancho, alto)
+        if ancho < 40 or alto < 40:
+            ancho, alto = 300, 200      # el panel todavía no está en pantalla
+        tipo, imagenes = getattr(self, "calent_previa", None) or ("ejercicio", [])
+        if ImageTk is None:
+            self.calent_foto = None
+            self.calent_img.configure(
+                image="", text="Sin vista previa (Pillow no disponible)")
+            return
+        if not imagenes:
+            self.calent_foto = None
+            self.calent_img.configure(
+                image="", text="Sin ilustración" if tipo == "ejercicio"
+                else "Sin ilustraciones")
+            return
+        if tipo == "ejercicio":
+            foto = imagenes[0]
+            franja = getattr(self, "_calent_franja", None)
+            if alto < 230 and franja:
+                # panel bajo (lo habitual): solo la zona del dibujo, para que
+                # muñecos y flechas salgan más grandes; título y claves ya
+                # están en «Cómo realizarlo»
+                ancho_img, alto_img = foto.size
+                foto = foto.crop((0, int(franja[0] * alto_img), ancho_img,
+                                  int(franja[1] * alto_img)))
+            foto = foto.copy()
+            foto.thumbnail((ancho, alto), Image.Resampling.LANCZOS)
+        else:
+            foto = self._hoja_calent(imagenes, ancho, alto)
+        if foto is None:        # el panel es tan pequeño que no cabe nada
+            self.calent_foto = None
+            self.calent_img.configure(image="", text="")
+            return
+        self.calent_foto = ImageTk.PhotoImage(foto)
+        self.calent_img.configure(image=self.calent_foto, text="")
+
+    @staticmethod
+    def _hoja_calent(imagenes, ancho, alto):
+        """Miniaturas en orden dentro de un hueco de ancho x alto: prueba
+        todas las columnas y se queda con la que deja las láminas más
+        grandes (miden 1280 x 1067, tres quintos más anchas que altas)."""
+        total = len(imagenes)
+        separacion = 6
+        mejor = None
+        for columnas in range(1, total + 1):
+            filas = -(-total // columnas)
+            celda_ancho = (ancho - separacion * (columnas - 1)) // columnas
+            celda_alto = (alto - separacion * (filas - 1)) // filas
+            if celda_ancho < 24 or celda_alto < 20:
+                continue
+            largo = min(celda_ancho, int(celda_alto * 1.2))
+            if mejor is None or largo > mejor[0]:
+                mejor = (largo, columnas, filas, celda_ancho, celda_alto)
+        if mejor is None:
+            return None
+        _largo, columnas, filas, celda_ancho, celda_alto = mejor
+        hoja = Image.new(
+            "RGB",
+            (columnas * celda_ancho + separacion * (columnas - 1),
+             filas * celda_alto + separacion * (filas - 1)),
+            (30, 30, 30),   # el gris oscuro del panel: separa unas láminas de otras
+        )
+        for i, imagen in enumerate(imagenes):
+            copia = imagen.copy()
+            copia.thumbnail((celda_ancho, celda_alto), Image.Resampling.LANCZOS)
+            fila, columna = divmod(i, columnas)
+            hoja.paste(
+                copia,
+                (columna * (celda_ancho + separacion) + (celda_ancho - copia.width) // 2,
+                 fila * (celda_alto + separacion) + (celda_alto - copia.height) // 2),
+            )
+        return hoja
+
+    def _cargar_rutina_calent(self):
+        """CARGAR RUTINA: añade al paciente, en su orden y con su duración,
+        los ejercicios de la rutina que todavía no tiene. Los que ya estaban
+        se conservan (para empezar de cero, Vaciar selección)."""
+        paciente_id = self._paciente_actual()
+        if paciente_id is None:
+            messagebox.showwarning(
+                "Calentamiento", "Selecciona un paciente antes de cargar una rutina."
+            )
+            return
+        rutina = self._rutina_calent_elegida()
+        if not rutina:
+            messagebox.showwarning(
+                "Calentamiento",
+                "Elige una rutina del desplegable."
+                if getattr(self, "calent_rutinas", [])
+                else "No hay rutinas predefinidas (falta calentamiento_rutinas.json).",
+            )
+            return
+        tenidos = {
+            str(registro.get("num")) for registro in getattr(self, "calent_seleccion", [])
+        }
+        anadidos, error = 0, None
+        for item in rutina.get("ejercicios", []):
+            num = str(item.get("num"))
+            ficha = self._ficha_calentamiento(num)
+            if num in tenidos or ficha is None:
+                continue
+            duracion = item.get("duracion")
+            if duracion not in CALENT_DURACIONES:
+                duracion = ficha.get("duracion")
+            try:
+                database.insert_calentamiento_seleccion(
+                    {
+                        "paciente_id": paciente_id,
+                        "num": num,
+                        "nombre": ficha.get("nombre"),
+                        "zona": ficha.get("zona"),
+                        "equipo": ficha.get("equipo"),
+                        "imagen": ficha.get("imagen"),
+                        "duracion": duracion,
+                    }
+                )
+            except Exception as exc:
+                error = exc
+                break
+            tenidos.add(num)
+            anadidos += 1
+        self._cargar_calentamiento_paciente()
+        if error is not None:
+            messagebox.showerror(
+                "Calentamiento", f"No se pudo cargar la rutina:\n{error}"
+            )
+            return
+        if anadidos == 0:
+            messagebox.showinfo(
+                "Calentamiento",
+                "El paciente ya tiene todos los ejercicios de esta rutina.",
+            )
+            return
+        repetidos = len(rutina.get("ejercicios", [])) - anadidos
+        self._mensaje(
+            f"Rutina «{rutina.get('nombre', '')}»: {anadidos} añadidos"
+            + (f", {repetidos} ya los tenía" if repetidos else "")
+        )
 
     def _al_cambiar_zona_calent(self, event=None):
         self._cargar_catalogo_calent()
@@ -3503,24 +3787,25 @@ class RutinasTab:
         sugerida = str(ficha.get("duracion") or "").strip()
         if sugerida in CALENT_DURACIONES:
             self.calent_dur_var.set(sugerida)
+        # el desplegable de rutinas vuelve a su rótulo: los paneles ya no
+        # muestran una rutina
+        if hasattr(self, "calent_rutina_combo"):
+            self.calent_rutina_combo.current(0)
 
     def _cargar_imagen_calent(self, ficha):
         if ImageTk is None:
+            self.calent_previa = None
             self.calent_img.configure(image="", text="Sin vista previa (Pillow no disponible)")
             return
-        ruta = os.path.join(
-            RUTA_IMAGENES, "calentamiento", "cal_%s.jpeg" % ficha.get("imagen", "")
+        # la ilustración de ahora manda sobre la que se guardó con el catálogo
+        # anterior
+        ficha = self._ficha_vigente_calent(ficha)
+        mini = self._miniatura_calent(ficha.get("imagen"))
+        self._calent_franja = (
+            self._zona_dibujo_calent(ficha.get("imagen")) if mini is not None else None
         )
-        try:
-            with Image.open(ruta) as imagen:
-                copia = imagen.convert("RGB")
-                copia.thumbnail((320, 250))
-                self.calent_foto = ImageTk.PhotoImage(copia)
-        except Exception:
-            self.calent_foto = None
-            self.calent_img.configure(image="", text="Sin ilustración")
-            return
-        self.calent_img.configure(image=self.calent_foto, text="")
+        self.calent_previa = ("ejercicio", [mini] if mini is not None else [])
+        self._pintar_previa_calent()
 
     def _anadir_calent(self):
         """+ AÑADIR CALENTAMIENTO: guarda al momento en la selección del
@@ -3627,12 +3912,27 @@ class RutinasTab:
                 return ficha
         return None
 
+    def _ficha_vigente_calent(self, registro):
+        """Datos con los que se muestra y se imprime un ejercicio del
+        paciente. Manda el catálogo de ahora (nombre, zona, equipo e
+        ilustración corregidos); lo guardado cuando se añadió solo sirve
+        para los ejercicios que ya no están en el catálogo."""
+        ficha = self._ficha_calentamiento(registro.get("num"))
+        if not ficha:
+            return registro
+        vigente = dict(registro)
+        for campo in ("nombre", "zona", "equipo", "imagen"):
+            if ficha.get(campo):
+                vigente[campo] = ficha[campo]
+        return vigente
+
     def _render_calentamiento(self):
         for item in self.calent_tree.get_children():
             self.calent_tree.delete(item)
         for posicion, registro in enumerate(
             getattr(self, "calent_seleccion", []), start=1
         ):
+            registro = self._ficha_vigente_calent(registro)
             self.calent_tree.insert(
                 "",
                 "end",
@@ -3656,6 +3956,7 @@ class RutinasTab:
         for posicion, registro in enumerate(
             getattr(self, "calent_seleccion", []), start=1
         ):
+            registro = self._ficha_vigente_calent(registro)
             ficha = self._ficha_calentamiento(registro.get("num")) or {}
             plan.append(
                 {
@@ -3698,8 +3999,15 @@ class RutinasTab:
         if not ruta:
             return
         titulo_err = "Guardar PDF" if guardar else "Imprimir"
+        # si lo que tiene el paciente es, exactamente, una rutina
+        # predefinida, el PDF la presenta con su descripción y su fuente
+        rutina = calentamiento_print.rutina_del_plan(
+            plan, getattr(self, "calent_rutinas", [])
+        )
         try:
-            calentamiento_print.generar_pdf_calentamiento(ruta, paciente, plan)
+            calentamiento_print.generar_pdf_calentamiento(
+                ruta, paciente, plan, rutina=rutina
+            )
         except Exception as error:
             messagebox.showerror(
                 titulo_err, f"No se pudo generar el reporte:\n{error}"
