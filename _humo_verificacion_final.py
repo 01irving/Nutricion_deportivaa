@@ -7,9 +7,9 @@ predefinidas):
     zona Dinámico), con descripciones respaldadas por la literatura y una
     ilustración propia por ejercicio;
   - rutinas predefinidas en calentamiento_rutinas.json, solo de gimnasio
-    (el 18 dic salen las que venían del fútbol: FIFA 11+, Ayala 2017 y
-    PEP): un desplegable muestra su ficha con miniaturas y CARGAR RUTINA
-    las añade al paciente;
+    (el 18 dic salen las que venían del fútbol —FIFA 11+, Ayala 2017 y
+    PEP— y la dinámica general): un desplegable muestra su ficha con
+    miniaturas y CARGAR RUTINA las añade al paciente;
     si su selección es una rutina, el PDF la presenta con descripción y
     fuente, y cada ejercicio va entero en su página;
   - lo guardado con el catálogo anterior se muestra con los datos de ahora,
@@ -2569,14 +2569,14 @@ from rutinas_tab import CALENT_SIN_RUTINA  # noqa: E402
 c_rutinas = c_rt.calent_rutinas
 chequear_cierre(
     "10s. rutinas predefinidas: el desplegable arranca en su rótulo y trae "
-    "las 4 rutinas de gimnasio del archivo (sin las que venían del fútbol: "
-    "FIFA 11+, Ayala 2017 y PEP), cada una con ejercicios, descripción y "
-    "fuente",
+    "las 3 rutinas del archivo (RAMP inferior, RAMP superior y día de "
+    "sentadilla y peso muerto; fuera las de fútbol y la dinámica general), "
+    "cada una con ejercicios, descripción y fuente",
     list(c_rt.calent_rutina_combo["values"])
     == [CALENT_SIN_RUTINA] + [r["nombre"] for r in c_rutinas]
-    and len(c_rutinas) == 4 and c_rt._rutina_calent_elegida() is None
-    and {r["id"] for r in c_rutinas}
-    == {"general", "ramp_inferior", "ramp_superior", "sentadilla_peso_muerto"}
+    and len(c_rutinas) == 3 and c_rt._rutina_calent_elegida() is None
+    and [r["id"] for r in c_rutinas]
+    == ["ramp_inferior", "ramp_superior", "sentadilla_peso_muerto"]
     and all(r.get("descripcion") and r.get("fuente") and r.get("ejercicios")
             and all(c_rt._ficha_calentamiento(e["num"]) for e in r["ejercicios"])
             for r in c_rutinas),

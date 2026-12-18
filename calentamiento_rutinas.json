@@ -1,50 +1,5 @@
 [
   {
-    "id": "general",
-    "nombre": "Calentamiento dinámico general",
-    "objetivo": "Cualquier sesión de fuerza",
-    "fuente": "Ayala et al., 2017 (PLoS One) · Sople y Wilcox, 2025 · Li et al., 2023",
-    "descripcion": "Plantilla corta para cualquier día de entrenamiento: eleva la temperatura con trote y recorre los grandes grupos con estiramientos en movimiento. Se apoya en el calentamiento dinámico de Ayala et al. (2017) y en las recomendaciones de Sople y Wilcox (2025). El metaanálisis de Li et al. (2023) halló que 7 a 10 minutos de trabajo dinámico dan el mejor resultado y que el estiramiento estático previo reduce la fuerza explosiva.",
-    "ejercicios": [
-      {
-        "num": "16",
-        "duracion": "2 min"
-      },
-      {
-        "num": "17",
-        "duracion": "45 s"
-      },
-      {
-        "num": "18",
-        "duracion": "45 s"
-      },
-      {
-        "num": "19",
-        "duracion": "45 s"
-      },
-      {
-        "num": "20",
-        "duracion": "45 s"
-      },
-      {
-        "num": "23",
-        "duracion": "45 s"
-      },
-      {
-        "num": "22",
-        "duracion": "45 s"
-      },
-      {
-        "num": "25",
-        "duracion": "60 s"
-      },
-      {
-        "num": "26",
-        "duracion": "45 s"
-      }
-    ]
-  },
-  {
     "id": "ramp_inferior",
     "nombre": "RAMP tren inferior",
     "objetivo": "Sentadilla, peso muerto, zancadas",
