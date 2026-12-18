@@ -2251,7 +2251,7 @@ chequear_cierre(
     list(c_rt.calent_zona_combo["values"])
     == ["Todos", "Dinámico", "Movilidad", "Activación", "Activación neural",
         "Específico con barra"]
-    and len(c_rt.calent_combo["values"]) == len(c_rt.calent_items) == 27
+    and len(c_rt.calent_combo["values"]) == len(c_rt.calent_items) == 39
     and [c_rt.calent_tree.heading(c, "text")
          for c in c_rt.calent_tree["columns"]]
     == ["#", "Ejercicio", "Zona", "Duración"],
@@ -2569,14 +2569,15 @@ from rutinas_tab import CALENT_SIN_RUTINA  # noqa: E402
 c_rutinas = c_rt.calent_rutinas
 chequear_cierre(
     "10s. rutinas predefinidas: el desplegable arranca en su rótulo y trae "
-    "las 3 rutinas del archivo (RAMP inferior, RAMP superior y día de "
-    "sentadilla y peso muerto; fuera las de fútbol y la dinámica general), "
+    "las 4 rutinas del archivo (RAMP inferior, RAMP superior, día de "
+    "sentadilla y peso muerto y bodybuilding; fuera las de fútbol y la "
+    "dinámica general), "
     "cada una con ejercicios, descripción y fuente",
     list(c_rt.calent_rutina_combo["values"])
     == [CALENT_SIN_RUTINA] + [r["nombre"] for r in c_rutinas]
-    and len(c_rutinas) == 3 and c_rt._rutina_calent_elegida() is None
+    and len(c_rutinas) == 4 and c_rt._rutina_calent_elegida() is None
     and [r["id"] for r in c_rutinas]
-    == ["ramp_inferior", "ramp_superior", "sentadilla_peso_muerto"]
+    == ["ramp_inferior", "ramp_superior", "sentadilla_peso_muerto", "bodybuilding"]
     and all(r.get("descripcion") and r.get("fuente") and r.get("ejercicios")
             and all(c_rt._ficha_calentamiento(e["num"]) for e in r["ejercicios"])
             for r in c_rutinas),

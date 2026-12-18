@@ -106,5 +106,53 @@
  "27_salto_vertical": [
   0.1125,
   0.717
+ ],
+ "28_dead_bug": [
+  0.1181,
+  0.717
+ ],
+ "29_band_pull_apart": [
+  0.1181,
+  0.717
+ ],
+ "30_band_face_pull": [
+  0.1181,
+  0.717
+ ],
+ "31_rotacion_externa_foto": [
+  0.1181,
+  0.717
+ ],
+ "32_band_lateral_raise": [
+  0.1181,
+  0.717
+ ],
+ "33_band_shoulder_press": [
+  0.1181,
+  0.717
+ ],
+ "34_scapular_pull_up": [
+  0.1181,
+  0.717
+ ],
+ "35_inchworm": [
+  0.1181,
+  0.717
+ ],
+ "36_band_squat": [
+  0.1181,
+  0.717
+ ],
+ "37_scissors_jump": [
+  0.1181,
+  0.717
+ ],
+ "38_star_jump": [
+  0.1181,
+  0.717
+ ],
+ "39_split_jump": [
+  0.1181,
+  0.717
  ]
 }
