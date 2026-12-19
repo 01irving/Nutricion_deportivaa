@@ -131,7 +131,7 @@
     "nombre": "Bodybuilding (hipertrofia)",
     "objetivo": "Día de hipertrofia: pecho, espalda, hombro o pierna",
     "fuente": "McCrary et al., 2015 (Br J Sports Med) · Chen et al., 2022 (J Strength Cond Res) · Escamilla et al., 2022 (Int J Sports Phys Ther)",
-    "descripcion": "Calentamiento de hipertrofia con las fichas nuevas de Free Exercise DB: trote y círculos de brazos para subir la temperatura, gusano para la cadena posterior, activación con banda de omóplatos, manguito rotador y deltoides, y el abdomen despierto con el dead bug. Termina con un pliométrico ligero antes de las series de trabajo, como recomiendan McCrary et al. (2015).",
+    "descripcion": "Calentamiento de hipertrofia con las fichas nuevas de Free Exercise DB: trote y círculos de brazos para subir la temperatura, carioca y el mejor estiramiento del mundo para cadera y torácica, activación con banda de omóplatos y manguito rotador, el abdomen despierto con el dead bug y un pliométrico ligero antes de las series de trabajo, como recomiendan McCrary et al. (2015).",
     "ejercicios": [
       {
         "num": "16",
@@ -143,6 +143,10 @@
       },
       {
         "num": "35",
+        "duracion": "45 s"
+      },
+      {
+        "num": "33",
         "duracion": "60 s"
       },
       {

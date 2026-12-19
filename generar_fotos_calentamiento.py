@@ -211,7 +211,7 @@ _e(clave="28_dead_bug", num="28", titulo="Escarabajo muerto («dead bug»)", zon
        (3, "Estira una pierna hasta rozar el suelo con el talón."),
        (4, "Sin arquear la espalda. 8 a 10 veces por pierna, lento."),
    ],
-   fuente="Tsartsapakis et al., 2024 (J Funct Morphol Kinesiol) · Kim et al., 2016 (PM R) · " + FUENTE_FOTO)
+   fuente="Tsartsapakis et al., 2024 (J Funct Morphol Kinesiol) · Kim et al., 2016 (PM R) · · " + FUENTE_FOTO)
 
 # --- 29 Apertura con banda («band pull-apart») -----------------------
 _e(clave="29_band_pull_apart", num="29", titulo="Apertura con banda («band pull-apart»)", zona="ACTIVACIÓN",
@@ -222,7 +222,7 @@ _e(clave="29_band_pull_apart", num="29", titulo="Apertura con banda («band pull
        (3, "Omóplatos atrás y abajo; pausa de un segundo."),
        (4, "Palmas hacia arriba para el manguito rotador. 12 a 15 veces."),
    ],
-   fuente="Escamilla et al., 2022 (Int J Sports Phys Ther, PMID 35391860) · " + FUENTE_FOTO)
+   fuente="Escamilla et al., 2022 (Int J Sports Phys Ther, PMID 35391860) · · " + FUENTE_FOTO)
 
 # --- 30 Remo al cuello con banda ---------------------------------------
 _e(clave="30_band_face_pull", num="30", titulo="Remo al cuello con banda («face pull»)", zona="ACTIVACIÓN",
@@ -233,7 +233,7 @@ _e(clave="30_band_face_pull", num="30", titulo="Remo al cuello con banda («face
        (3, "Termina con las manos junto a las orejas, omóplatos apretados."),
        (4, "Vuelve lento. 12 a 15 repeticiones."),
    ],
-   fuente="McCrary et al., 2015 (Br J Sports Med) · Escamilla et al., 2022 · " + FUENTE_FOTO)
+   fuente="McCrary et al., 2015 (Br J Sports Med) · Escamilla et al., 2022 · · " + FUENTE_FOTO)
 
 # --- 31 Rotación externa con banda (de pie) ----------------------------
 _e(clave="31_rotacion_externa_foto", num="31", titulo="Rotación externa con banda (de pie)", zona="ACTIVACIÓN",
@@ -244,62 +244,63 @@ _e(clave="31_rotacion_externa_foto", num="31", titulo="Rotación externa con ban
        (3, "Gira el antebrazo hacia fuera sin separar el codo del cuerpo."),
        (4, "Lento, sin compensar con el hombro. 12 a 15 por lado."),
    ],
-   fuente="Escamilla et al., 2022 (Int J Sports Phys Ther) · " + FUENTE_FOTO)
+   fuente="Escamilla et al., 2022 (Int J Sports Phys Ther) · · " + FUENTE_FOTO)
 
-# --- 32 Elevaciones laterales con banda --------------------------------
-_e(clave="32_band_lateral_raise", num="32", titulo="Elevaciones laterales con banda", zona="ACTIVACIÓN",
-   fotos=["Lateral_Raise_-_With_Bands_0", "Lateral_Raise_-_With_Bands_1"],
+# --- 32 Molinos de pierna tumbado («windmills») -----------------------
+_e(clave="32_windmills", num="32", titulo="Molinos de pierna tumbado («windmills»)", zona="MOVILIDAD",
+   fotos=["Windmills_0", "Windmills_1"],
    claves=[
-       (1, "De pie sobre la banda, manos a la altura de los hombros."),
-       (2, "Sube los brazos por los lados hasta la altura de los hombros."),
-       (3, "Sin encoger el cuello; codos algo flexionados."),
-       (4, "Baja lento. 12 a 15 repeticiones, con tensión suave."),
+       (1, "Tumbado supino, brazos en cruz y piernas estiradas."),
+       (2, "Levanta una pierna recta y llévala en cruz hacia la mano contraria."),
+       (3, "Hombros pegados al suelo; vuelve al centro."),
+       (4, "Alternando, 8 a 10 veces por pierna, sin forzar."),
    ],
-   fuente="Chen et al., 2022 (J Strength Cond Res) · " + FUENTE_FOTO)
+   fuente="Sople y Wilcox, 2025 (Arthrosc Sports Med Rehabil) · " + FUENTE_FOTO)
 
-# --- 33 Press de hombro con banda --------------------------------------
-_e(clave="33_band_shoulder_press", num="33", titulo="Press de hombro con banda", zona="ACTIVACIÓN",
-   fotos=["Shoulder_Press_-_With_Bands_0", "Shoulder_Press_-_With_Bands_1"],
+# --- 33 El mejor estiramiento del mundo (versión dinámica) -------------
+_e(clave="33_worlds_greatest", num="33", titulo="«El mejor estiramiento del mundo» (dinámico)", zona="MOVILIDAD",
+   fotos=["Worlds_Greatest_Stretch_0", "Worlds_Greatest_Stretch_1"],
    claves=[
-       (1, "De pie sobre la banda, manos a la altura de los hombros."),
-       (2, "Empuja al techo hasta extender los codos."),
-       (3, "Sin arquear la zona lumbar; palmas al frente."),
-       (4, "Baja lento. 10 a 12 repeticiones."),
+       (1, "En zancada baja: pie delante plano, rodilla de atrás cerca del suelo."),
+       (2, "Apoya el codo interior junto al pie delante y sostén un segundo."),
+       (3, "Sube el tronco y rota el brazo hacia el techo, mirando la mano."),
+       (4, "Cambia de pierna. 4 a 6 veces por lado, en movimiento."),
    ],
-   fuente="Chen et al., 2022 (J Strength Cond Res) · " + FUENTE_FOTO)
+   fuente="Ayala et al., 2017 (PLoS One) · " + FUENTE_FOTO)
 
-# --- 34 Dominada escapular (colgado de la barra) ----------------------
-_e(clave="34_scapular_pull_up", num="34", titulo="Dominada escapular (colgado de la barra)", zona="ACTIVACIÓN",
-   fotos=["Scapular_Pull-Up_0", "Scapular_Pull-Up_1"],
+# --- 34 Aductores en cuadrupedia («groiners») ----------------------------
+_e(clave="34_groiners", num="34", titulo="Aductores en cuadrupedia («groiners»)", zona="MOVILIDAD",
+   fotos=["Groiners_0", "Groiners_1"],
    claves=[
-       (1, "Colgado de la barra con agarre pronado, brazos estirados."),
-       (2, "Sin flexionar los codos, baja los omóplatos y sube el cuerpo."),
-       (3, "Sube unos centímetros, como un encogimiento invertido."),
-       (4, "Pausa arriba y baja lento. 8 a 10 repeticiones."),
+       (1, "En plancha, manos apoyadas y piernas estiradas."),
+       (2, "Lleva los dos pies junto a las manos, fuera de ellas, planos."),
+       (3, "Caderas abajo, cabeza arriba, rodillas fuera."),
+       (4, "Da un paso atrás y repite. 8 a 10 veces, sin saltar."),
    ],
-   fuente="Karabay et al., 2019 (J Sport Rehabil) · " + FUENTE_FOTO)
+   fuente=FUENTE_FOTO)
 
-# --- 35 Inchworm (gusano) ----------------------------------------------
-_e(clave="35_inchworm", num="35", titulo="Gusano («inchworm»), caminar con las manos", zona="MOVILIDAD",
-   fotos=["Inchworm_0", "Inchworm_1"],
+# --- 35 Carioca (paso cruzado lateral) -----------------------------------
+_e(clave="35_carioca", num="35", titulo="Carioca (paso cruzado lateral)", zona="DINÁMICO",
+   fotos=["Carioca_Quick_Step_0", "Carioca_Quick_Step_1"],
    claves=[
-       (1, "De pie, pies juntos; baja el tronco con las piernas estiradas."),
-       (2, "Apoya las manos y camina con ellas hasta la plancha."),
-       (3, "Da pasitos con los pies hasta junto a las manos."),
-       (4, "Piernas estiradas y columna neutra. 4 a 6 repeticiones."),
+       (1, "De pie, en postura atlética, un brazo arriba y mirada al frente."),
+       (2, "Da un paso lateral y cruza la pierna de atrás por delante."),
+       (3, "Abre de nuevo y repite; cadera y hombros giran, tronco erguido."),
+       (4, "2 pasadas de 10 a 15 m por lado, a ritmo suave."),
    ],
-   fuente="McGill et al., 2009 (J Strength Cond Res) · " + FUENTE_FOTO)
+   fuente="Ayala et al., 2017 (PLoS One) · Harmoknee (Waldén et al., 2012) · " + FUENTE_FOTO)
 
-# --- 36 Sentadilla con banda -------------------------------------------
-_e(clave="36_band_squat", num="36", titulo="Sentadilla con banda", zona="ACTIVACIÓN",
-   fotos=["Squats_-_With_Bands_0", "Squats_-_With_Bands_1"],
+# --- 36 Círculos de codo ---------------------------------------------------
+_e(clave="36_elbow_circles", num="36", titulo="Círculos de codo (manos en los hombros)", zona="DINÁMICO",
+   fotos=["Elbow_Circles_0", "Elbow_Circles_1"],
    claves=[
-       (1, "De pie sobre la banda, pies a la anchura de los hombros."),
-       (2, "Banda sobre los hombros; flexiona cadera, rodillas y tobillos."),
-       (3, "Baja hasta 90 grados, talones apoyados y espalda recta."),
-       (4, "Sube empujando el suelo, rodillas hacia las puntas. 10 a 12."),
+       (1, "De pie, manos en los hombros y codos a la altura de los hombros."),
+       (2, "Dibuja círculos lentos con los codos, hacia delante."),
+       (3, "10 segundos y cambia de sentido, hacia atrás."),
+       (4, "Sin encoger el cuello; respiración normal."),
    ],
-   fuente="McCrary et al., 2015 (Br J Sports Med) · " + FUENTE_FOTO)
+   fuente="Sople y Wilcox, 2025 (Arthrosc Sports Med Rehabil) · " + FUENTE_FOTO)
+
 
 # --- 37 Salto en tijera (zancada saltando) ---------------------------
 _e(clave="37_scissors_jump", num="37", titulo="Salto en tijera (zancada saltando)", zona="ACTIVACIÓN NEURAL",
@@ -310,7 +311,7 @@ _e(clave="37_scissors_jump", num="37", titulo="Salto en tijera (zancada saltando
        (3, "Aterriza en zancada y amortigua con las dos piernas."),
        (4, "2 series de 5 saltos por pierna, subiendo la intensidad."),
    ],
-   fuente="Creekmur et al., 2017 · Turner et al., 2015 · " + FUENTE_FOTO)
+   fuente="Creekmur et al., 2017 · Turner et al., 2015 · · " + FUENTE_FOTO)
 
 # --- 38 Salto de estrella ------------------------------------------------
 _e(clave="38_star_jump", num="38", titulo="Salto de estrella", zona="ACTIVACIÓN NEURAL",
@@ -321,7 +322,7 @@ _e(clave="38_star_jump", num="38", titulo="Salto de estrella", zona="ACTIVACIÓN
        (3, "En el aire, el cuerpo en estrella; aterriza suave y amortigua."),
        (4, "5 saltos subiendo la intensidad; hasta 2 series de 20 s."),
    ],
-   fuente="Ayala et al., 2017 (PLoS One) · Creekmur et al., 2017 · " + FUENTE_FOTO)
+   fuente="Ayala et al., 2017 (PLoS One) · Creekmur et al., 2017 · · " + FUENTE_FOTO)
 
 # --- 39 Salto en zancada (sin cambiar de pierna) ---------------------------------
 _e(clave="39_split_jump", num="39", titulo="Salto en zancada (sin cambiar de pierna)", zona="ACTIVACIÓN NEURAL",
@@ -332,7 +333,7 @@ _e(clave="39_split_jump", num="39", titulo="Salto en zancada (sin cambiar de pie
        (3, "Aterriza en la misma posición y amortigua."),
        (4, "5 saltos por pierna, subiendo la intensidad."),
    ],
-   fuente="Creekmur et al., 2017 · Turner et al., 2015 · " + FUENTE_FOTO)
+   fuente="Creekmur et al., 2017 · Turner et al., 2015 · · " + FUENTE_FOTO)
 
 
 def main(argv=None):
