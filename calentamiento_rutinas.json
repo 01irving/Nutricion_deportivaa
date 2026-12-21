@@ -4,16 +4,8 @@
     "nombre": "RAMP tren inferior",
     "objetivo": "Sentadilla, peso muerto, zancadas",
     "fuente": "Jeffreys, 2007 (UK Strength and Conditioning Association) · Ribeiro et al., 2020",
-    "descripcion": "Estructura RAMP de Jeffreys (2007): Raise (elevar la temperatura), Activate y Mobilise (activar y movilizar) y Potentiate (potenciar con el gesto del día). Termina con saltos y con el gesto de la sentadilla con barra vacía. Después hay que seguir subiendo la carga por series antes de las series de trabajo (Ribeiro et al., 2020).",
+    "descripcion": "RAMP de Jeffreys (2007) desde Activate y Mobilise (activar y movilizar): movilidad de cadera y tobillo y activación de glúteo; y Potentiate (potenciar con el gesto del día): la sentadilla con barra vacía. El Raise (elevar la temperatura) va por delante, con unos minutos de trote o bicicleta. Después hay que seguir subiendo la carga por series antes de las series de trabajo (Ribeiro et al., 2020).",
     "ejercicios": [
-      {
-        "num": "16",
-        "duracion": "2 min"
-      },
-      {
-        "num": "02",
-        "duracion": "45 s"
-      },
       {
         "num": "24",
         "duracion": "60 s"
@@ -27,14 +19,6 @@
         "duracion": "45 s"
       },
       {
-        "num": "26",
-        "duracion": "45 s"
-      },
-      {
-        "num": "27",
-        "duracion": "45 s"
-      },
-      {
         "num": "14",
         "duracion": "45 s"
       }
@@ -45,12 +29,8 @@
     "nombre": "RAMP tren superior",
     "objetivo": "Press banca, press militar, remo, dominadas",
     "fuente": "Jeffreys, 2007 (UK Strength and Conditioning Association) · Chen et al., 2022 · Ribeiro et al., 2020",
-    "descripcion": "El mismo esquema RAMP centrado en hombro y torso: círculos y rotación torácica, activación con banda de empuje, remo y manguito rotador, plancha lateral y el gesto del press banca con barra vacía. El trabajo con banda mejoró el rendimiento del tren superior en Chen et al. (2022).",
+    "descripcion": "El mismo esquema RAMP centrado en hombro y torso: círculos y rotación torácica, activación con banda de empuje, remo y manguito rotador, y el gesto del press banca con barra vacía. El Raise (elevar la temperatura) va por delante, con unos minutos de trote o bicicleta. El trabajo con banda mejoró el rendimiento del tren superior en Chen et al. (2022).",
     "ejercicios": [
-      {
-        "num": "16",
-        "duracion": "2 min"
-      },
       {
         "num": "22",
         "duracion": "45 s"
@@ -76,10 +56,6 @@
         "duracion": "45 s"
       },
       {
-        "num": "10",
-        "duracion": "60 s"
-      },
-      {
         "num": "15",
         "duracion": "45 s"
       }
@@ -97,10 +73,6 @@
         "duracion": "45 s"
       },
       {
-        "num": "02",
-        "duracion": "45 s"
-      },
-      {
         "num": "03",
         "duracion": "60 s"
       },
@@ -110,10 +82,6 @@
       },
       {
         "num": "06",
-        "duracion": "45 s"
-      },
-      {
-        "num": "26",
         "duracion": "45 s"
       },
       {
@@ -131,12 +99,8 @@
     "nombre": "Bodybuilding (hipertrofia)",
     "objetivo": "Día de hipertrofia: pecho, espalda, hombro o pierna",
     "fuente": "McCrary et al., 2015 (Br J Sports Med) · Chen et al., 2022 (J Strength Cond Res) · Escamilla et al., 2022 (Int J Sports Phys Ther)",
-    "descripcion": "Calentamiento de hipertrofia con las fichas nuevas de Free Exercise DB: trote y círculos de brazos para subir la temperatura, carioca y el mejor estiramiento del mundo para cadera y torácica, activación con banda de omóplatos y manguito rotador, el abdomen despierto con el dead bug y un pliométrico ligero antes de las series de trabajo, como recomiendan McCrary et al. (2015).",
+    "descripcion": "Calentamiento de hipertrofia con las fichas nuevas de Free Exercise DB: círculos de brazos para empezar, carioca y el mejor estiramiento del mundo para cadera y torácica, activación con banda de omóplatos y manguito rotador, el abdomen despierto con el dead bug y un pliométrico ligero antes de las series de trabajo, como recomiendan McCrary et al. (2015).",
     "ejercicios": [
-      {
-        "num": "16",
-        "duracion": "2 min"
-      },
       {
         "num": "22",
         "duracion": "45 s"

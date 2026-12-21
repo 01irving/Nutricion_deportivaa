@@ -621,7 +621,7 @@ def _manos(*lados):
 
 
 # ----------------------------------------------------------------------
-# Las 27 tarjetas
+# Las 20 tarjetas
 # ----------------------------------------------------------------------
 _ESC = []
 
@@ -664,33 +664,10 @@ _e(clave="01_tobillo", num="01", titulo="Movilidad de tobillo contra la pared", 
            "Sostén 1 s y vuelve. 8 a 10 veces por lado."],
    fuente="Kim et al., 2015 (J Hum Kinet) · Dill et al., 2014 (J Athl Train)")
 
-# --- 02 Círculos de cadera caminando ---------------------------------
-# El archivo viejo cal_02_circulos_cadera.jpeg está marcado como solo lectura,
-# así que esta lámina se guarda aparte y el catálogo apunta al nombre nuevo.
-_mano_cadera_front = dict(an=(18, -38), af=(-18, 38))
-_pies_cortos = dict(pieN=0.6, pieF=0.6)
-_e(clave="02_circulos_cadera_caminando", num="02",
-   titulo="Círculos de cadera caminando", zona="MOVILIDAD",
-   paneles=[
-       dict(p=P(view="front", n=(28, -2, 95), f=(0, 0, 95), hl=("n",),
-                esc=dict(_pies_cortos, musloN=0.62), **_mano_cadera_front)),
-       dict(p=P(view="front", n=(72, 8, 95), f=(0, 0, 95), hl=("n",), esc=_pies_cortos,
-                **_mano_cadera_front), rotulo="CADERA FUERA"),
-       dict(p=P(view="front", n=(72, 8, 95), f=(0, 0, 95), hl=("n",), esc=_pies_cortos,
-                **_mano_cadera_front), numero=3),
-       dict(p=P(view="front", n=(20, -2, 95), f=(0, 0, 95), hl=("n",),
-                esc=dict(_pies_cortos, musloN=0.62), **_mano_cadera_front),
-            rotulo="CADERA DENTRO", numero=3),
-   ],
-   flechas=[lambda L: _arco(L[0].art["rodillaN"], L[1].art["rodillaN"], -46),
-            lambda L: _arco(L[2].art["rodillaN"], L[3].art["rodillaN"], 46)],
-   claves=["Levanta una rodilla hacia delante, tronco quieto.",
-           "Cadera fuera: gira la rodilla hacia fuera y apoya.",
-           "Cadera dentro: rodilla de lado y gírala hacia delante.",
-           "Pelvis quieta. 2 pasadas de cada una."],
-   fuente="Manual FIFA 11+ (F-MARC), ejercicios 2 y 3 · Soligard et al., 2008 (BMJ)")
-
 # --- 03 Zancada lateral ------------------------------------------------
+_pies_cortos = dict(pieN=0.6, pieF=0.6)
+
+
 def _alto_cadera(a):
     """Altura de la cadera (unidades) sobre el suelo."""
     return (a.g - a.raiz[1]) / a.s
@@ -823,21 +800,6 @@ _e(clave="09_band_rows", num="09", titulo="Remo con banda", zona="ACTIVACIÓN", 
            "Aprieta los omóplatos y vuelve lento. 12 a 15 repeticiones."],
    fuente="McCrary et al., 2015 (Br J Sports Med) · Chen et al., 2022")
 
-# --- 10 Plancha lateral ------------------------------------------------
-_e(clave="10_plancha_lateral", num="10", titulo="Plancha lateral", zona="ACTIVACIÓN", apilado=True,
-   paneles=[
-       dict(p=P(t=-90, n=(88, 86, 108), f=(86, 84, 108), an=(72, 62), af=(-62, -92)),
-            estera=True, rotulo="DE LADO SOBRE EL ANTEBRAZO"),
-       dict(p=P(t=-72, n=(68, 66, 104), f=(66, 64, 104), an=(58, 50), af=(-12, -90)),
-            estera=True, rotulo="ELEVA LA CADERA"),
-   ],
-   flechas=[lambda L: _recta(L[1].pt(0.02, 0.1), L[1].pt(0.02, 0.42))],
-   claves=["De lado sobre el antebrazo, codo bajo el hombro.",
-           "Eleva la cadera en línea del hombro al pie.",
-           "No dejes caer la pelvis; cuello alineado.",
-           "Mantén 20 a 30 segundos por lado."],
-   fuente="Manual FIFA 11+ (F-MARC), banca lateral")
-
 # --- 11 Rotación externa con banda ------------------------------------
 def _bandas_rotacion(li, a):
     _banda(li, a, -0.85, 0.6, _manos("F"), color=BANDA_CLARA, articulaciones=a.fantasma)
@@ -954,21 +916,6 @@ _e(clave="15_banca", num="15", titulo="Press banca con barra vacía", zona="ESPE
            "2 series de 6 a 8 repeticiones."],
    fuente="Ribeiro et al., 2020 · McCrary et al., 2015")
 
-# --- 16 Trote suave en el sitio ---------------------------------------
-_e(clave="16_trote", num="16", titulo="Trote suave en el sitio", zona="DINÁMICO", numerar=False,
-   paneles=[
-       dict(p=P(t=4, n=(84, -6, 118), f=(-26, -66, 64), an=(58, 122), af=(-44, -112))),
-       dict(p=P(t=4, n=(18, -30, 100), f=(-8, -8, 90), an=(20, 80), af=(-5, -50))),
-       dict(p=P(t=4, n=(-10, -10, 92), f=(80, -4, 118), an=(-5, -55), af=(55, 120))),
-   ],
-   flechas=[lambda L: _arco(L[0].pt(0.28, 0.5), L[1].pt(-0.12, 0.34), 36),
-            lambda L: _arco(L[1].pt(0.1, 0.34), L[2].pt(-0.3, 0.5), 36)],
-   claves=["De pie, tronco erguido y hombros relajados.",
-           "Trota sin desplazarte, apoyando la planta por delante.",
-           "Brazos relajados al ritmo de las piernas.",
-           "1 a 2 minutos a un ritmo suave."],
-   fuente="Manual FIFA 11+ (F-MARC) · PEP (Santa Monica) · Sople y Wilcox, 2025")
-
 # --- 17 Saltos de tijera ----------------------------------------------
 _e(clave="17_tijeras", num="17", titulo="Saltos de tijera", zona="DINÁMICO",
    paneles=[
@@ -1035,21 +982,6 @@ _e(clave="20_paso_lateral", num="20", titulo="Paso lateral", zona="DINÁMICO",
            "2 pasadas de 10 a 15 m, de ida y vuelta."],
    fuente="Ayala et al., 2017 (PLoS One) · PEP (Santa Monica Sports Medicine)")
 
-# --- 21 Carrera hacia atrás -------------------------------------------
-_e(clave="21_carrera_atras", num="21", titulo="Carrera hacia atrás", zona="DINÁMICO",
-   paneles=[
-       dict(p=P(t=2, n=(-36, -40, -32), f=(18, -70, 60), an=(30, 86), af=(-20, -76)),
-            rotulo="MIRA HACIA DELANTE"),
-       dict(p=P(t=2, n=(14, -60, 60), f=(-38, -42, -30), an=(-18, -70), af=(28, 84)),
-            rotulo="AVANZAS HACIA ATRÁS"),
-   ],
-   flechas=[lambda L: _recta(L[1].pt(0.3, 1.1), L[0].pt(-0.3, 1.1), ancho=12)],
-   claves=["Despeja el pasillo y mira por encima del hombro.",
-           "Corre hacia atrás despacio y con pasos cortos.",
-           "Apoya la punta o la planta, sin bloquear las rodillas.",
-           "2 pasadas de unos 10 m."],
-   fuente="PEP (Santa Monica Sports Medicine) · Manual FIFA 11+ (F-MARC)")
-
 # --- 22 Círculos de brazos --------------------------------------------
 _brazos_cruz = dict(an=(92, 92), af=(-92, -92))
 _e(clave="22_circulos_brazos", num="22", titulo="Círculos de brazos", zona="DINÁMICO", numerar=False,
@@ -1098,53 +1030,6 @@ _e(clave="24_arana", num="24", titulo="Caminata de araña", zona="MOVILIDAD",
            "Da un paso con las manos y repite con la otra pierna.",
            "Pierna de atrás estirada. 1 pasada de 10 a 20 m."],
    fuente="Ayala et al., 2017 (PLoS One)")
-
-# --- 25 Zancada caminando ---------------------------------------------
-_mano_cadera = dict(an=(-22, 58), af=(-20, 55))
-_e(clave="25_zancada_caminando", num="25", titulo="Zancada caminando", zona="MOVILIDAD",
-   paneles=[
-       dict(p=P(n=(45, -5, 90), f=(-55, 25, 60), **_mano_cadera), rotulo="RODILLA DELANTE A 90°",
-            numero=2),
-       dict(p=P(n=(-55, 25, 60), f=(45, -5, 90), **_mano_cadera), rotulo="AVANZA", numero=2),
-   ],
-   flechas=[lambda L: _recta(L[0].pt(0.34, 0.26), L[1].pt(-0.34, 0.26))],
-   claves=["De pie, pies a la anchura de la cadera.",
-           "Da un paso largo flexionando ambas rodillas.",
-           "Rodilla de delante a 90°, sin pasar de la punta.",
-           "Tronco recto. 2 series de 10 zancadas por pierna."],
-   fuente="Manual FIFA 11+ (F-MARC) · PEP (Santa Monica) · Sople y Wilcox, 2025")
-
-# --- 26 Sentadilla con elevación de talones ---------------------------
-_e(clave="26_sentadilla_talones", num="26", titulo="Sentadilla con elevación de talones",
-   zona="MOVILIDAD",
-   paneles=[
-       dict(p=P(**_mano_cadera), rotulo="DE PIE"),
-       dict(p=P(t=32, n=(75, -12, 90), f=(73, -10, 90), **_mano_cadera), rotulo="FLEXIONA A 90°"),
-       dict(p=P(t=0, n=(0, 0, 38), f=(0, 0, 38), hl=("n", "f"), **_mano_cadera),
-            rotulo="SUBE Y PONTE DE PUNTAS"),
-   ],
-   flechas=[lambda L: _arco(L[0].pt(-0.06, 0.5), L[1].pt(-0.24, 0.34), -34),
-            lambda L: _arco(L[1].pt(0.12, 0.56), L[2].pt(0.04, 0.86), 34)],
-   claves=["De pie, manos en la cadera y pies a la anchura de la cadera.",
-           "Flexiona cadera, rodillas y tobillos a la vez hasta 90°.",
-           "Sube y, al estar de pie, elévate sobre las puntas.",
-           "Baja despacio. 2 series de 30 segundos."],
-   fuente="Manual FIFA 11+ (F-MARC), sentadilla con elevación de talones")
-
-# --- 27 Salto vertical -------------------------------------------------
-_e(clave="27_salto_vertical", num="27", titulo="Salto vertical", zona="ACTIVACIÓN NEURAL",
-   paneles=[
-       dict(p=P(t=32, n=(75, -12, 90), f=(73, -10, 90), **_mano_cadera), rotulo="FLEXIONA Y SUJETA 1 s"),
-       dict(p=P(t=0, n=(2, 2, 14), f=(-2, 0, 12), aire=0.26, **_mano_cadera), rotulo="SALTA ESTIRADO"),
-       dict(p=P(t=14, n=(40, -36, 62), f=(38, -34, 62), **_mano_cadera), rotulo="ATERRIZA SUAVE"),
-   ],
-   flechas=[lambda L: _arco(L[0].pt(0.3, 0.8), L[1].pt(-0.14, 1.3), 44),
-            lambda L: _arco(L[1].pt(0.14, 1.28), L[2].pt(-0.3, 0.72), 44)],
-   claves=["Flexiona hasta 90° y sostén 1 segundo.",
-           "Salta lo más alto posible con el cuerpo estirado.",
-           "Aterriza suave sobre las puntas y amortigua.",
-           "Importa el aterrizaje, no la altura. 2 series de 30 s."],
-   fuente="Manual FIFA 11+ (F-MARC) · Ayala et al., 2017 (PLoS One)")
 
 
 # ----------------------------------------------------------------------

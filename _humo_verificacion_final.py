@@ -15,6 +15,17 @@ predefinidas):
   - lo guardado con el catálogo anterior se muestra con los datos de ahora,
     y al convertir a quien aún tenía el modelo viejo se le dan solo los 11
     ejercicios de entonces.
+Y lo nuevo (21 dic; pedido del autor: «puedes quitar los ejercicios de
+calentamiento de la Fifa y sus relaciones»):
+  - salen del catálogo las 7 fichas que tenían al FIFA 11+ por fuente (02
+    círculos de cadera caminando, 10 plancha lateral, 16 trote suave, 21
+    carrera hacia atrás, 25 zancada caminando, 26 sentadilla con elevación
+    de talones y 27 salto vertical), con sus láminas: quedan 32, sin
+    renumerar;
+  - las 4 rutinas pierden esos ejercicios y sus descripciones se ajustan; la
+    ficha 12 pierde el aviso que la comparaba con el FIFA 11+;
+  - al convertir a quien aún tenía el modelo viejo le quedan 9 de los 11
+    ejercicios de entonces (el 02 y el 10 ya no están).
 Y lo nuevo (14 dic; pedido del autor: «quita la pestaña de ciclos y sus
 relaciones dentro de rutina»):
   - Rutinas queda con 3 sub-pestañas: Calentamiento, Rutina y
@@ -2247,15 +2258,39 @@ def c_filas_calent():
 _c_botones_calent(c_sub_calent)
 chequear_cierre(
     "10a. calentamiento: filtro de zona (con la zona Dinámico), lista con "
-    "el catálogo de 27 y la tabla del paciente (#, Ejercicio, Zona, Duración)",
+    "el catálogo de 32 y la tabla del paciente (#, Ejercicio, Zona, Duración)",
     list(c_rt.calent_zona_combo["values"])
     == ["Todos", "Dinámico", "Movilidad", "Activación", "Activación neural",
         "Específico con barra"]
-    and len(c_rt.calent_combo["values"]) == len(c_rt.calent_items) == 39
+    and len(c_rt.calent_combo["values"]) == len(c_rt.calent_items) == 32
     and [c_rt.calent_tree.heading(c, "text")
          for c in c_rt.calent_tree["columns"]]
     == ["#", "Ejercicio", "Zona", "Duración"],
     f"{list(c_rt.calent_zona_combo['values'])} {c_rt.calent_tree['columns']}")
+
+# fuera las fichas con fuente FIFA 11+ (21 dic): ni en el catálogo, ni en las
+# rutinas, ni citadas en lo que la app muestra o imprime
+c_fuera_fifa = {"02", "10", "16", "21", "25", "26", "27"}
+chequear_cierre(
+    "10a1. calentamiento: fuera las 7 fichas con fuente FIFA 11+ (02, 10, "
+    "16, 21, 25, 26, 27), sin FIFA en el catálogo ni en las rutinas, y con "
+    "lámina para cada ficha que queda",
+    not (c_fuera_fifa & {str(f["num"]) for f in c_rt.calent_items})
+    and not any("FIFA" in (str(f.get("descripcion", "")) + str(f.get("comentarios", ""))).upper()
+                for f in c_rt.calent_items)
+    and not any(str(e["num"]) in c_fuera_fifa
+                for r in c_rt.calent_rutinas for e in r["ejercicios"])
+    and not any("FIFA" in str(r.get(k, "")).upper()
+                for r in c_rt.calent_rutinas
+                for k in ("nombre", "objetivo", "descripcion", "fuente"))
+    and all(os.path.exists(os.path.join(
+        rutinas_tab.RUTA_IMAGENES, "calentamiento", f"cal_{f['imagen']}.jpeg"))
+        for f in c_rt.calent_items)
+    and [str(f["num"]) for f in c_rt.calent_items] == [
+        "17", "18", "19", "20", "22", "23", "24", "07", "03", "01", "04", "05",
+        "06", "08", "09", "11", "12", "13", "14", "15", "28", "29", "30", "31",
+        "32", "33", "34", "35", "36", "37", "38", "39"],
+    f"{[str(f['num']) for f in c_rt.calent_items]}")
 chequear_cierre(
     "10b. calentamiento: botones Quitar, Vaciar, IMPRIMIR, GUARDAR PDF, "
     "+ AÑADIR y CARGAR RUTINA; sin el GUARDAR ni la caja de orden de antes",
@@ -2477,6 +2512,7 @@ chequear_cierre(
 # conversión: quien ya tenía orden o duración ajustados (modelo viejo:
 # catálogo completo con ajustes) conserva su rutina completa —la de
 # entonces: los 11 ejercicios originales, no los añadidos después al catálogo
+# (el 21 dic salieron del catálogo el 02 y el 10: le quedan 9)
 pid_c = database.guardar_paciente({"nombre": "Carla Ruiz", "peso": "70"})
 c_origen = [f for f in c_rt.calent_items if str(f["num"]) in database.CALENT_ORIGEN]
 c_viejo_ult = str(c_origen[-1]["num"])
@@ -2499,11 +2535,13 @@ c_orden_viejo_c = [
 ]
 chequear_cierre(
     "10p. quien ya tenía orden o duración ajustados conserva su rutina "
-    "completa al convertirse a la selección (solo los ejercicios de entonces)",
-    len(c_origen) == 11
+    "completa al convertirse a la selección (solo los ejercicios de entonces "
+    "que siguen en el catálogo: 9 de los 11)",
+    len(c_origen) == 9
     and len(c_sel_c) == len(c_origen) and c_orden_c == c_orden_viejo_c
     and c_orden_c[0] == c_viejo_ult
-    and set(c_orden_c) == database.CALENT_ORIGEN == {
+    and set(c_orden_c) == database.CALENT_ORIGEN - {"02", "10"}
+    and database.CALENT_ORIGEN == {
         "01", "02", "03", "04", "05", "06", "07", "08", "09", "10", "12"}
     and c_dur_c[c_viejo_ult] == "30 s" and c_dur_c[c_viejo_pri] == "60 s"
     and all(c_dur_c[str(f["num"])] == f["duracion"]

@@ -1,15 +1,5 @@
 [
   {
-    "num": "16",
-    "nombre": "Trote suave en el sitio",
-    "equipo": "PESO CORPORAL",
-    "zona": "dinamico",
-    "orden": 1,
-    "duracion": "2 min",
-    "imagen": "16_trote",
-    "descripcion": "POSICIÓN INICIAL\nDe pie, pies a la anchura de la cadera, tronco erguido y hombros relajados.\n\nEJECUCIÓN DEL MOVIMIENTO\nTrota sin desplazarte, apoyando primero la planta por delante y dejando que los brazos acompañen el ritmo de las piernas. 1 a 2 minutos a un ritmo suave, hasta empezar a sudar.\n\nMÚSCULOS TRABAJADOS\nCuádriceps, isquiotibiales, gemelos y sóleo, flexores de la cadera. Eleva la temperatura corporal y la frecuencia cardíaca.\n\nCOMENTARIOS\nEs el primer bloque de los tres programas con evidencia: el FIFA 11+ empieza con trote hacia delante («straight ahead», 8 minutos de carreras suaves en su parte 1), el PEP con trote de lado a lado de la pista y las recomendaciones de Sople y Wilcox (2025) también lo incluyen. No hace falta cansarse: es la base sobre la que viene el resto."
-  },
-  {
     "num": "17",
     "nombre": "Saltos de tijera",
     "equipo": "PESO CORPORAL",
@@ -50,16 +40,6 @@
     "descripcion": "POSICIÓN INICIAL\nPostura atlética: rodillas y cadera algo flexionadas, peso en las puntas.\n\nEJECUCIÓN DEL MOVIMIENTO\nDa pasos laterales sin cruzar los pies, empujando con la pierna de atrás y manteniendo cadera, rodilla y pie alineados. 2 pasadas de 10 a 15 m, de ida y vuelta.\n\nMÚSCULOS TRABAJADOS\nGlúteo medio, abductores y aductores, cuádriceps.\n\nCOMENTARIOS\nEs el «shuttle run» con el que arranca el PEP (paso lateral empujando con la pierna de atrás) y el «side stepping» del calentamiento dinámico de Ayala et al. (2017), que lo hace a más intensidad: 2 pasadas de 30 m al 80 por ciento de la velocidad máxima."
   },
   {
-    "num": "21",
-    "nombre": "Carrera hacia atrás",
-    "equipo": "PESO CORPORAL",
-    "zona": "dinamico",
-    "orden": 6,
-    "duracion": "45 s",
-    "imagen": "21_carrera_atras",
-    "descripcion": "POSICIÓN INICIAL\nDe pie en un pasillo despejado, mirando hacia delante.\n\nEJECUCIÓN DEL MOVIMIENTO\nCorre hacia atrás despacio y con pasos cortos, de puntas y con las rodillas algo flexionadas en todo momento; mira por encima del hombro para controlar el recorrido. 2 pasadas de unos 10 m.\n\nMÚSCULOS TRABAJADOS\nIsquiotibiales, glúteo mayor, cuádriceps, gemelos.\n\nCOMENTARIOS\nEl PEP incluye 30 segundos de carrera atrás de puntas, sin extender la rodilla; el FIFA 11+ la usa en su ejercicio 6 (sprints rápidos adelante y atrás) y el Harmoknee la mantiene 1 minuto. Despeja el recorrido antes de empezar."
-  },
-  {
     "num": "22",
     "nombre": "Círculos de brazos",
     "equipo": "PESO CORPORAL",
@@ -78,16 +58,6 @@
     "duracion": "45 s",
     "imagen": "23_balanceo_pierna",
     "descripcion": "POSICIÓN INICIAL\nDe pie junto a una pared o máquina, una mano apoyada y el peso sobre la pierna de apoyo.\n\nEJECUCIÓN DEL MOVIMIENTO\nBalancea la pierna libre adelante y atrás con la rodilla casi estirada, 10 veces; después de lado a lado otras 10, sin arquear la zona lumbar. Cambia de pierna.\n\nMÚSCULOS TRABAJADOS\nIsquiotibiales, flexores de la cadera, aductores, glúteo mayor.\n\nCOMENTARIOS\nLos «dynamic hamstring swings» y «dynamic groin swings» de Ayala et al. (2017, PLoS One) son 10 repeticiones por pierna de cada uno. Es el tipo de estiramiento dinámico que mejora la fuerza explosiva, mientras que el estático previo la reduce (Li et al., 2023; Behm et al., 2016)."
-  },
-  {
-    "num": "02",
-    "nombre": "Círculos de cadera caminando",
-    "equipo": "PESO CORPORAL",
-    "zona": "movilidad",
-    "orden": 9,
-    "duracion": "45 s",
-    "imagen": "02_circulos_cadera_caminando",
-    "descripcion": "POSICIÓN INICIAL\nDe pie, tronco erguido, en un pasillo de unos 10 m.\n\nEJECUCIÓN DEL MOVIMIENTO\nCadera fuera: levanta una rodilla hacia delante, gírala hacia fuera y apoya el pie; continúa con la otra pierna. Cadera dentro: levanta la rodilla ya abierta hacia fuera y gírala hacia delante al apoyar. 2 pasadas de cada una.\n\nMÚSCULOS TRABAJADOS\nGlúteo medio y mayor, rotadores de la cadera, psoas ilíaco.\n\nCOMENTARIOS\nSon los ejercicios 2 («hip out») y 3 («hip in») del FIFA 11+, el programa cuya versión completa redujo las lesiones en un ensayo aleatorizado (Soligard et al., 2008, BMJ). Aquí se hace caminando y con la pelvis quieta, en vez de sentado: así la cadera recorre todo su rango mientras el cuerpo ya está en movimiento."
   },
   {
     "num": "24",
@@ -110,16 +80,6 @@
     "descripcion": "POSICIÓN INICIAL\nDe pie, pies a la anchura de la cadera, rodillas ligeramente flexionadas.\n\nEJECUCIÓN DEL MOVIMIENTO\nFlexionar el tronco y apoyar las manos; caminar con las manos hasta la plancha, sostener dos segundos y volver caminando con las manos hasta estar de pie. Piernas casi estiradas y columna neutra. 4 a 6 repeticiones.\n\nMÚSCULOS TRABAJADOS\nIsquiotibiales, glúteo mayor, deltoides anterior, serrato anterior y recto del abdomen.\n\nCOMENTARIOS\nMcGill et al. (2009, J Strength Cond Res) midieron la activación muscular de varios ejercicios de tronco en pie: el «floor walkout» fue la única tarea que activó el recto del abdomen al máximo. Encadena la bisagra de cadera con el apoyo de hombro. La técnica sigue la ficha «inchworm» de dominio público de Free Exercise DB."
   },
   {
-    "num": "25",
-    "nombre": "Zancada caminando",
-    "equipo": "PESO CORPORAL",
-    "zona": "movilidad",
-    "orden": 12,
-    "duracion": "60 s",
-    "imagen": "25_zancada_caminando",
-    "descripcion": "POSICIÓN INICIAL\nDe pie, pies a la anchura de la cadera, manos en la cadera.\n\nEJECUCIÓN DEL MOVIMIENTO\nDa un paso largo flexionando ambas rodillas hasta que la de delante quede a 90 grados, sin que pase de la punta; sube y avanza con la otra pierna. Tronco recto y pelvis horizontal. 2 series de 10 zancadas por pierna.\n\nMÚSCULOS TRABAJADOS\nGlúteo mayor, cuádriceps, isquiotibiales, flexores de la cadera.\n\nCOMENTARIOS\nEs el ejercicio 11.2 del FIFA 11+ («squats: walking lunges», 2 series de 10 por pierna) y el primer ejercicio de fortalecimiento del PEP. Escamilla et al. (2022) analizaron cómo cambian las fuerzas de la rodilla con la longitud del paso y la altura de la zancada."
-  },
-  {
     "num": "03",
     "nombre": "Zancada lateral con movilidad",
     "equipo": "PESO CORPORAL",
@@ -128,16 +88,6 @@
     "duracion": "60 s",
     "imagen": "03_zancada_lateral",
     "descripcion": "POSICIÓN INICIAL\nDe pie, pies muy separados y punta ligeramente hacia fuera.\n\nEJECUCIÓN DEL MOVIMIENTO\nFlexionar una rodilla llevando la cadera atrás y abajo, con la otra pierna completamente extendida y el pie apoyado; volver y alternar. 6 a 8 repeticiones por lado.\n\nMÚSCULOS TRABAJADOS\nAductores (aductor largo), glúteo mayor y medio, cuádriceps.\n\nCOMENTARIOS\nDelmore et al. (2014, J Sport Rehabil) midieron la activación del aductor largo en seis ejercicios y la zancada lateral quedó en tercer lugar. Ayala et al. (2017) incluyen una variante parecida, las «sideways low squat walks»: 1 serie de 10 pasos por dirección."
-  },
-  {
-    "num": "26",
-    "nombre": "Sentadilla con elevación de talones",
-    "equipo": "PESO CORPORAL",
-    "zona": "movilidad",
-    "orden": 14,
-    "duracion": "45 s",
-    "imagen": "26_sentadilla_talones",
-    "descripcion": "POSICIÓN INICIAL\nDe pie, manos en la cadera y pies a la anchura de la cadera.\n\nEJECUCIÓN DEL MOVIMIENTO\nFlexiona cadera, rodillas y tobillos a la vez hasta 90 grados, con el tronco inclinado y la espalda recta; sube y, al estar de pie, elévate sobre las puntas; baja despacio y repite. 2 series de 30 segundos.\n\nMÚSCULOS TRABAJADOS\nCuádriceps, glúteo mayor, isquiotibiales, gemelos y sóleo.\n\nCOMENTARIOS\nEs el ejercicio 11.1 del FIFA 11+ («squats: with toe raise», 2 series de 30 s), el nivel con el que se empieza antes de pasar a zancadas o a la sentadilla a una pierna. Moviliza tobillo, rodilla y cadera con el mismo gesto de la sentadilla con barra."
   },
   {
     "num": "01",
@@ -180,16 +130,6 @@
     "descripcion": "POSICIÓN INICIAL\nTumbado supino, rodillas flexionadas, pies a la anchura de la cadera, brazos al lado.\n\nEJECUCIÓN DEL MOVIMIENTO\nEmpujar con los talones y elevar la pelvis hasta la línea rodillas-cadera-hombros, apretando el glúteo un segundo arriba. 12 a 15 repeticiones.\n\nMÚSCULOS TRABAJADOS\nGlúteo mayor, isquiotibiales, transverso del abdomen.\n\nCOMENTARIOS\nEs la fase «Activate» del modelo RAMP de Jeffreys (2007, UK Strength and Conditioning Association): despertar los músculos que van a estabilizar antes de cargar. El programa Harmoknee, que redujo las lesiones de rodilla en futbolistas adolescentes (Waldén et al., 2012, BMJ), incluye puentes de glúteo, 2 series de 12."
   },
   {
-    "num": "10",
-    "nombre": "Plancha lateral",
-    "equipo": "ESTERA",
-    "zona": "activacion",
-    "orden": 19,
-    "duracion": "60 s",
-    "imagen": "10_plancha_lateral",
-    "descripcion": "POSICIÓN INICIAL\nTumbado de lado, apoyo en el antebrazo con el codo bajo el hombro, pies uno delante del otro, cuerpo alineado.\n\nEJECUCIÓN DEL MOVIMIENTO\nElevar la cadera y mantener 20 a 30 segundos por lado sin que la cadera caiga ni suba. 2 series por lado.\n\nMÚSCULOS TRABAJADOS\nOblicuos, transverso del abdomen, glúteo medio y cuadrado lumbar.\n\nCOMENTARIOS\nEs la «sideways bench» del FIFA 11+ (banca lateral), uno de sus seis ejercicios de fuerza y equilibrio, que el manual dosifica en 3 series de 20 a 30 segundos por lado. Da estabilidad lateral para no perder la posición del tronco en sentadilla y peso muerto."
-  },
-  {
     "num": "08",
     "nombre": "Empuje con banda",
     "equipo": "BANDA ELÁSTICA",
@@ -220,16 +160,6 @@
     "descripcion": "POSICIÓN INICIAL\nDe pie de lado a la banda, anclada a la altura del codo, con el codo pegado al costado y flexionado a 90 grados.\n\nEJECUCIÓN DEL MOVIMIENTO\nGirar el antebrazo hacia fuera sin separar el codo del cuerpo y volver lento. 12 a 15 repeticiones por lado.\n\nMÚSCULOS TRABAJADOS\nManguito rotador (infraespinoso y redondo menor), deltoides posterior, serrato anterior.\n\nCOMENTARIOS\nCalienta el hombro en el gesto que estabiliza el press banca. La revisión de McCrary et al. (2015, Br J Sports Med), con 31 ensayos de calentamiento del tren superior, respalda los calentamientos dinámicos para la potencia y la fuerza, pero no encontró ningún estudio sobre prevención de lesiones; Chen et al. (2022) hallaron mejor rendimiento tras el trabajo con banda."
   },
   {
-    "num": "27",
-    "nombre": "Salto vertical",
-    "equipo": "PESO CORPORAL",
-    "zona": "neural",
-    "orden": 23,
-    "duracion": "45 s",
-    "imagen": "27_salto_vertical",
-    "descripcion": "POSICIÓN INICIAL\nDe pie, pies a la anchura de la cadera, manos en la cadera.\n\nEJECUCIÓN DEL MOVIMIENTO\nFlexiona cadera, rodillas y tobillos hasta 90 grados, sostén un segundo y salta lo más alto que puedas con el cuerpo estirado; aterriza suave sobre las puntas y amortigua. 5 saltos subiendo la intensidad; hasta 2 series de 30 segundos.\n\nMÚSCULOS TRABAJADOS\nCuádriceps, glúteo mayor, gemelos y sistema nervioso central.\n\nCOMENTARIOS\nEs el ejercicio 12.1 del FIFA 11+ («jumping: vertical jumps», 2 series de 30 s) y el «vertical jump» del programa dinámico de Ayala et al. (2017), 5 repeticiones subiendo la intensidad. Los dos coinciden en que importa el aterrizaje amortiguado, no la altura. Un pliométrico ligero en el calentamiento mejora después el sprint (Creekmur et al., 2017; Turner et al., 2015)."
-  },
-  {
     "num": "12",
     "nombre": "Saltos al cajón",
     "equipo": "CAJÓN BAJO",
@@ -237,7 +167,7 @@
     "orden": 24,
     "duracion": "60 s",
     "imagen": "12_box_jumps",
-    "descripcion": "POSICIÓN INICIAL\nDe pie frente a un cajón bajo (20 a 30 cm), pies a la anchura de la cadera.\n\nEJECUCIÓN DEL MOVIMIENTO\nFlexiona y salta al cajón con los brazos hacia delante; aterriza suave, con las rodillas alineadas con las puntas. Baja caminando, no saltando. 2 series de 6 saltos.\n\nMÚSCULOS TRABAJADOS\nCuádriceps, glúteo mayor, gemelos y sistema nervioso central.\n\nCOMENTARIOS\nNo encontramos estudios que usen el salto al cajón como calentamiento. Lo que sí está estudiado es la pliometría ligera antes de esforzarse: Creekmur et al. (2017) mejoraron el sprint de 20 y 40 m con un pliométrico en el calentamiento y Turner et al. (2015) la aceleración. Aviso: el «box jumps» del FIFA 11+ es otro ejercicio (saltos en cruz sobre el suelo), no saltar a un cajón."
+    "descripcion": "POSICIÓN INICIAL\nDe pie frente a un cajón bajo (20 a 30 cm), pies a la anchura de la cadera.\n\nEJECUCIÓN DEL MOVIMIENTO\nFlexiona y salta al cajón con los brazos hacia delante; aterriza suave, con las rodillas alineadas con las puntas. Baja caminando, no saltando. 2 series de 6 saltos.\n\nMÚSCULOS TRABAJADOS\nCuádriceps, glúteo mayor, gemelos y sistema nervioso central.\n\nCOMENTARIOS\nNo encontramos estudios que usen el salto al cajón como calentamiento. Lo que sí está estudiado es la pliometría ligera antes de esforzarse: Creekmur et al. (2017) mejoraron el sprint de 20 y 40 m con un pliométrico en el calentamiento y Turner et al. (2015) la aceleración."
   },
   {
     "num": "13",
@@ -388,7 +318,7 @@
     "duracion": "45 s",
     "imagen": "38_star_jump",
     "descripcion": "POSICIÓN INICIAL\nDe pie, pies a la anchura de los hombros y brazos pegados al cuerpo.\n\nEJECUCIÓN DEL MOVIMIENTO\nHaz media sentadilla y salta alto abriendo brazos y piernas; en el aire el cuerpo forma una estrella. Aterriza suave, recoge las extremidades y amortigua. 5 saltos subiendo la intensidad; hasta 2 series de 20 segundos.\n\nMÚSCULOS TRABAJADOS\nCuádriceps, glúteo mayor, gemelos, deltoides, sistema nervioso central.",
-    "comentarios": "El star jump es uno de los saltos del calentamiento dinámico de Ayala et al. (2017, PLoS One) y del FIFA 11+. Es el peldaño previo al salto vertical: menos altura, misma intención. La evidencia sobre pliometría ligera antes de entrenar (Creekmur et al., 2017) se aplica igual."
+    "comentarios": "El star jump es uno de los saltos del calentamiento dinámico de Ayala et al. (2017, PLoS One). Es el peldaño suave de los saltos: menos altura, misma intención. La evidencia sobre pliometría ligera antes de entrenar (Creekmur et al., 2017) se aplica igual."
   },
   {
     "num": "39",
@@ -399,6 +329,6 @@
     "duracion": "45 s",
     "imagen": "39_split_jump",
     "descripcion": "POSICIÓN INICIAL\nEn zancada: rodilla de delante sobre el pie y la de atrás cerca del suelo.\n\nEJECUCIÓN DEL MOVIMIENTO\nSalta alto con las dos piernas manteniendo la zancada, aterriza en la misma posición y amortigua. 5 saltos por pierna, subiendo la intensidad.\n\nMÚSCULOS TRABAJADOS\nCuádriceps, glúteo mayor, isquiotibiales, gemelos, sistema nervioso central.",
-    "comentarios": "El split jump es la forma básica de la zancada saltando del FIFA 11+ y de los programas pliométricos: primero sin cambiar de pierna, para fijar el aterrizaje. Prepara el patrón unilateral de las zancadas y del step up. Creekmur et al. (2017) mejoraron el sprint con un pliométrico ligero en el calentamiento."
+    "comentarios": "El split jump es la forma básica de la zancada saltando de los programas pliométricos: primero sin cambiar de pierna, para fijar el aterrizaje. Prepara el patrón unilateral de las zancadas y del step up. Creekmur et al. (2017) mejoraron el sprint con un pliométrico ligero en el calentamiento."
   }
 ]
