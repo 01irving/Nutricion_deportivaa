@@ -4,7 +4,10 @@ Pestaña Menús - Elaboración de menús por día de la semana y tiempo de comid
 Toma la distribución de equivalentes por día y tiempo de la pestaña
 Equivalentes (17 subgrupos SMAE-5), permite crear platillos con nombre e
 ingredientes (alimentos SMAE-5 con cantidad de equivalentes) y calcula
-energía + micronutrientes por tiempo de comida y por día.
+energía + micronutrientes por tiempo de comida y por día. Los suplementos
+(grupo «Suplemento», sin equivalentes SMAE) se agregan al tiempo de comida
+sin entrar en la distribución ni en los platillos; sus nutrientes suman a
+los totales del tiempo y del día.
 """
 import io
 import json
@@ -145,6 +148,52 @@ SUBGRUPOS_CORTO = [
     "Leche descrem.", "Leche semidesc.", "Leche entera", "Leche azúcar",
     "Grasas s/prot", "Grasas c/prot", "Azúcares s/g", "Azúcares c/g",
 ]
+
+# Suplementos (creatina, proteína whey…): sin equivalentes SMAE; no entran
+# en la distribución ni en los platillos. Se listan en el tiempo de comida
+# y sus nutrientes suman a los totales del tiempo y del día.
+GRUPO_SUPLEMENTO = "Suplemento"
+
+
+def _es_suplemento(registro):
+    grupo = (registro or {}).get("grupo") or ""
+    return grupo.strip().lower() == GRUPO_SUPLEMENTO.lower()
+
+
+# Nombre corto en los conteos de los suplementos que lo traen (clave: el
+# nombre completo en minúsculas); los demás se cuentan con su nombre.
+ETIQUETAS_SUPLEMENTO = {
+    "creatina monohidratada (birdman)": "Creatina",
+    "proteína whey gnc pro performance 100 % chocolate (no aislada, con lactosa)":
+        "Whey chocolate (GNC)",
+    "proteína whey gnc pro performance 100 % fresa (no aislada, con lactosa)":
+        "Whey fresa (GNC)",
+    "proteína whey gnc pro performance 100 % vainilla (no aislada, con lactosa)":
+        "Whey vainilla (GNC)",
+    "proteína whey gnc pro performance 100 % cookies & cream (no aislada, con lactosa)":
+        "Whey cookies & cream (GNC)",
+    "proteína whey gnc amp gold 100 % chocolate (no aislada, con lactosa)":
+        "Whey Gold chocolate (GNC)",
+    "proteína whey gnc amp gold 100 % vainilla (no aislada, con lactosa)":
+        "Whey Gold vainilla (GNC)",
+    "proteína whey gnc amp wheybolic chocolate (no aislada, con lactosa)":
+        "Wheybolic chocolate (GNC)",
+    "proteína whey gnc amp wheybolic vainilla (no aislada, con lactosa)":
+        "Wheybolic vainilla (GNC)",
+}
+
+
+def _etiqueta_suplemento(registro):
+    nombre = ((registro or {}).get("alimento") or "").strip()
+    return ETIQUETAS_SUPLEMENTO.get(nombre.lower(), nombre)
+
+
+def _eq_de(registro):
+    """eq_cantidad de un renglón como número (0 si no se puede leer)."""
+    try:
+        return float((registro or {}).get("eq_cantidad") or 0)
+    except (TypeError, ValueError):
+        return 0.0
 
 # (columna_bd, etiqueta) - nutrientes contados por tiempo y por día
 MICRO_CAMPOS = [
@@ -477,6 +526,7 @@ class MenusTab:
         )
         self.alimento_combo.pack(side=tk.LEFT, fill=tk.X, expand=True, padx=2)
         self.alimento_combo.bind("<KeyRelease>", self._filtrar_alimentos)
+        self.alimento_var.trace_add("write", self._al_cambiar_alimento)
 
         fila3 = ttk.Frame(ing_frame, style="Gym.TFrame")
         fila3.pack(fill="x", pady=2)
@@ -802,9 +852,12 @@ class MenusTab:
         ]
 
     def _refrescar_subgrupos(self):
-        """Puebla el combo de subgrupos solo con los distribuidos."""
+        """Puebla el combo de subgrupos solo con los distribuidos y, al
+        final, el grupo de suplementos (no lleva distribución)."""
         idx = self._tiempo_idx()
         disponibles = self._subgrupos_disponibles(idx)
+        if database.get_smae_alimentos_por_grupo(GRUPO_SUPLEMENTO):
+            disponibles = disponibles + [GRUPO_SUPLEMENTO]
         self.subgrupo_combo["values"] = disponibles
         if self.subgrupo_var.get() not in disponibles:
             self.subgrupo_var.set(disponibles[0] if disponibles else "")
@@ -887,11 +940,14 @@ class MenusTab:
         return partes[i]
 
     def _sincronizar_alimentos_de_partes(self, dia, idx):
-        """Reconstruye los alimentos del tiempo desde sus platillos (partes)."""
+        """Reconstruye los alimentos del tiempo desde sus platillos (partes).
+        Los suplementos no son ingrediente de ningún platillo: se conservan."""
         partes = self._partes(dia, idx)
+        sueltos = [dict(r) for r in self.datos[dia]["alimentos"].get(idx, [])
+                   if _es_suplemento(r)]
         self.datos[dia]["alimentos"][idx] = [
             dict(i) for parte in partes for i in parte["ingredientes"]
-        ]
+        ] + sueltos
         self._refrescar_platillos_menu()
 
     def _set_platillo_var(self, texto):
@@ -956,12 +1012,15 @@ class MenusTab:
 
     def _cargar_alimentos_subgrupo(self):
         nombre = self.subgrupo_var.get()
-        if nombre not in SUBGRUPOS_CORTO:
+        if nombre == GRUPO_SUPLEMENTO:
+            grupo = GRUPO_SUPLEMENTO
+        elif nombre in SUBGRUPOS_CORTO:
+            grupo = SUBGRUPOS[SUBGRUPOS_CORTO.index(nombre)]
+        else:
             self._alimentos_subgrupo = []
             self.alimento_combo["values"] = []
             self.alimento_var.set("")
             return
-        grupo = SUBGRUPOS[SUBGRUPOS_CORTO.index(nombre)]
         alimentos = database.get_smae_alimentos_por_grupo(grupo)
         self._alimentos_subgrupo = alimentos
         self.alimento_combo["values"] = [a["alimento"] for a in alimentos]
@@ -979,10 +1038,32 @@ class MenusTab:
                 if texto in a["alimento"].lower()
             ]
 
+    def _al_cambiar_alimento(self, *_args):
+        """Al elegir alimento del grupo de suplementos, la etiqueta de
+        equivalentes dice cuánto pesa una porción."""
+        if self.subgrupo_var.get() == GRUPO_SUPLEMENTO:
+            self._actualizar_restante()
+
     def _actualizar_restante(self):
         if not hasattr(self, "rest_label"):
             return
         nombre = self.subgrupo_var.get()
+        if nombre == GRUPO_SUPLEMENTO:
+            objetivo = self.alimento_var.get().strip()
+            alimento = next(
+                (a for a in getattr(self, "_alimentos_subgrupo", [])
+                 if a["alimento"] == objetivo), None
+            )
+            porcion = "Sin equivalentes"
+            if alimento and alimento.get("cantidad_sugerida"):
+                porcion = (f"1 porción = {alimento['cantidad_sugerida']:g} "
+                           f"{alimento.get('unidad') or ''}").strip()
+                if alimento.get("energia_kcal"):
+                    porcion += f" · {alimento['energia_kcal']:g} kcal"
+                else:
+                    porcion += " · no aporta energía"
+            self.rest_label.configure(text=porcion, fg=NEON)
+            return
         if nombre not in SUBGRUPOS_CORTO:
             self.rest_label.configure(text=self._resumen_faltantes())
             return
@@ -1046,10 +1127,13 @@ class MenusTab:
             messagebox.showwarning("Menús", "Selecciona un paciente primero.")
             return
         nombre = self.subgrupo_var.get()
-        if nombre not in SUBGRUPOS_CORTO:
+        if nombre == GRUPO_SUPLEMENTO:
+            sg_idx = None
+        elif nombre in SUBGRUPOS_CORTO:
+            sg_idx = SUBGRUPOS_CORTO.index(nombre)
+        else:
             messagebox.showwarning("Menús", "Selecciona un subgrupo.")
             return
-        sg_idx = SUBGRUPOS_CORTO.index(nombre)
         objetivo = self.alimento_var.get().strip()
         if not objetivo:
             messagebox.showwarning("Menús", "Selecciona un alimento.")
@@ -1069,13 +1153,17 @@ class MenusTab:
             eq = 1.0
 
         idx = self._tiempo_idx()
-        presupuesto = self._presupuesto(idx, sg_idx)
-        usado = sum(
-            a["eq_cantidad"] * 1.0
-            for a in self.datos[self.dia_actual]["alimentos"].get(idx, [])
-            if a["subgrupo_idx"] == sg_idx
-        )
-        restante = presupuesto - usado
+        if sg_idx is None:
+            # suplemento: no lleva distribución de equivalentes
+            presupuesto = restante = 0.0
+        else:
+            presupuesto = self._presupuesto(idx, sg_idx)
+            usado = sum(
+                a["eq_cantidad"] * 1.0
+                for a in self.datos[self.dia_actual]["alimentos"].get(idx, [])
+                if a["subgrupo_idx"] == sg_idx
+            )
+            restante = presupuesto - usado
         if presupuesto > 0 and eq > restante + 1e-9:
             messagebox.showwarning(
                 "Menús",
@@ -1097,17 +1185,36 @@ class MenusTab:
         registro["peso_neto_g"] = alimento.get("peso_neto_g") or 0
 
         parte = self._parte_activa()
-        if parte is not None:
+        if parte is not None and sg_idx is not None:
             parte["ingredientes"].append(dict(registro))
             self._sincronizar_alimentos_de_partes(self.dia_actual, idx)
             self._actualizar_menu_dia()
             self._actualizar_congruencia()
         else:
+            # sin parte activa, o suplemento: va con el tiempo, no con el
+            # platillo
             self.datos[self.dia_actual]["alimentos"].setdefault(
                 idx, []).append(registro)
         self._cargar_ingredientes()
         self.alimento_var.set("")
         self._actualizar_restante()
+
+    def _renglon_tiempo(self, iid):
+        """Lista que contiene el renglón `iid` de la tabla del tiempo y su
+        posición en ella, y si vive en la parte activa (sus ingredientes).
+        Un suplemento listado junto a un platillo va con iid «s<n>», como
+        n-ésimo alimento del tiempo. (None, None, False) en las filas de
+        referencia (grupo faltante)."""
+        parte = self._parte_activa()
+        sueltos = self.datos[self.dia_actual]["alimentos"].get(
+            self._tiempo_idx(), [])
+        if iid.startswith("s") and iid[1:].isdigit():
+            return sueltos, int(iid[1:]), False
+        lista = parte["ingredientes"] if parte is not None else sueltos
+        try:
+            return lista, int(iid), parte is not None
+        except ValueError:
+            return None, None, False
 
     def _cargar_ingredientes(self):
         for item in self.ing_tree.get_children():
@@ -1132,26 +1239,40 @@ class MenusTab:
                 lista = self.datos[self.dia_actual]["alimentos"].get(idx, [])
                 if marco is not None:
                     marco.configure(text="Platillo e ingredientes")
+
+        def _valores(reg):
+            sg = reg.get("subgrupo_idx")
+            if isinstance(sg, int) and 0 <= sg < len(SUBGRUPOS_CORTO):
+                grupo = SUBGRUPOS_CORTO[sg]
+            else:
+                grupo = reg.get("grupo") or "—"
+            eq = reg["eq_cantidad"]
+            return (
+                reg["alimento"],
+                grupo,
+                f"{eq:g}",
+                f"{(reg.get('energia_kcal') or 0) * eq:.1f}",
+                f"{(reg.get('proteina_g') or 0) * eq:.1f}",
+                f"{(reg.get('lipidos_g') or 0) * eq:.1f}",
+                f"{(reg.get('hc_g') or 0) * eq:.1f}",
+            )
+
         excesos = self._excesos_idx()
         for i, reg in enumerate(lista):
             sg = reg.get("subgrupo_idx")
             tags = ("exceso",) if sg in excesos else ()
-            if isinstance(sg, int) and 0 <= sg < len(SUBGRUPOS_CORTO):
-                nombre_grupo = SUBGRUPOS_CORTO[sg]
-            else:
-                nombre_grupo = reg.get("grupo") or "—"
             self.ing_tree.insert(
-                "", tk.END, iid=str(i), tags=tags,
-                values=(
-                    reg["alimento"],
-                    nombre_grupo,
-                    f"{reg['eq_cantidad']:g}",
-                    f"{(reg.get('energia_kcal') or 0) * reg['eq_cantidad']:.1f}",
-                    f"{(reg.get('proteina_g') or 0) * reg['eq_cantidad']:.1f}",
-                    f"{(reg.get('lipidos_g') or 0) * reg['eq_cantidad']:.1f}",
-                    f"{(reg.get('hc_g') or 0) * reg['eq_cantidad']:.1f}",
-                ),
+                "", tk.END, iid=str(i), tags=tags, values=_valores(reg)
             )
+        # Con platillo cargado (o por elegir) la tabla trae los ingredientes
+        # de la parte; los suplementos del tiempo se listan al final, aparte
+        if parte is not None or self._partes(self.dia_actual, idx):
+            for k, reg in enumerate(
+                    self.datos[self.dia_actual]["alimentos"].get(idx, [])):
+                if _es_suplemento(reg):
+                    self.ing_tree.insert(
+                        "", tk.END, iid=f"s{k}", values=_valores(reg)
+                    )
         # Filas de referencia (blancas): grupos que faltan del presupuesto
         # del tiempo y cuántos equivalentes faltan.
         if parte is not None:
@@ -1183,19 +1304,13 @@ class MenusTab:
         if not sel:
             messagebox.showwarning("Menús", "Selecciona un ingrediente.")
             return
-        idx = self._tiempo_idx()
-        parte = self._parte_activa()
-        if parte is not None:
-            lista = parte["ingredientes"]
-        else:
-            lista = self.datos[self.dia_actual]["alimentos"].get(idx, [])
-        try:
-            pos = int(sel[0])
-        except ValueError:
+        lista, pos, en_parte = self._renglon_tiempo(sel[0])
+        if pos is None:
             return  # fila de referencia (grupo faltante), no se elimina
         if 0 <= pos < len(lista):
             lista.pop(pos)
-        if parte is not None:
+        if en_parte:
+            idx = self._tiempo_idx()
             self._sincronizar_alimentos_de_partes(self.dia_actual, idx)
             self._actualizar_menu_dia()
             self._actualizar_congruencia()
@@ -1221,22 +1336,20 @@ class MenusTab:
         sel = self.ing_tree.selection()
         if not sel:
             return
-        idx = self._tiempo_idx()
-        parte = self._parte_activa()
-        if parte is not None:
-            lista = parte["ingredientes"]
-        else:
-            lista = self.datos[self.dia_actual]["alimentos"].get(idx, [])
-        try:
-            pos = int(sel[0])
-        except ValueError:
-            return  # fila de referencia (grupo faltante), no es editable
-        if not (0 <= pos < len(lista)):
+        lista, pos, en_parte = self._renglon_tiempo(sel[0])
+        if pos is None or not (0 <= pos < len(lista)):
             return
         ing = lista[pos]
+        if _es_suplemento(ing):
+            # cada porción del suplemento pesa lo que dice su ficha
+            pregunta = (f"Porciones de {ing['alimento']} (1 = "
+                        f"{ing.get('cantidad_sugerida') or 0:g} "
+                        f"{ing.get('unidad') or ''}):")
+        else:
+            pregunta = f"Equivalentes de {ing['alimento']}:"
         respuesta = simpledialog.askstring(
             "Equivalentes",
-            f"Equivalentes de {ing['alimento']}:",
+            pregunta,
             initialvalue=f"{ing['eq_cantidad']:g}",
             parent=self.marco.winfo_toplevel(),
         )
@@ -1251,7 +1364,8 @@ class MenusTab:
             messagebox.showwarning("Menús", "Debe ser mayor que cero.")
             return
         ing["eq_cantidad"] = eq
-        if parte is not None:
+        if en_parte:
+            idx = self._tiempo_idx()
             self._sincronizar_alimentos_de_partes(self.dia_actual, idx)
             self._actualizar_menu_dia()
             self._actualizar_congruencia()
@@ -1725,9 +1839,12 @@ class MenusTab:
                 "Menús", "Selecciona (o sincroniza) un tiempo de comida."
             )
             return
-        ingredientes = self.datos[self.dia_actual]["alimentos"].get(
-            self._tiempo_idx(), []
-        )
+        # el suplemento va con el tiempo de comida, no con la receta
+        ingredientes = [
+            r for r in self.datos[self.dia_actual]["alimentos"].get(
+                self._tiempo_idx(), [])
+            if not _es_suplemento(r)
+        ]
         if not ingredientes:
             messagebox.showwarning(
                 "Menús", "Añade al menos un ingrediente antes de guardar."
@@ -2757,11 +2874,28 @@ class MenusTab:
                 "", tk.END, values=(corto, f"{valor:g}"),
                 tags=("con_eq",) if valor > 0 else (),
             )
+        # ...y las porciones de los suplementos (no son equivalentes SMAE)
+        for etiqueta, eq in self._eq_suplementos_dia():
+            self.eq_tree.insert(
+                "", tk.END, values=(etiqueta, f"{eq:g}"), tags=("con_eq",),
+            )
         self._actualizar_menu_dia()
         self._actualizar_congruencia()
 
+    def _eq_suplementos_dia(self):
+        """Porciones de cada suplemento en el día actual:
+        [(etiqueta, equivalentes)]."""
+        conteo = {}
+        for lista in self.datos[self.dia_actual]["alimentos"].values():
+            for reg in lista or []:
+                if _es_suplemento(reg):
+                    etiqueta = _etiqueta_suplemento(reg)
+                    conteo[etiqueta] = conteo.get(etiqueta, 0.0) + _eq_de(reg)
+        return list(conteo.items())
+
     def _actualizar_menu_dia(self):
-        """Tabla del tiempo actual: platillo → ingredientes."""
+        """Tabla del tiempo actual: platillo → ingredientes. Los suplementos
+        van con el tiempo, al final y fuera de los platillos."""
         arbol = getattr(self, "menu_tree", None)
         if arbol is None or not arbol.winfo_exists():
             return
@@ -2773,10 +2907,20 @@ class MenusTab:
         tiempo = tiempos[idx] if idx < len(tiempos) else f"Tiempo {idx + 1}"
         nombre_comb = self.datos[dia]["platillos"].get(idx)
         alimentos_t = self.datos[dia]["alimentos"].get(idx, [])
+        comidas = [i for i in alimentos_t if not _es_suplemento(i)]
+        suplementos = [i for i in alimentos_t if _es_suplemento(i)]
         if not nombre_comb and not alimentos_t:
             arbol.insert("", tk.END, text=f"Sin platillos en {tiempo}.",
                          tags=("info",))
             return
+
+        def _hoja(padre, ingrediente):
+            arbol.insert(
+                padre, tk.END, open=False,
+                text=ingrediente.get("alimento") or "",
+                values=(self._fmt_eq(ingrediente.get("eq_cantidad")),),
+            )
+
         nodo_t = arbol.insert("", tk.END, text=tiempo, open=True,
                               tags=("tiempo_n",))
         partes_data = self._partes(dia, idx)
@@ -2789,32 +2933,25 @@ class MenusTab:
                 ings = parte["ingredientes"] or \
                     self._ingredientes_de_catalogo(parte["nombre"])
                 for i in ings:
-                    arbol.insert(nodo_p, tk.END, open=False,
-                                 text=i.get("alimento") or "",
-                                 values=(self._fmt_eq(
-                                     i.get("eq_cantidad")),))
-            return
-        partes = [x.strip() for x in re.split(r"\s+\+\s+", nombre_comb)
-                  if x.strip()] if nombre_comb else []
-        if not partes:
-            partes = [None]  # solo alimentos sin platillo
-        for parte in partes:
-            if parte is None:
-                for i in alimentos_t:
-                    arbol.insert(nodo_t, tk.END, open=False,
-                                 text=i.get("alimento") or "",
-                                 values=(self._fmt_eq(
-                                     i.get("eq_cantidad")),))
-                continue
-            nodo_p = arbol.insert(nodo_t, tk.END, text="▸ " + parte,
-                                  open=True, tags=("platillo",))
-            ings = self._ingredientes_de_catalogo(parte, catalogo) or \
-                alimentos_t
-            for i in ings:
-                arbol.insert(nodo_p, tk.END, open=False,
-                             text=i.get("alimento") or "",
-                             values=(self._fmt_eq(
-                                 i.get("eq_cantidad")),))
+                    _hoja(nodo_p, i)
+        else:
+            partes = [x.strip() for x in re.split(r"\s+\+\s+", nombre_comb)
+                      if x.strip()] if nombre_comb else []
+            if not partes:
+                partes = [None]  # solo alimentos sin platillo
+            for parte in partes:
+                if parte is None:
+                    for i in comidas:
+                        _hoja(nodo_t, i)
+                    continue
+                nodo_p = arbol.insert(nodo_t, tk.END, text="▸ " + parte,
+                                      open=True, tags=("platillo",))
+                ings = self._ingredientes_de_catalogo(parte, catalogo) or \
+                    comidas
+                for i in ings:
+                    _hoja(nodo_p, i)
+        for i in suplementos:
+            _hoja(nodo_t, i)
 
     def _fmt_eq(self, valor):
         try:
@@ -2897,6 +3034,26 @@ class MenusTab:
                     estado, tag = "Completo", "ok"
                 arbol.insert("", tk.END, tags=(tag,), values=(
                     tiempo, corto, f"{objetivo:g}", f"{en_menu:g}", estado))
+                filas += 1
+            # suplementos: no tienen distribución; se cuentan sus porciones
+            # y los gramos que suman (cada porción pesa lo de su ficha)
+            conteo = {}
+            for reg in alimentos.get(t_idx, []) or []:
+                if not _es_suplemento(reg):
+                    continue
+                etiqueta = _etiqueta_suplemento(reg)
+                eqs, gramos, unidad = conteo.get(
+                    etiqueta, (0.0, 0.0, reg.get("unidad") or ""))
+                eq = _eq_de(reg)
+                conteo[etiqueta] = (
+                    eqs + eq,
+                    gramos + eq * float(reg.get("cantidad_sugerida") or 0),
+                    reg.get("unidad") or unidad,
+                )
+            for etiqueta, (eqs, gramos, unidad) in conteo.items():
+                arbol.insert("", tk.END, tags=("info",), values=(
+                    tiempo, etiqueta, "—", f"{eqs:g}",
+                    f"{gramos:g} {unidad}".strip()))
                 filas += 1
         if not filas:
             arbol.insert("", tk.END, tags=("info",),

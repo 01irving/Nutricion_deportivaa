@@ -49,6 +49,32 @@ relaciones dentro de rutina»):
     aplica al ejercicio en toda la semana;
   - el Objetivo (Fuerza / Hipertrofia / Resistencia) sigue decidiendo
     el % del 1RM, con su resumen corto del ACSM al lado.
+Y lo nuevo (22 dic; pedido del autor: «puedes encontrar el monohidrato de
+creatina birdman y poner la porcionde 5 gramos como en lista de alimentos
+que es nuevo y se llama suplemento pues en este caso como no tiene energía
+pues solo agregas en el conteo del tiempo de comida creatina y cuyo
+equivalente son 5 gramos»):
+  - grupo «Suplemento» en la lista de alimentos con «Creatina monohidratada
+    (Birdman)», porción de 5 g y sin energía (_agregar_suplemento_bd.py lo
+    pone en la BD y en una hoja nueva de SMAE-5.xlsx);
+  - en Menús aparece siempre en la lista, se agrega al tiempo de comida con
+    porción 1 = 5 g, no entra en la distribución ni en los platillos y se
+    cuenta como «Creatina» (porciones y gramos) aunque el tiempo tenga un
+    platillo cargado; en la impresión lleva fila propia.
+Y lo nuevo (23 dic; pedido del autor: «agrega las proteinas whey de GNC
+lee las etiquetas ve la porcion y sumale las calorias y las proteinas al
+tiempo del comida y al día ve si tiene lactosa o es aislada» — y luego «no
+solo calorias y proteinas sino que todos suma todos sus ingredientes en
+una porcion»):
+  - el grupo «Suplemento» trae también las 8 proteínas whey de GNC que
+    cargó el autor (100% Whey en 4 sabores, AMP Gold 100% y AMP Wheybolic,
+    cada una con su porción y el aviso «no aislada, con lactosa» en el
+    nombre; la línea 100% Whey quedó verificada contra la etiqueta
+    mexicana del envase);
+  - todos sus nutrientes por porción suman al tiempo de comida y al día;
+    la etiqueta del selector dice «1 porción = 33 g · 121 kcal» (o «no
+    aporta energía» si no tiene), y la congruencia, la tabla del menú y
+    la impresión las traen con sus porciones y gramos.
 Y lo que se sigue checando de antes:
   - % del 1RM por repeticiones (cuadro 18.8 del NSCA dentro de los
     rangos del ACSM 2009); catálogo completo en la calculadora de 1RM,
@@ -2853,6 +2879,334 @@ app.update()
 p = app._cambios_pendientes()
 chequear_cierre("11d. menú antiguo con platillo combinado: abrirlo y cambiar de día "
          "no cuenta como cambio", not [x for x in p if x.seccion == "Menús"], f"{p}")
+
+# ---------------------------------------------------------------- 11e) suplemento
+# Grupo sin energía en la lista de alimentos (pedido del autor del 22 dic,
+# en la cabecera): se agrega al tiempo de comida con porción 1 = 5 g, no
+# entra en la distribución ni en los platillos y se cuenta como «Creatina»
+# aunque el tiempo tenga un platillo cargado.
+import _agregar_suplemento_bd as ms_cargador  # noqa: E402
+import menu_tab  # noqa: E402
+import menus_print  # noqa: E402
+from menu_tab import GRUPO_SUPLEMENTO as MS_GRUPO  # noqa: E402
+
+ms_cargador.en_bd(Path(database.DB_PATH), aplicar=True, respaldo=False)
+import _agregar_whey_gnc_bd as ms_whey_cargador  # noqa: E402
+ms_whey_cargador.en_bd(Path(database.DB_PATH), aplicar=True, respaldo=False)
+ms_ficha = [a for a in database.get_smae_alimentos_por_grupo(MS_GRUPO)
+            if a["alimento"] == "Creatina monohidratada (Birdman)"]
+ms_nombre = ms_ficha[0]["alimento"]
+ms_dist_prev = eq.dist_datos
+eq.dist_datos = {}   # sin distribución: solo el grupo de suplementos está en la lista
+mn.datos["Lunes"] = {"platillos": {}, "alimentos": {}}
+mn.platillos_partes.pop(("Lunes", 0), None)
+mn._cambiar_dia("Lunes")
+mn.tiempos = ["Desayuno", "Comida"]
+mn.tiempo_combo["values"] = mn.tiempos
+mn.tiempo_var.set("Desayuno")
+mn._render_tiempo()
+mn.subgrupo_var.set(MS_GRUPO)
+mn._cargar_alimentos_subgrupo()
+mn.alimento_var.set(ms_nombre)
+app.update()
+chequear_cierre(
+    "11e. lista de alimentos: el grupo «Suplemento» aparece aunque no esté "
+    "distribuido, trae «Creatina monohidratada (Birdman)» con porción de "
+    "5 g y sin energía, y al elegirla la etiqueta dice cuánto pesa 1 porción",
+    list(mn.subgrupo_combo["values"]) == [MS_GRUPO]
+    and len(ms_ficha) == 1
+    and [ms_ficha[0][c] for c in ("alimento", "cantidad_sugerida", "unidad",
+                                  "peso_neto_g", "energia_kcal", "proteina_g",
+                                  "lipidos_g", "hc_g")]
+    == ["Creatina monohidratada (Birdman)", 5.0, "g", 5.0, 0.0, 0.0, 0.0, 0.0]
+    and ms_nombre in [a["alimento"] for a in mn._alimentos_subgrupo]
+    and "1 porción = 5 g" in mn.rest_label.cget("text"),
+    f"{list(mn.subgrupo_combo['values'])} {ms_ficha} "
+    f"{mn.rest_label.cget('text')}")
+
+mn.eq_var.set("1")
+AVISOS.clear()
+mn._agregar_ingrediente()
+app.update()
+ms_tiempo = mn.datos["Lunes"]["alimentos"].get(0, [])
+ms_filas = [mn.ing_tree.item(i, "values") for i in mn.ing_tree.get_children()]
+chequear_cierre(
+    "11f. + AÑADIR deja la creatina en el tiempo de comida con porción 1 "
+    "(= 5 g), sin energía y sin ocupar equivalentes: no es exceso ni falta "
+    "nada",
+    len(ms_tiempo) == 1
+    and [ms_tiempo[0][c] for c in ("grupo", "subgrupo_idx", "eq_cantidad",
+                                   "alimento", "cantidad_sugerida", "unidad")]
+    == [MS_GRUPO, None, 1.0, ms_nombre, 5.0, "g"]
+    and not any(ms_tiempo[0][k] for k, _e in menu_tab.MICRO_CAMPOS)
+    and [tuple(f) for f in ms_filas]
+    == [(ms_nombre, MS_GRUPO, "1", "0.0", "0.0", "0.0", "0.0")]
+    and mn._sumar(ms_tiempo)["energia_kcal"] == 0.0
+    and mn._excesos_idx() == set() and mn._resumen_faltantes() == "COMPLETO"
+    and AVISOS == [],
+    f"{ms_tiempo} {ms_filas} {mn._resumen_faltantes()} {AVISOS}")
+
+# conteo del tiempo: con distribución, la congruencia lista «Creatina» con
+# sus porciones y los gramos que suman, sin pedirla ni sobrarla; y el
+# cuadro de equivalencias del día la cuenta
+eq.dist_datos = {"Lunes": {"valores": [[0, 0], [1, 0]] + [[0, 0]] * 15}}
+mn._actualizar_congruencia()
+ms_cong = [tuple(mn.cong_tree.item(i, "values"))
+           for i in mn.cong_tree.get_children()]
+eq.dist_datos = {}
+mn._actualizar_congruencia()
+chequear_cierre(
+    "11g. conteo del tiempo: la congruencia lista «Creatina» con sus "
+    "porciones y los gramos (sin distribución que cumplir) y el cuadro de "
+    "equivalencias del día la cuenta aparte",
+    ("Desayuno", "Creatina", "—", "1", "5 g") in ms_cong
+    and ("Desayuno", "Frutas", "1", "0", "Falta 1") in ms_cong
+    and len([f for f in ms_cong if "Creatina" in f]) == 1
+    and [tuple(mn.eq_tree.item(i, "values"))
+         for i in mn.eq_tree.get_children()][-1] == ("Creatina", "1"),
+    f"{ms_cong}")
+
+ms_ask = menu_tab.simpledialog.askstring
+menu_tab.simpledialog.askstring = lambda *a, **k: "2"
+try:
+    mn.ing_tree.selection_set(mn.ing_tree.get_children()[0])
+    mn._editar_eq_menu()
+finally:
+    menu_tab.simpledialog.askstring = ms_ask
+app.update()
+chequear_cierre(
+    "11h. doble clic cambia las porciones de la creatina (2) y el conteo "
+    "pasa a 10 g",
+    ms_tiempo[0]["eq_cantidad"] == 2.0
+    and mn._eq_suplementos_dia() == [("Creatina", 2.0)]
+    and [tuple(mn.eq_tree.item(i, "values"))
+         for i in mn.eq_tree.get_children()][-1] == ("Creatina", "2"),
+    f"{mn._eq_suplementos_dia()}")
+
+# con un platillo cargado en el tiempo: la creatina se conserva aparte
+AVISOS.clear()
+mn._agregar_parte("Pollo con arroz", [
+    {"alimento": "Arroz", "grupo": "Cereales sin grasa", "subgrupo_idx": 2,
+     "eq_cantidad": 1, "energia_kcal": 80, "proteina_g": 2, "hc_g": 17},
+    {"alimento": "Pollo", "grupo": "AOA MBAG", "subgrupo_idx": 5,
+     "eq_cantidad": 1, "energia_kcal": 90, "proteina_g": 14, "lipidos_g": 2},
+])
+app.update()
+ms_tiempo = mn.datos["Lunes"]["alimentos"][0]
+ms_hijos = list(mn.ing_tree.get_children())
+ms_nodo = mn.menu_tree.get_children()[0]
+ms_nivel = [mn.menu_tree.item(h, "text")
+            for h in mn.menu_tree.get_children(ms_nodo)]
+chequear_cierre(
+    "11i. con un platillo cargado, la creatina se conserva aparte de sus "
+    "ingredientes: en la tabla del tiempo, en el árbol del menú (a nivel "
+    "del tiempo, no del platillo) y no dentro de la receta",
+    [r["alimento"] for r in ms_tiempo] == ["Arroz", "Pollo", ms_nombre]
+    and len(mn.platillos_partes[("Lunes", 0)][0]["ingredientes"]) == 2
+    and ms_hijos[:3] == ["0", "1", "s2"]
+    and tuple(mn.ing_tree.item("s2", "values"))
+    == (ms_nombre, MS_GRUPO, "2", "0.0", "0.0", "0.0", "0.0")
+    and ms_nivel == ["▸ Pollo con arroz", ms_nombre],
+    f"{[(r['alimento'], r['eq_cantidad']) for r in ms_tiempo]} {ms_hijos} "
+    f"{ms_nivel}")
+
+# añadirla con el platillo activo: va con el tiempo, no con la receta
+mn.subgrupo_var.set(MS_GRUPO)
+mn._cargar_alimentos_subgrupo()
+mn.alimento_var.set(ms_nombre)
+mn.eq_var.set("1")
+mn._agregar_ingrediente()
+app.update()
+ms_tiempo = mn.datos["Lunes"]["alimentos"][0]
+ms_dialogo = []
+ms_dp = menu_tab.DialogoPlatillo
+menu_tab.DialogoPlatillo = (
+    lambda self, tiempo, nombre, ingredientes: ms_dialogo.append(ingredientes))
+try:
+    mn.guardar_platillo()
+finally:
+    menu_tab.DialogoPlatillo = ms_dp
+chequear_cierre(
+    "11j. añadirla con el platillo activo la deja en el tiempo, no en la "
+    "receta, y GUARDAR PLATILLO toma los ingredientes sin la creatina",
+    [r["alimento"] for r in ms_tiempo]
+    == ["Arroz", "Pollo", ms_nombre, ms_nombre]
+    and len(mn.platillos_partes[("Lunes", 0)][0]["ingredientes"]) == 2
+    and list(mn.ing_tree.get_children())[:4] == ["0", "1", "s2", "s3"]
+    and len(ms_dialogo) == 1
+    and [r["alimento"] for r in ms_dialogo[0]] == ["Arroz", "Pollo"],
+    f"{[(r['alimento'], r['eq_cantidad']) for r in ms_tiempo]} {ms_dialogo}")
+
+# impresión: fila propia en la tabla del tiempo (junto al platillo) en el
+# formato SMAE, y los gramos totales en el semanal; fuera de la gráfica
+ms_pdf = {"smae": TMP / "humo_menu_suplemento_smae.pdf",
+          "menusemanal1": TMP / "humo_menu_suplemento_semanal.pdf"}
+ms_abiertos, ms_cola = [], []
+ms_orig = (mn._elegir_formato_semanal, menus_print.abrir_para_imprimir,
+           menus_print.ruta_temporal_pdf)
+mn._elegir_formato_semanal = lambda padre=None: ms_cola.pop(0)
+menus_print.abrir_para_imprimir = ms_abiertos.append
+menus_print.ruta_temporal_pdf = lambda nombre: str(ms_ruta[-1])
+ms_ruta = []
+mn.datos["Lunes"]["platillos"][0] = "Pollo con arroz"   # como si se eligiera el platillo
+try:
+    for ms_formato, ms_ruta_pdf in ms_pdf.items():
+        ms_cola.append(ms_formato)
+        ms_ruta.append(ms_ruta_pdf)
+        mn.imprimir()
+        app.update()
+finally:
+    (mn._elegir_formato_semanal, menus_print.abrir_para_imprimir,
+     menus_print.ruta_temporal_pdf) = ms_orig
+ms_texto_smae = "".join("".join(p.extract_text() for p in PdfReader(
+    str(ms_pdf["smae"])).pages).split())
+ms_texto_semanal = "".join("".join(p.extract_text() for p in PdfReader(
+    str(ms_pdf["menusemanal1"])).pages).split())
+ms_sin_espacios = "".join(ms_nombre.split())
+chequear_cierre(
+    "11k. impresión: en el formato SMAE la creatina sale con fila propia "
+    "(porción 5 g, sin energía) junto al platillo del tiempo, en el semanal "
+    "con sus gramos (10 g y 5 g), y en la gráfica de equivalentes no cuenta",
+    ms_abiertos == [str(ms_pdf["smae"]), str(ms_pdf["menusemanal1"])]
+    and "Polloconarroz" in ms_texto_smae
+    and ms_texto_smae.count(ms_sin_espacios) == 2
+    and ms_texto_smae.count(ms_sin_espacios + "5g0.00kcal0.00g0.00g0.00g") == 2
+    and "10g" + ms_sin_espacios in ms_texto_semanal
+    and "5g" + ms_sin_espacios in ms_texto_semanal
+    and menus_print._eq_por_subgrupo(ms_tiempo, len(menu_tab.SUBGRUPOS_CORTO))
+    == menus_print._eq_por_subgrupo(
+        [r for r in ms_tiempo if not menus_print._es_suplemento(r)],
+        len(menu_tab.SUBGRUPOS_CORTO)),
+    f"{ms_abiertos} {ms_texto_smae[:300]}")
+
+mn.ing_tree.selection_set("s3")
+mn._eliminar_ingrediente()
+app.update()
+ms_tiempo = mn.datos["Lunes"]["alimentos"][0]
+ms_quedan = (list(mn.ing_tree.get_children())[:3],
+             len(mn.platillos_partes[("Lunes", 0)][0]["ingredientes"]))
+mn.guardar_cambios()
+mn.cargar(pid_b)
+app.update()
+ms_cargado = mn.datos["Lunes"]["alimentos"].get(0, [])
+p = app._cambios_pendientes()
+app.tab_r24h._load_grupos()
+chequear_cierre(
+    "11l. ELIMINAR SELECCIONADO quita la creatina del tiempo y deja los "
+    "ingredientes del platillo; se guarda con el menú del paciente y vuelve "
+    "al cargarlo sin contar como cambio pendiente",
+    [r["alimento"] for r in ms_tiempo] == ["Arroz", "Pollo", ms_nombre]
+    and ms_quedan == (["0", "1", "s2"], 2)
+    and [(r["alimento"], r.get("eq_cantidad")) for r in ms_cargado]
+    == [("Arroz", 1.0), ("Pollo", 1.0), (ms_nombre, 2.0)]
+    and not [x for x in p if x.seccion == "Menús"],
+    f"{ms_cargado} {p}")
+chequear_cierre(
+    "11m. el R24h también lista el grupo «Suplemento» con la creatina",
+    MS_GRUPO in list(app.tab_r24h.grupo_combo["values"]),
+    f"{list(app.tab_r24h.grupo_combo['values'])}")
+
+# ---------------------------------------------------------------- 11n) whey
+# Las proteínas whey de GNC del grupo «Suplemento» sí aportan energía:
+# todos los nutrientes de su porción suman al tiempo de comida y al día.
+# (La lista del grupo sale ordenada por nombre: se distingue por el
+# prefijo, porque «AMP Gold…» también trae «100 % chocolate».)
+ms_whey = next(
+    a for a in database.get_smae_alimentos_por_grupo(MS_GRUPO)
+    if a["alimento"].startswith(
+        "Proteína whey GNC Pro Performance 100 % chocolate"))
+ms_whey_nombre = ms_whey["alimento"]
+mn.tiempo_var.set("Comida")
+mn._render_tiempo()
+mn.subgrupo_var.set(MS_GRUPO)
+mn._cargar_alimentos_subgrupo()
+mn.alimento_var.set(ms_whey_nombre)
+app.update()
+ms_kcal_antes = float(mn.cards_macro["energia_kcal"].cget("text"))
+ms_prot_antes = float(mn.cards_macro["proteina_g"].cget("text"))
+chequear_cierre(
+    "11n. suplemento con energía: al elegir la whey la etiqueta dice su "
+    "porción y sus kcal, y cada alimento del grupo tiene nombre corto para "
+    "los conteos",
+    f"1 porción = {ms_whey['cantidad_sugerida']:g} g" in mn.rest_label.cget("text")
+    and f"· {ms_whey['energia_kcal']:g} kcal" in mn.rest_label.cget("text")
+    and all(menu_tab._etiqueta_suplemento(a) != a["alimento"]
+            for a in database.get_smae_alimentos_por_grupo(MS_GRUPO)),
+    f"{mn.rest_label.cget('text')}")
+
+mn.eq_var.set("1")
+mn._agregar_ingrediente()
+app.update()
+ms_wreg = mn.datos["Lunes"]["alimentos"][1][-1]
+ms_tot = mn._sumar(mn.datos["Lunes"]["alimentos"][1])
+ms_campos = ("energia_kcal", "proteina_g", "lipidos_g", "hc_g", "fibra_g",
+             "azucar_g", "sodio_mg", "potasio_mg", "calcio_mg", "hierro_mg")
+chequear_cierre(
+    "11o. la whey suma TODOS los nutrientes de su porción al tiempo de "
+    "comida y al día: renglones del tiempo, tarjetas del día y cuadro de "
+    "equivalentes con su nombre corto",
+    all(ms_wreg[c] == ms_whey[c] for c, _e in menu_tab.MICRO_CAMPOS)
+    and [ms_tot[c] for c in ms_campos] == [ms_whey[c] for c in ms_campos]
+    and mn.tot_tiempo["energia_kcal"].cget("text") == f"{ms_whey['energia_kcal']:.1f}"
+    and mn.tot_tiempo["proteina_g"].cget("text") == f"{ms_whey['proteina_g']:.1f}"
+    and mn.tot_tiempo["sodio_mg"].cget("text") == f"{ms_whey['sodio_mg']:.1f}"
+    and float(mn.cards_macro["energia_kcal"].cget("text"))
+    == ms_kcal_antes + ms_whey["energia_kcal"]
+    and float(mn.cards_macro["proteina_g"].cget("text"))
+    == ms_prot_antes + ms_whey["proteina_g"]
+    and [tuple(mn.eq_tree.item(i, "values"))
+         for i in mn.eq_tree.get_children()][-1]
+    == ("Whey chocolate (GNC)", "1"),
+    f"{[(c, ms_tot[c]) for c in ms_campos]} "
+    f"{mn.cards_macro['energia_kcal'].cget('text')} "
+    f"{mn.cards_macro['proteina_g'].cget('text')}")
+
+# congruencia: la creatina del Desayuno y la whey de la Comida, cada una
+# con sus porciones y gramos; y las dos impresiones las traen
+eq.dist_datos = {"Lunes": {"valores": [[0, 0], [0, 0]] + [[0, 0]] * 15}}
+mn._actualizar_congruencia()
+ms_cong = [tuple(mn.cong_tree.item(i, "values"))
+           for i in mn.cong_tree.get_children()]
+eq.dist_datos = {}
+mn._actualizar_congruencia()
+ms_pdf = {"smae": TMP / "humo_menu_whey_smae.pdf",
+          "menusemanal1": TMP / "humo_menu_whey_semanal.pdf"}
+ms_abiertos = []
+ms_orig2 = (mn._elegir_formato_semanal, menus_print.abrir_para_imprimir,
+            menus_print.ruta_temporal_pdf)
+mn._elegir_formato_semanal = lambda padre=None: ms_cola.pop(0)
+menus_print.abrir_para_imprimir = ms_abiertos.append
+menus_print.ruta_temporal_pdf = lambda nombre: str(ms_ruta[-1])
+try:
+    for ms_formato, ms_ruta_pdf in ms_pdf.items():
+        ms_cola.append(ms_formato)
+        ms_ruta.append(ms_ruta_pdf)
+        mn.imprimir()
+        app.update()
+finally:
+    (mn._elegir_formato_semanal, menus_print.abrir_para_imprimir,
+     menus_print.ruta_temporal_pdf) = ms_orig2
+ms_texto_smae = "".join("".join(p.extract_text() for p in PdfReader(
+    str(ms_pdf["smae"])).pages).split())
+ms_texto_semanal = "".join("".join(p.extract_text() for p in PdfReader(
+    str(ms_pdf["menusemanal1"])).pages).split())
+ms_whey_sin = "".join(ms_whey_nombre.split())
+chequear_cierre(
+    "11p. la congruencia lista la creatina y la whey con porciones y "
+    "gramos, y las dos impresiones traen la whey con su porción, sus kcal "
+    "y sus gramos",
+    ("Desayuno", "Creatina", "—", "2", "10 g") in ms_cong
+    and ("Comida", "Whey chocolate (GNC)", "—", "1", "33 g") in ms_cong
+    and ms_abiertos == [str(ms_pdf["smae"]), str(ms_pdf["menusemanal1"])]
+    and "Comida" in ms_texto_smae
+    and ms_whey_sin + "33g" + f"{ms_whey['energia_kcal']:.2f}kcal" in ms_texto_smae
+    and "33g" + ms_whey_sin in ms_texto_semanal,
+    f"{ms_cong} {ms_texto_smae[:200]}")
+
+# Beto vuelve a su menú de antes (Café de olla + Huevos revueltos)
+eq.dist_datos = ms_dist_prev
+database.guardar_menu(pid_b, json.dumps(viejo, ensure_ascii=False))
+mn.cargar(pid_b)
 
 # ---------------------------------------------------------------- 12) equivalentes
 app._asignar_paciente_activo(pac_a, "seguimiento")

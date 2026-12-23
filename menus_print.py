@@ -87,6 +87,16 @@ SUBGRUPOS_NOMBRE = [
     "Azucares con grasa",
 ]
 
+# Suplementos (espejo de menu_tab.GRUPO_SUPLEMENTO): sin equivalentes SMAE.
+# Van en la tabla de su tiempo de comida, aparte de los platillos, y no en
+# las gráficas de equivalentes; sus nutrientes sí suman a los totales.
+GRUPO_SUPLEMENTO = "Suplemento"
+
+
+def _es_suplemento(reg):
+    grupo = (reg or {}).get("grupo") or ""
+    return grupo.strip().lower() == GRUPO_SUPLEMENTO.lower()
+
 _NOTAS_SMAE = [
     "Los alimentos equivalentes están calculados con base en:",
     "• El peso neto de los alimentos, es decir, sin cáscara, semillas, "
@@ -422,7 +432,8 @@ def _tarjetas_macro(estilos, tot, titulo="Aportaciones Totales", sub="Por menú"
 def _tabla_tiempo(estilos, platillo, registros, elementos=None):
     """Tabla SMAE: Alimento/Platillo | Porción | Energía | Proteína |
     Lípidos | H de C. Si hay `elementos` [(nombre, regs)], imprime una
-    fila por cada uno (platillo, bebida, acompañamiento)."""
+    fila por cada uno (platillo, bebida, acompañamiento). Los suplementos
+    llevan siempre su propia fila, aparte del platillo."""
     encabezados = [
         "Alimento/Platillo", "Porción", "Energía", "Proteína", "Lípidos",
         "H de C",
@@ -430,6 +441,25 @@ def _tabla_tiempo(estilos, platillo, registros, elementos=None):
     filas = [[Paragraph(t, estilos["thead"]) for t in encabezados]]
     anchos = [3.0 * inch, 0.75 * inch, 0.95 * inch, 0.88 * inch,
               0.88 * inch, 0.84 * inch]
+
+    def _fila_alimento(reg):
+        cs, un = reg.get("cantidad_sugerida"), reg.get("unidad") or ""
+        porcion = " ".join(p for p in (f"{cs:g}" if cs else "", un) if p) \
+            or f"{reg.get('eq_cantidad', 0):g}"
+        eq = float(reg.get("eq_cantidad") or 1)
+        macros = []
+        for clave, unidad in (("energia_kcal", "kcal"), ("proteina_g", "g"),
+                              ("lipidos_g", "g"), ("hc_g", "g")):
+            macros.append(Paragraph(
+                f"{float(reg.get(clave) or 0) * eq:.2f} {unidad}",
+                estilos["celda_r"]))
+        return [
+            Paragraph(_escapar(reg.get("alimento") or ""), estilos["celda"]),
+            Paragraph(_escapar(porcion), estilos["celda"]),
+            *macros,
+        ]
+
+    suplementos = [r for r in registros or [] if _es_suplemento(r)]
 
     if elementos:
         for nombre, regs in elementos:
@@ -456,21 +486,10 @@ def _tabla_tiempo(estilos, platillo, registros, elementos=None):
             ])
         else:
             for reg in registros or []:
-                cs, un = reg.get("cantidad_sugerida"), reg.get("unidad") or ""
-                porcion = " ".join(p for p in (f"{cs:g}" if cs else "", un) if p) \
-                    or f"{reg.get('eq_cantidad', 0):g}"
-                filas.append([
-                    Paragraph(_escapar(reg.get("alimento") or ""), estilos["celda"]),
-                    Paragraph(_escapar(porcion), estilos["celda"]),
-                    Paragraph(f"{float(reg.get('energia_kcal') or 0) * float(reg.get('eq_cantidad') or 1):.2f} kcal",
-                              estilos["celda_r"]),
-                    Paragraph(f"{float(reg.get('proteina_g') or 0) * float(reg.get('eq_cantidad') or 1):.2f} g",
-                              estilos["celda_r"]),
-                    Paragraph(f"{float(reg.get('lipidos_g') or 0) * float(reg.get('eq_cantidad') or 1):.2f} g",
-                              estilos["celda_r"]),
-                    Paragraph(f"{float(reg.get('hc_g') or 0) * float(reg.get('eq_cantidad') or 1):.2f} g",
-                              estilos["celda_r"]),
-                ])
+                filas.append(_fila_alimento(reg))
+    # con platillo, el suplemento no va dentro: fila propia al final
+    if platillo or elementos:
+        filas.extend(_fila_alimento(reg) for reg in suplementos)
 
     tabla = Table(filas, colWidths=anchos, repeatRows=1, hAlign="LEFT")
     estilo = [
@@ -608,7 +627,9 @@ def _ficha_platillo(estilos, nombre_menu, platillo, tiempo, registro, subgrupos)
         foto_blob = catalogo.get("imagen_blob")
         preparacion_txt = catalogo.get("modo_preparacion") or ""
     if not ingredientes:
-        ingredientes = [_normalizar_ingrediente(r) for r in (registro or [])]
+        # los suplementos del tiempo no son ingrediente de la receta
+        ingredientes = [_normalizar_ingrediente(r) for r in (registro or [])
+                        if not _es_suplemento(r)]
 
     if tiempo:
         elementos.append(Paragraph(_escapar(tiempo), estilos["tiempo"]))
@@ -964,6 +985,11 @@ def generar_pdf_menusemanal1(ruta, paciente, tiempos, dias, nombre_menu=None,
             alimento = reg.get("alimento") or ""
             if not cantidad and not alimento:
                 continue
+            if _es_suplemento(reg):
+                # cada porción del suplemento pesa lo que dice su ficha
+                total = (float(reg.get("eq_cantidad") or 0)
+                         * float(reg.get("cantidad_sugerida") or 0))
+                cantidad = f"{total:g} {reg.get('unidad') or ''}".strip()
             fragmentos.append(f"• {_escapar(cantidad)} {_escapar(alimento)}")
         texto = "<br/>".join(fragmentos) if fragmentos else "—"
         return Paragraph(texto, est_celda)
