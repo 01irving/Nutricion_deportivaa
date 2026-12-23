@@ -74,7 +74,12 @@ una porcion»):
   - todos sus nutrientes por porción suman al tiempo de comida y al día;
     la etiqueta del selector dice «1 porción = 33 g · 121 kcal» (o «no
     aporta energía» si no tiene), y la congruencia, la tabla del menú y
-    la impresión las traen con sus porciones y gramos.
+    la impresión las traen con sus porciones y gramos;
+  - el desplegable de Subgrupo ya no se limita a los grupos con
+    presupuesto: trae siempre los 17 subgrupos SMAE (cada uno con sus
+    alimentos) y al final «Suplemento»; antes, sin distribución cargada,
+    solo aparecía «Suplemento». Sin presupuesto la etiqueta dice «Sin
+    equivalentes» y con distribución muestra lo disponible.
 Y lo que se sigue checando de antes:
   - % del 1RM por repeticiones (cuadro 18.8 del NSCA dentro de los
     rangos del ACSM 2009); catálogo completo en la calculadora de 1RM,
@@ -2897,7 +2902,7 @@ ms_ficha = [a for a in database.get_smae_alimentos_por_grupo(MS_GRUPO)
             if a["alimento"] == "Creatina monohidratada (Birdman)"]
 ms_nombre = ms_ficha[0]["alimento"]
 ms_dist_prev = eq.dist_datos
-eq.dist_datos = {}   # sin distribución: solo el grupo de suplementos está en la lista
+eq.dist_datos = {}   # sin distribución: los 17 subgrupos SMAE y Suplemento están en la lista
 mn.datos["Lunes"] = {"platillos": {}, "alimentos": {}}
 mn.platillos_partes.pop(("Lunes", 0), None)
 mn._cambiar_dia("Lunes")
@@ -2910,10 +2915,12 @@ mn._cargar_alimentos_subgrupo()
 mn.alimento_var.set(ms_nombre)
 app.update()
 chequear_cierre(
-    "11e. lista de alimentos: el grupo «Suplemento» aparece aunque no esté "
-    "distribuido, trae «Creatina monohidratada (Birdman)» con porción de "
-    "5 g y sin energía, y al elegirla la etiqueta dice cuánto pesa 1 porción",
-    list(mn.subgrupo_combo["values"]) == [MS_GRUPO]
+    "11e. lista de alimentos: sin distribución el desplegable trae los 17 "
+    "subgrupos SMAE y al final el grupo «Suplemento», que trae «Creatina "
+    "monohidratada (Birdman)» con porción de 5 g y sin energía, y al "
+    "elegirla la etiqueta dice cuánto pesa 1 porción",
+    list(mn.subgrupo_combo["values"])
+    == list(menu_tab.SUBGRUPOS_CORTO) + [MS_GRUPO]
     and len(ms_ficha) == 1
     and [ms_ficha[0][c] for c in ("alimento", "cantidad_sugerida", "unidad",
                                   "peso_neto_g", "energia_kcal", "proteina_g",
@@ -3202,6 +3209,54 @@ chequear_cierre(
     and ms_whey_sin + "33g" + f"{ms_whey['energia_kcal']:.2f}kcal" in ms_texto_smae
     and "33g" + ms_whey_sin in ms_texto_semanal,
     f"{ms_cong} {ms_texto_smae[:200]}")
+
+# ---------------------------------------------------------------- 11q) subgrupos SMAE
+# El desplegable de Subgrupo muestra SIEMPRE los 17 subgrupos SMAE (cada
+# uno con sus alimentos del grupo) y al final «Suplemento», haya o no
+# distribución. Antes, sin distribución cargada, solo quedaba «Suplemento».
+ms_sg_alimentos = {g: [a["alimento"] for a in
+                       database.get_smae_alimentos_por_grupo(g)]
+                   for g in ("Verduras", "Frutas")}
+eq.dist_datos = {}
+mn.tiempo_var.set("Desayuno")
+mn.subgrupo_var.set("Verduras")
+mn._render_tiempo()
+mn._cargar_alimentos_subgrupo()   # lo que hace el <<ComboboxSelected>>
+app.update()
+ms_sg_valores = list(mn.subgrupo_combo["values"])
+ms_sg_verduras = (mn.subgrupo_var.get(),
+                  list(mn.alimento_combo["values"]),
+                  mn.rest_label.cget("text"))
+mn.subgrupo_var.set("Frutas")
+mn._cargar_alimentos_subgrupo()
+app.update()
+ms_sg_frutas = (list(mn.alimento_combo["values"]),
+                mn.rest_label.cget("text"))
+# con distribución (solo Frutas tiene presupuesto en el Desayuno) el
+# desplegable sigue trayendo los 17 + Suplemento y Frutas muestra lo suyo
+eq.dist_datos = {"Lunes": {"valores": [[0, 0], [2, 0]] + [[0, 0]] * 15}}
+mn._render_tiempo()
+app.update()
+ms_sg_dist = (list(mn.subgrupo_combo["values"]),
+              mn.rest_label.cget("text"))
+eq.dist_datos = {}
+mn._render_tiempo()
+app.update()
+chequear_cierre(
+    "11q. subgrupos: el desplegable trae SIEMPRE los 17 subgrupos SMAE (cada "
+    "uno con sus alimentos del grupo) y al final «Suplemento», haya o no "
+    "distribución; sin distribución la etiqueta dice «Sin equivalentes» y "
+    "con distribución muestra lo disponible",
+    ms_sg_valores == list(menu_tab.SUBGRUPOS_CORTO) + [MS_GRUPO]
+    and ms_sg_verduras == ("Verduras", ms_sg_alimentos["Verduras"],
+                           "Sin equivalentes")
+    and len(ms_sg_verduras[1]) > 100 and "Brócoli crudo" in ms_sg_verduras[1]
+    and ms_sg_frutas == (ms_sg_alimentos["Frutas"], "Sin equivalentes")
+    and len(ms_sg_frutas[0]) > 100 and "Manzana" in ms_sg_frutas[0]
+    and ms_sg_dist == (list(menu_tab.SUBGRUPOS_CORTO) + [MS_GRUPO],
+                       "(2.00 disp de 2.0)"),
+    f"{ms_sg_valores} {len(ms_sg_verduras[1])} "
+    f"{len(ms_sg_frutas[0])} {ms_sg_dist}")
 
 # Beto vuelve a su menú de antes (Café de olla + Huevos revueltos)
 eq.dist_datos = ms_dist_prev

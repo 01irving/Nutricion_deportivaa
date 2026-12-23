@@ -843,19 +843,11 @@ class MenusTab:
                     return 0.0
         return 0.0
 
-    def _subgrupos_disponibles(self, tiempo_idx):
-        """Nombres cortos de subgrupos con presupuesto > 0 en (día, tiempo)."""
-        return [
-            corto
-            for sg_idx, corto in enumerate(SUBGRUPOS_CORTO)
-            if self._presupuesto(tiempo_idx, sg_idx) > 0
-        ]
-
     def _refrescar_subgrupos(self):
-        """Puebla el combo de subgrupos solo con los distribuidos y, al
-        final, el grupo de suplementos (no lleva distribución)."""
-        idx = self._tiempo_idx()
-        disponibles = self._subgrupos_disponibles(idx)
+        """Puebla el combo de subgrupos con todos los subgrupos SMAE (cada
+        uno con sus alimentos, haya o no distribución) y, al final, el grupo
+        de suplementos (no lleva distribución)."""
+        disponibles = list(SUBGRUPOS_CORTO)
         if database.get_smae_alimentos_por_grupo(GRUPO_SUPLEMENTO):
             disponibles = disponibles + [GRUPO_SUPLEMENTO]
         self.subgrupo_combo["values"] = disponibles
@@ -1078,7 +1070,15 @@ class MenusTab:
         restante = presupuesto - usado
         faltante = max(0.0, restante)
         exceso = max(0.0, -restante)
-        if exceso > 1e-9:
+        if presupuesto <= 1e-9:
+            # subgrupo sin distribución en este tiempo
+            if usado > 1e-9:
+                self.rest_label.configure(
+                    text=f"EXCEDE {usado:.2f} (no distribuido)", fg=NARANJA
+                )
+            else:
+                self.rest_label.configure(text="Sin equivalentes", fg=GRIS_TEXTO)
+        elif exceso > 1e-9:
             self.rest_label.configure(
                 text=f"EXCEDE {exceso:.2f} de {presupuesto:.1f}", fg=NARANJA
             )
