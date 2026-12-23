@@ -80,6 +80,23 @@ una porcion»):
     alimentos) y al final «Suplemento»; antes, sin distribución cargada,
     solo aparecía «Suplemento». Sin presupuesto la etiqueta dice «Sin
     equivalentes» y con distribución muestra lo disponible.
+Y lo nuevo (23 dic; pedido del autor: «busca un suplemento de omega 3 basado
+en pescado o de 1.6 de venta en mexico cargalo en suplemnto consulta la
+pagina de GNC» y luego «Agrega los omega 3 cercanos a 2 gramos de origen de
+aceite de pescado de GNC»):
+  - el grupo «Suplemento» trae 5 omega 3 de pescado vendidos en GNC México
+    (_agregar_omega3_gnc_bd.py, leídos de las fotos de etiqueta de
+    gnc.com.mx): el DHA Xtra de Nordic Naturals fresa (2 cápsulas = 1,6 g;
+    11 kcal · 1,1 g de lípidos · 0,15 g de HC · 0,27 g de proteína; 830 mg
+    de omega 3 con 480 mg de DHA y 205 mg de EPA) y los cuatro Triple
+    Strength Fish Oil de GNC con porción cercana a 2 g: 60 cápsulas (1,8 g;
+    15 kcal), 120 cápsulas (1,9 g; 13,5 kcal), Mini 120 softgels (2,15 g;
+    13,5 kcal) y Flex 60 cápsulas (2,14 g; 13,5 kcal), todos con 1,5 g de
+    lípidos y 1 065 mg de omega 3 (734 de EPA · 266/267 de DHA · 65 otros);
+  - todos suman su energía y sus macros al tiempo de comida y al día; la
+    congruencia y las dos impresiones los traen con su porción («2
+    cápsulas», «1 cápsula»…) y su nombre corto (DHA Xtra (Nordic
+    Naturals), Triple Strength 60 cáps (GNC)…).
 Y lo que se sigue checando de antes:
   - % del 1RM por repeticiones (cuadro 18.8 del NSCA dentro de los
     rangos del ACSM 2009); catálogo completo en la calculadora de 1RM,
@@ -2898,6 +2915,8 @@ from menu_tab import GRUPO_SUPLEMENTO as MS_GRUPO  # noqa: E402
 ms_cargador.en_bd(Path(database.DB_PATH), aplicar=True, respaldo=False)
 import _agregar_whey_gnc_bd as ms_whey_cargador  # noqa: E402
 ms_whey_cargador.en_bd(Path(database.DB_PATH), aplicar=True, respaldo=False)
+import _agregar_omega3_gnc_bd as ms_omega_cargador  # noqa: E402
+ms_omega_cargador.en_bd(Path(database.DB_PATH), aplicar=True, respaldo=False)
 ms_ficha = [a for a in database.get_smae_alimentos_por_grupo(MS_GRUPO)
             if a["alimento"] == "Creatina monohidratada (Birdman)"]
 ms_nombre = ms_ficha[0]["alimento"]
@@ -3257,6 +3276,210 @@ chequear_cierre(
                        "(2.00 disp de 2.0)"),
     f"{ms_sg_valores} {len(ms_sg_verduras[1])} "
     f"{len(ms_sg_frutas[0])} {ms_sg_dist}")
+
+# ---------------------------------------------------------------- 11r) omega 3 GNC
+# Los omega 3 de pescado de GNC México: el DHA Xtra de Nordic Naturals
+# (1,6 g por 2 cápsulas) y los cuatro Triple Strength Fish Oil con porción
+# cercana a 2 gramos (Flex 2,14 g · 120 caps 1,9 g · 60 caps 1,8 g ·
+# Mini 2,15 g). La BD los devuelve en orden alfabético, así que se comparan
+# por nombre.
+ms_om = [
+    ("Omega 3 DHA Xtra de pescado Nordic Naturals fresa "
+     "(GNC, 1.6 g por 2 cápsulas)",
+     "DHA Xtra (Nordic Naturals)", 2.0, "cápsulas", 1.6, 11.0, 0.27, 1.1,
+     0.15, "1 porción = 2 cápsulas · 11 kcal"),
+    ("Omega 3 Triple Strength Fish Oil GNC 60 cápsulas "
+     "(1.8 g por cápsula)",
+     "Triple Strength 60 cáps (GNC)", 1.0, "cápsula", 1.8, 15.0, 0.0, 1.5,
+     0.0, "1 porción = 1 cápsula · 15 kcal"),
+    ("Omega 3 Triple Strength Fish Oil GNC 120 cápsulas "
+     "(1.9 g por cápsula)",
+     "Triple Strength 120 cáps (GNC)", 1.0, "cápsula", 1.9, 13.5, 0.0, 1.5,
+     0.0, "1 porción = 1 cápsula · 13.5 kcal"),
+    ("Omega 3 Triple Strength Fish Oil Mini GNC 120 softgels "
+     "(2.15 g por 2 mini-cápsulas)",
+     "Triple Strength Mini (GNC)", 2.0, "mini-cápsulas", 2.15, 13.5, 0.0,
+     1.5, 0.0, "1 porción = 2 mini-cápsulas · 13.5 kcal"),
+    ("Omega 3 Triple Strength Fish Oil Flex GNC 60 cápsulas "
+     "(2.14 g por 2 cápsulas)",
+     "Triple Strength Flex (GNC)", 2.0, "cápsulas", 2.14, 13.5, 0.0, 1.5,
+     0.0, "1 porción = 2 cápsulas · 13.5 kcal"),
+]
+ms_om_por_nombre = {x[0]: x for x in ms_om}
+ms_omega_bd = {a["alimento"]: a
+               for a in database.get_smae_alimentos_por_grupo(MS_GRUPO)}
+mn.tiempo_var.set("Comida")
+mn._render_tiempo()
+mn.subgrupo_var.set(MS_GRUPO)
+mn._cargar_alimentos_subgrupo()
+ms_omega_etiquetas = {}
+for ms_om_nombre in ms_om_por_nombre:
+    mn.alimento_var.set(ms_om_nombre)
+    app.update()
+    ms_omega_etiquetas[ms_om_nombre] = mn.rest_label.cget("text")
+ms_omega_filas = {
+    a["alimento"]: (
+        menu_tab._etiqueta_suplemento(a), a["cantidad_sugerida"],
+        a["unidad"], a["peso_bruto_g"], a["peso_neto_g"],
+        a["energia_kcal"], a["proteina_g"], a["lipidos_g"], a["hc_g"],
+        a["sodio_mg"], a["fibra_g"], a["azucar_g"])
+    for a in ms_omega_bd.values() if a["alimento"] in ms_om_por_nombre}
+chequear_cierre(
+    "11r. omega 3 de GNC: el grupo «Suplemento» trae los 5 omega 3 de "
+    "pescado (DHA Xtra de 1,6 g y los 4 Triple Strength Fish Oil de ~2 g) "
+    "con la porción, el peso y los nutrientes de su etiqueta, su nombre "
+    "corto y la etiqueta del selector («1 porción = 2 cápsulas · 11 kcal», "
+    "«1 porción = 1 cápsula · 15 kcal», etc.)",
+    set(ms_omega_filas) == set(ms_om_por_nombre)
+    and all(ms_omega_filas[n] == (e, c, u, g, g, k, pt, l, h,
+                                  0.0, 0.0, 0.0)
+            for n, e, c, u, g, k, pt, l, h, _t in ms_om)
+    and ms_omega_etiquetas == {n: t for n, *_x, t in ms_om},
+    f"{ms_omega_filas} {ms_omega_etiquetas}")
+
+# 11s) el DHA Xtra (1,6 g por 2 cápsulas) se agrega a la Comida junto a la
+# whey y suma todos sus nutrientes al tiempo y al día
+ms_om_dha = ms_om_por_nombre[
+    "Omega 3 DHA Xtra de pescado Nordic Naturals fresa "
+    "(GNC, 1.6 g por 2 cápsulas)"]
+mn.alimento_var.set(ms_om_dha[0])
+app.update()
+mn.eq_var.set("1")
+ms_comida_antes = mn._sumar(mn.datos["Lunes"]["alimentos"][1])
+ms_tarjetas_antes = {c: float(mn.cards_macro[c].cget("text"))
+                     for c in ("energia_kcal", "proteina_g", "lipidos_g",
+                               "hc_g")}
+AVISOS.clear()
+mn._agregar_ingrediente()
+app.update()
+ms_comida = mn.datos["Lunes"]["alimentos"][1]
+ms_comida_tot = mn._sumar(ms_comida)
+ms_om_reg = ms_comida[-1]
+ms_omega = ms_omega_bd[ms_om_dha[0]]
+chequear_cierre(
+    "11s. el DHA Xtra (1 porción = 2 cápsulas, 1,6 g) se agrega a la Comida "
+    "junto a la whey y suma TODOS sus nutrientes (11 kcal · 0,27 g prot · "
+    "1,1 g lípidos · 0,15 g HC) al tiempo y al día: renglón, totales, "
+    "tarjetas, cuadro de equivalentes y conteo de suplementos",
+    ms_om_reg["grupo"] == MS_GRUPO
+    and ms_om_reg["alimento"] == ms_om_dha[0]
+    and ms_om_reg["eq_cantidad"] == 1.0
+    and ms_om_reg["subgrupo_idx"] is None
+    and all(ms_om_reg[c] == ms_omega[c] for c, _e in menu_tab.MICRO_CAMPOS)
+    and all(abs(ms_comida_tot[c] - ms_comida_antes[c] - ms_omega[c]) < 1e-9
+            for c, _e in menu_tab.MICRO_CAMPOS)
+    and abs(ms_comida_tot["energia_kcal"]
+            - (ms_comida_antes["energia_kcal"] + 11.0)) < 1e-9
+    and abs(ms_comida_tot["proteina_g"]
+            - (ms_comida_antes["proteina_g"] + 0.27)) < 1e-9
+    and abs(ms_comida_tot["lipidos_g"]
+            - (ms_comida_antes["lipidos_g"] + 1.1)) < 1e-9
+    and abs(ms_comida_tot["hc_g"] - (ms_comida_antes["hc_g"] + 0.15)) < 1e-9
+    and abs(float(mn.cards_macro["energia_kcal"].cget("text"))
+            - (ms_tarjetas_antes["energia_kcal"] + 11.0)) < 1e-6
+    and abs(float(mn.cards_macro["proteina_g"].cget("text"))
+            - (ms_tarjetas_antes["proteina_g"] + 0.27)) < 1e-6
+    and abs(float(mn.cards_macro["lipidos_g"].cget("text"))
+            - (ms_tarjetas_antes["lipidos_g"] + 1.1)) < 1e-6
+    and abs(float(mn.cards_macro["hc_g"].cget("text"))
+            - (ms_tarjetas_antes["hc_g"] + 0.15)) < 1e-6
+    and [tuple(mn.eq_tree.item(i, "values"))
+         for i in mn.eq_tree.get_children()][-1]
+    == ("DHA Xtra (Nordic Naturals)", "1")
+    and mn._eq_suplementos_dia()[-1] == ("DHA Xtra (Nordic Naturals)", 1.0)
+    and AVISOS == [],
+    f"{ms_om_reg.get('alimento')} {mn._eq_suplementos_dia()} {AVISOS} "
+    f"{[(c, ms_comida_tot[c], ms_comida_antes[c]) for c, _e in menu_tab.MICRO_CAMPOS]}")
+
+# 11t) el Triple Strength Fish Oil 60 cápsulas (1 cápsula = 1,8 g) suma su
+# energía y su grasa, y la congruencia lista los tres suplementos de la Comida
+ms_om_ts60 = ms_om_por_nombre[
+    "Omega 3 Triple Strength Fish Oil GNC 60 cápsulas (1.8 g por cápsula)"]
+mn.alimento_var.set(ms_om_ts60[0])
+app.update()
+mn.eq_var.set("1")
+ms_comida_antes = mn._sumar(mn.datos["Lunes"]["alimentos"][1])
+AVISOS.clear()
+mn._agregar_ingrediente()
+app.update()
+ms_comida = mn.datos["Lunes"]["alimentos"][1]
+ms_comida_tot = mn._sumar(ms_comida)
+ms_om_reg = ms_comida[-1]
+ms_omega = ms_omega_bd[ms_om_ts60[0]]
+eq.dist_datos = {"Lunes": {"valores": [[0, 0], [0, 0]] + [[0, 0]] * 15}}
+mn._actualizar_congruencia()
+ms_cong = [tuple(mn.cong_tree.item(i, "values"))
+           for i in mn.cong_tree.get_children()]
+eq.dist_datos = {}
+mn._actualizar_congruencia()
+chequear_cierre(
+    "11t. el Triple Strength Fish Oil 60 cápsulas (1 porción = 1 cápsula, "
+    "1,8 g) suma 15 kcal y 1,5 g de lípidos a la Comida y al día; la "
+    "congruencia lista la creatina, la whey, el DHA Xtra y el Triple "
+    "Strength con sus porciones, y el cuadro de equivalentes trae sus "
+    "nombres cortos",
+    ms_om_reg["alimento"] == ms_om_ts60[0]
+    and ms_om_reg["eq_cantidad"] == 1.0
+    and all(ms_om_reg[c] == ms_omega[c] for c, _e in menu_tab.MICRO_CAMPOS)
+    and all(abs(ms_comida_tot[c] - ms_comida_antes[c] - ms_omega[c]) < 1e-9
+            for c, _e in menu_tab.MICRO_CAMPOS)
+    and abs(ms_comida_tot["energia_kcal"]
+            - (ms_comida_antes["energia_kcal"] + 15.0)) < 1e-9
+    and abs(ms_comida_tot["lipidos_g"]
+            - (ms_comida_antes["lipidos_g"] + 1.5)) < 1e-9
+    and ("Desayuno", "Creatina", "—", "2", "10 g") in ms_cong
+    and ("Comida", "Whey chocolate (GNC)", "—", "1", "33 g") in ms_cong
+    and ("Comida", "DHA Xtra (Nordic Naturals)", "—", "1", "2 cápsulas")
+    in ms_cong
+    and ("Comida", "Triple Strength 60 cáps (GNC)", "—", "1", "1 cápsula")
+    in ms_cong
+    and mn._eq_suplementos_dia()
+    == [("Creatina", 2.0), ("Whey chocolate (GNC)", 1.0),
+        ("DHA Xtra (Nordic Naturals)", 1.0),
+        ("Triple Strength 60 cáps (GNC)", 1.0)]
+    and [tuple(mn.eq_tree.item(i, "values"))
+         for i in mn.eq_tree.get_children()][-2:]
+    == [("DHA Xtra (Nordic Naturals)", "1"),
+        ("Triple Strength 60 cáps (GNC)", "1")]
+    and AVISOS == [],
+    f"{ms_om_reg.get('alimento')} {ms_cong} {mn._eq_suplementos_dia()} "
+    f"{AVISOS}")
+
+# 11u) impresión: los dos omega 3 salen con su porción en el formato SMAE y
+# con sus porciones y gramos en el semanal
+ms_pdf = {"smae": TMP / "humo_menu_omega_smae.pdf",
+          "menusemanal1": TMP / "humo_menu_omega_semanal.pdf"}
+ms_abiertos = []
+ms_orig3 = (mn._elegir_formato_semanal, menus_print.abrir_para_imprimir,
+            menus_print.ruta_temporal_pdf)
+mn._elegir_formato_semanal = lambda padre=None: ms_cola.pop(0)
+menus_print.abrir_para_imprimir = ms_abiertos.append
+menus_print.ruta_temporal_pdf = lambda nombre: str(ms_ruta[-1])
+try:
+    for ms_formato, ms_ruta_pdf in ms_pdf.items():
+        ms_cola.append(ms_formato)
+        ms_ruta.append(ms_ruta_pdf)
+        mn.imprimir()
+        app.update()
+finally:
+    (mn._elegir_formato_semanal, menus_print.abrir_para_imprimir,
+     menus_print.ruta_temporal_pdf) = ms_orig3
+ms_texto_smae = "".join("".join(p.extract_text() for p in PdfReader(
+    str(ms_pdf["smae"])).pages).split())
+ms_texto_semanal = "".join("".join(p.extract_text() for p in PdfReader(
+    str(ms_pdf["menusemanal1"])).pages).split())
+ms_dha_sin = "".join(ms_om_dha[0].split())
+ms_ts60_sin = "".join(ms_om_ts60[0].split())
+chequear_cierre(
+    "11u. impresión: el DHA Xtra y el Triple Strength 60 cápsulas salen con "
+    "su porción («2 cápsulas» y «1 cápsula») y sus kcal en el formato SMAE, "
+    "y con sus porciones y gramos en el semanal",
+    ms_abiertos == [str(ms_pdf["smae"]), str(ms_pdf["menusemanal1"])]
+    and ms_dha_sin + "2cápsulas11.00kcal" in ms_texto_smae
+    and ms_ts60_sin + "1cápsula15.00kcal" in ms_texto_smae
+    and "2cápsulas" + ms_dha_sin in ms_texto_semanal
+    and "1cápsula" + ms_ts60_sin in ms_texto_semanal,
+    f"{ms_abiertos} {ms_texto_smae[:500]}")
 
 # Beto vuelve a su menú de antes (Café de olla + Huevos revueltos)
 eq.dist_datos = ms_dist_prev

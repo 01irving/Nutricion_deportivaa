@@ -180,6 +180,16 @@ ETIQUETAS_SUPLEMENTO = {
         "Wheybolic chocolate (GNC)",
     "proteína whey gnc amp wheybolic vainilla (no aislada, con lactosa)":
         "Wheybolic vainilla (GNC)",
+    "omega 3 dha xtra de pescado nordic naturals fresa (gnc, 1.6 g por 2 cápsulas)":
+        "DHA Xtra (Nordic Naturals)",
+    "omega 3 triple strength fish oil gnc 60 cápsulas (1.8 g por cápsula)":
+        "Triple Strength 60 cáps (GNC)",
+    "omega 3 triple strength fish oil gnc 120 cápsulas (1.9 g por cápsula)":
+        "Triple Strength 120 cáps (GNC)",
+    "omega 3 triple strength fish oil mini gnc 120 softgels (2.15 g por 2 mini-cápsulas)":
+        "Triple Strength Mini (GNC)",
+    "omega 3 triple strength fish oil flex gnc 60 cápsulas (2.14 g por 2 cápsulas)":
+        "Triple Strength Flex (GNC)",
 }
 
 
