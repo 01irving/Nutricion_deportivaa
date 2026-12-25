@@ -87,9 +87,16 @@ SUBGRUPOS_NOMBRE = [
     "Azucares con grasa",
 ]
 
-# Suplementos (espejo de menu_tab.GRUPO_SUPLEMENTO): sin equivalentes SMAE.
-# Van en la tabla de su tiempo de comida, aparte de los platillos, y no en
-# las gráficas de equivalentes; sus nutrientes sí suman a los totales.
+# Subgrupos de suplemento (espejo de menu_tab.SUBGRUPOS_SUPLEMENTO): en la
+# distribución siguen a los 17 del SMAE (índices 17, 18 y 19). Entran en la
+# gráfica TOTAL EQUIVALENTES del menú cuando este los trae; en las fichas
+# de platillo no, porque no son ingrediente de ninguno.
+SUBGRUPOS_SUPLEMENTO = ["Proteína 25 g", "Creatina 5 g", "Omega 3 2 g"]
+
+# Suplementos (espejo de menu_tab.GRUPO_SUPLEMENTO): van en la tabla de su
+# tiempo de comida, aparte de los platillos; sus nutrientes suman a los
+# totales y sus porciones cuentan en la gráfica de equivalentes por su
+# subgrupo.
 GRUPO_SUPLEMENTO = "Suplemento"
 
 
@@ -340,6 +347,22 @@ def _eq_por_subgrupo(registros, n_subgrupos):
         if idx is not None and 0 <= idx < n_subgrupos:
             eqs[idx] += eq
     return eqs
+
+
+def _grafica_equivalentes(registros, subgrupos, n_dias=1):
+    """(valores, etiquetas) de la gráfica TOTAL EQUIVALENTES: los subgrupos
+    que vienen y, si el menú trae suplementos, los de suplemento que los
+    siguen en la distribución (promedio por día cuando n_dias > 1)."""
+    n = len(subgrupos)
+    eqs = _eq_por_subgrupo(registros, n + len(SUBGRUPOS_SUPLEMENTO))
+    etiquetas = list(subgrupos)
+    if any(eqs[n:]):
+        etiquetas += SUBGRUPOS_SUPLEMENTO
+    else:
+        eqs = eqs[:n]
+    if n_dias > 1:
+        eqs = [e / n_dias for e in eqs]
+    return eqs, etiquetas
 
 
 def _normalizar_ingrediente(reg):
@@ -787,15 +810,15 @@ def generar_pdf_menus(ruta, paciente, tiempos, dias, momento_impresion=None,
     elementos.extend(_tarjetas_macro(estilos, tot_tarjetas, sub=sub_tarjetas))
     elementos.append(Spacer(1, 6))
 
-    # Gráfica TOTAL EQUIVALENTES: promedio por día con datos
-    eqs = _eq_por_subgrupo(todos, len(subgrupos))
-    if n_dias > 1:
-        eqs = [e / n_dias for e in eqs]
+    # Gráfica TOTAL EQUIVALENTES: promedio por día con datos, con los
+    # subgrupos de suplemento si el menú los trae
+    eqs, etiquetas_grafica = _grafica_equivalentes(todos, subgrupos, n_dias)
     etiqueta_sub = (
         "Promedio de equivalentes por día"
         if n_dias > 1 else "Total de equivalentes del menú"
     )
-    elementos.append(GraficaEquivalentes(eqs, subgrupos, alto_barras=88))
+    elementos.append(
+        GraficaEquivalentes(eqs, etiquetas_grafica, alto_barras=88))
     elementos.append(Paragraph(etiqueta_sub, estilos["nota"]))
     elementos.append(Spacer(1, 4))
 

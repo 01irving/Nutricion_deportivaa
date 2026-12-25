@@ -2,7 +2,8 @@
 Reporte imprimible de equivalentes (cuadro dietosintético + distribución).
 
 Membrete institucional + datos del paciente + cuadro dietosintético,
-equivalentes por subgrupo SMAE-5 y distribución por día y tiempo.
+equivalentes por subgrupo SMAE-5 (y los de suplemento) y distribución por
+día y tiempo.
 """
 from datetime import datetime
 
@@ -302,7 +303,8 @@ def generar_pdf_equivalentes(ruta, paciente, plan, momento_impresion=None):
     )
     elementos.append(
         Paragraph(
-            "Nutrición Deportiva — Equivalentes SMAE-5 y distribución por tiempos",
+            "Nutrición Deportiva — Equivalentes SMAE-5 y suplementos, "
+            "distribución por tiempos",
             estilos["subtitulo"],
         )
     )

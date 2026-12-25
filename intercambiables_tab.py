@@ -4,7 +4,9 @@ Pestaña Alimentos intercambiables — opciones de canje por subgrupo.
 Muestra los subgrupos que el paciente activo tiene asignados en su
 distribución (pestaña Equivalentes), lista los alimentos del SMAE de cada
 subgrupo (nombre, cantidad, unidad y peso) y genera un PDF con las
-opciones seleccionadas para que el paciente visualice sus canjes.
+opciones seleccionadas para que el paciente visualice sus canjes. Los
+subgrupos de suplemento (Proteína 25 g, Creatina 5 g y Omega 3 2 g)
+muestran los suplementos de su categoría.
 """
 import tkinter as tk
 from datetime import datetime
@@ -17,7 +19,9 @@ from impresion_utils import (
     destino_reporte,
     ruta_temporal_pdf,
 )
-from menu_tab import SUBGRUPOS, SUBGRUPOS_CORTO
+from menu_tab import (
+    _alimentos_de_subgrupo, _NOMBRE_SUBGRUPO, SUBGRUPOS_EQUIVALENTES,
+)
 
 from reportlab.lib import colors
 from reportlab.lib.pagesizes import letter
@@ -351,7 +355,7 @@ class IntercambiablesTab:
         dia = self.dia_var.get()
         if not dia:
             return
-        for sg, corto in enumerate(SUBGRUPOS_CORTO):
+        for sg, corto in SUBGRUPOS_EQUIVALENTES:
             eq = self._eq_del_dia(dia, sg)
             if eq > 0:
                 self.sg_tree.insert(
@@ -371,9 +375,8 @@ class IntercambiablesTab:
             sg = int(sel[0])
         except ValueError:
             return
-        grupo = SUBGRUPOS[sg]
         texto = self.busca_var.get().strip().lower()
-        for a in database.get_smae_alimentos_por_grupo(grupo):
+        for a in _alimentos_de_subgrupo(sg):
             nombre = a.get("alimento") or ""
             if texto and texto not in nombre.lower():
                 continue
@@ -468,7 +471,7 @@ class IntercambiablesTab:
             registros = self.seleccion[sg]
             if not registros:
                 continue
-            corto = SUBGRUPOS_CORTO[sg] if sg < len(SUBGRUPOS_CORTO) else "?"
+            corto = _NOMBRE_SUBGRUPO.get(sg, "?")
             secciones.append((corto, self._eq_del_dia(dia, sg), registros))
         paciente_id = getattr(self.app, "id_paciente_antro", None)
         paciente = database.obtener_paciente(paciente_id) or {} \

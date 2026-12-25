@@ -5,6 +5,7 @@ entre Carbohidratos, Proteína y Grasa y calcula equivalentes por subgrupo
 (SMAE-5).
 """
 import json
+import math
 import tkinter as tk
 from tkinter import messagebox, ttk
 
@@ -24,8 +25,8 @@ VERDE = "#00E676"
 ROJO = "#FF1744"
 
 # Tabla de aporte nutrimental promedio por subgrupo SMAE-5
-# (grupo, kcal, proteína g, lípidos g, HC g)
-EQUIVALENTES_DATA = [
+# (grupo, subgrupo, kcal, proteína g, lípidos g, HC g)
+EQUIVALENTES_SMAE = [
     ("Verduras", "-", 25, 2, 0, 4),
     ("Frutas", "-", 60, 0, 0, 15),
     ("Cereales sin grasa", "-", 70, 2, 0, 15),
@@ -44,6 +45,48 @@ EQUIVALENTES_DATA = [
     ("Azúcares", "Sin grasa", 40, 0, 0, 10),
     ("Azúcares", "Con grasa", 85, 0, 5, 10),
 ]
+
+# Subgrupos de suplemento (25 dic; pedido del autor: «creatina proteina y
+# aomega 3 ponlos como subgrupos en las pestañas equivalentes proteina 25 g
+# creatina 5 g omega 3 2 gramos ve cuantas kcal, carbohidratos, proteinas y
+# grasas tienen y usalo como el smae los valores que te dí son de porcion o
+# equivalente»): van después de los del SMAE y se usan igual (se reparten
+# por tiempo, suman al total del día y en Menús son el presupuesto de los
+# suplementos de su categoría). Una porción es un equivalente y el aporte
+# por equivalente es el promedio de las etiquetas cargadas en el grupo
+# «Suplemento» de smae_alimentos, llevadas a la porción del equivalente:
+#   - Proteína 25 g (25 g de proteína: una medida de whey o de aislada;
+#     31 productos de _agregar_whey_gnc_bd.py y _agregar_aisladas_gnc_bd.py):
+#     113.8 kcal · 0.67 g de lípidos · 1.92 g de HC;
+#   - Creatina 5 g (monohidratada; _agregar_suplemento_bd.py): 0 kcal y
+#     0 g de todo, tal como declaran sus etiquetas;
+#   - Omega 3 2 g (aceite de pescado en cápsulas; 5 productos de
+#     _agregar_omega3_gnc_bd.py): 14.0 kcal · 1.48 g de lípidos.
+# (grupo, subgrupo, kcal, proteína g, lípidos g, HC g)
+EQUIVALENTES_SUPLEMENTO = [
+    ("Suplemento", "Proteína 25 g", 114, 25, 0.7, 1.9),
+    ("Suplemento", "Creatina 5 g", 0, 0, 0, 0),
+    ("Suplemento", "Omega 3 2 g", 14, 0, 1.5, 0),
+]
+EQUIVALENTES_DATA = EQUIVALENTES_SMAE + EQUIVALENTES_SUPLEMENTO
+
+def _repartir(total, pcts):
+    """Reparte `total` en equivalentes enteros según los porcentajes de
+    cada tiempo sin perder ninguno: cada tiempo toma su parte entera y los
+    que sobran van, uno por uno, a los tiempos con la parte decimal más
+    grande (en empate, el más temprano). Redondeando tiempo por tiempo, un
+    subgrupo con 1 o 2 equivalentes quedaba en 0 en todos los tiempos
+    (pasa siempre con los suplementos: 1 proteína o 1 dosis al día)."""
+    total = max(0, math.floor(float(total or 0) + 0.5))
+    crudos = [total * p for p in pcts]
+    reparto = [int(c) for c in crudos]
+    sobran = total - sum(reparto)
+    por_decimal = sorted(
+        range(len(pcts)), key=lambda i: (-(crudos[i] - reparto[i]), i))
+    for i in por_decimal[:sobran]:
+        reparto[i] += 1
+    return reparto
+
 
 # Días de la semana para distribuir equivalentes día por día
 DIAS_SEMANA = [
@@ -212,7 +255,9 @@ class EquivalesTab:
 
         # ----- Equivalentes por subgrupo -----
         eq_frame = ttk.LabelFrame(
-            self.marco, text="Distribución de equivalentes (SMAE-5)", padding=6
+            self.marco,
+            text="Distribución de equivalentes (SMAE-5 y suplementos)",
+            padding=6,
         )
         eq_frame.pack(fill="both", expand=True, padx=8, pady=4)
 
@@ -221,8 +266,10 @@ class EquivalesTab:
             "eq_calc", "eq",
             "kcal_t", "prot_t", "lip_t", "hc_t",
         )
+        # subgrupos + TOTAL DEL DÍA + OBJETIVO + DIFERENCIA
         self.eq_tree = ttk.Treeview(
-            eq_frame, columns=columnas, show="headings", height=20,
+            eq_frame, columns=columnas, show="headings",
+            height=len(EQUIVALENTES_DATA) + 3,
             style="Eq.Treeview",
         )
         for col, texto, ancho in (
@@ -635,6 +682,8 @@ class EquivalesTab:
             0,                                  # Aceites y grasas con proteína
             0,                                  # Azúcares sin grasa
             0,                                  # Azúcares con grasa
+            # los suplementos no se sugieren: los reparte quien hace el plan
+            0, 0, 0,                            # Proteína · Creatina · Omega 3
         ]
 
     # ------------------------------------------------------------------
@@ -806,6 +855,11 @@ class EquivalesTab:
     def calcular_distribucion_manual(self, *args):
         if not getattr(self, "dist_vars", None) or not self.dist_vars:
             return
+        # lo escrito en las celdas del día visible queda en dist_datos desde
+        # el momento: Menús e Intercambiables leen de ahí al abrirse (antes
+        # solo se registraba al cambiar de día, reconstruir o guardar)
+        if not getattr(self, "_cargando_dia", False):
+            self._registrar_dia_actual()
         num_t = len(self.dist_vars[0])
         time_kcals = [0.0] * num_t
         total_general_kcal = 0.0
@@ -864,8 +918,9 @@ class EquivalesTab:
                 eq_totales.append(0.0)
 
         for sg_idx, fila_vars in enumerate(self.dist_vars):
+            reparto = _repartir(eq_totales[sg_idx], pcts)
             for t_idx, var in enumerate(fila_vars):
-                var.set(str(round(eq_totales[sg_idx] * pcts[t_idx])))
+                var.set(str(reparto[t_idx]))
         self._registrar_dia_actual()
 
     def limpiar_distribucion(self):
@@ -914,10 +969,17 @@ class EquivalesTab:
             info = datos.get(dia)
             if not info:
                 continue
+            valores = list(info.get("valores") or [])
+            num_t = int(info.get("num_t", 4))
+            # los planes guardados antes de los subgrupos de suplemento
+            # traen tres filas menos por día (las de los suplementos):
+            # las que faltan van en cero
+            valores += [["0"] * num_t
+                        for _ in range(len(EQUIVALENTES_DATA) - len(valores))]
             self.dist_datos[dia] = {
-                "num_t": int(info.get("num_t", 4)),
+                "num_t": num_t,
                 "nombres": info.get("nombres", []),
-                "valores": info.get("valores", []),
+                "valores": valores,
             }
         self._cargar_dia(self.dia_actual)
 
@@ -1112,6 +1174,10 @@ class EquivalesTab:
             info = json.loads(registro.get("detalle") or "{}")
         except (json.JSONDecodeError, TypeError):
             info = {}
+        # en cero los que el plan no traiga (los guardados antes de los
+        # subgrupos de suplemento solo traen los 17 del SMAE)
+        for var in self.equivalentes:
+            var.set("0")
         equivalentes = info.get("equivalentes")
         if isinstance(equivalentes, list):
             for i, item in enumerate(equivalentes):

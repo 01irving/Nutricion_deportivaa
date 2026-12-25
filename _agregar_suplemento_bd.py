@@ -1,11 +1,33 @@
 # -*- coding: utf-8 -*-
 """Agrega a la lista de alimentos el grupo «Suplemento» (sin equivalentes
-SMAE) con la creatina monohidratada (Birdman), sin energía, y crea la hoja
-del grupo en SMAE-5.xlsx (con su columna de potasio) para que siga ahí si
-se vuelve a importar el archivo desde la app.
+SMAE) con la creatina monohidratada —Birdman, GNC Pro Performance y
+MuscleTech—, sin energía, y crea la hoja del grupo en SMAE-5.xlsx (con su
+columna de potasio) para que siga ahí si se vuelve a importar el archivo
+desde la app.
 
-Las proteínas whey de GNC del mismo grupo las carga _agregar_whey_gnc_bd.py
-(con todos los nutrientes de su etiqueta por porción).
+Por porción (1 equivalente): 5 g de creatina monohidratada y 0 kcal,
+0 g de grasas, carbohidratos y proteínas y 0 g de sodio, tal como declara
+su etiqueta.
+  - Birdman: etiqueta del sitio oficial (mx.birdman.com): 5 g (1 cuchara
+    medidora), 0 kcal, 0 g de carbohidratos y azúcares.
+  - GNC Pro Performance 5000 mg (envase de 510 g; gnc.com.mx, sku
+    100106037), leída el 24 dic 2026 en su foto: «Tamaño de porción:
+    1 cucharada (5,1 g)», 100 porciones por envase; creatina monohidratada
+    5 g por porción (ingredientes: creatina monohidratada, dióxido de
+    silicio).
+  - MuscleTech sin sabor (envase de 400 g; gnc.com.mx, sku 141604882):
+    «Tamaño de porción: 1 cucharada (5 g)», 80 porciones; creatina
+    monohidratada micronizada 5 g por porción.
+Las dos últimas entraron por el pedido del autor: «incluye 2 marcas más de
+monohidrato de creatina de venta en Mexico». De venta también en GNC
+México y sin cargar: Isopure Creapure, Yaoca Creapure y Elemental
+Performance (5 g por porción); Mutant Creakong no es solo monohidrato
+(mezcla tres creatinas).
+
+Las proteínas whey de GNC del mismo grupo las carga
+_agregar_whey_gnc_bd.py, las aisladas _agregar_aisladas_gnc_bd.py y los
+omega 3 _agregar_omega3_gnc_bd.py (todos con los nutrientes de su etiqueta
+por porción).
 
 Idempotente: compara por (grupo, alimento) y no repite. No toca pacientes
 ni menús.
@@ -14,6 +36,7 @@ Uso: python _agregar_suplemento_bd.py [<bd_destino>] [--aplicar] [--sin-respaldo
      sin bd_destino usa la del proyecto; antes de escribir deja un respaldo
      de la BD (salvo con --sin-respaldo)
 """
+import json
 import shutil
 import sqlite3
 import sys
@@ -24,13 +47,20 @@ from pathlib import Path
 BASE = Path(__file__).parent
 BD = BASE / 'Nutrición_deportiva.db'
 XLSX = BASE / 'SMAE-5.xlsx'
+CATALOGO = BASE / 'catalogo_smae_web.json'
 
 GRUPO = 'Suplemento'
-# Por porción (1 equivalente). Creatina: etiqueta del sitio oficial
-# (mx.birdman.com): 5 g (1 cuchara medidora), 0 kcal, 0 g de carbohidratos
-# y azúcares.
+# Por porción (1 equivalente); lo demás va en cero (ver docstring)
 SUPLEMENTOS = [
     {'alimento': 'Creatina monohidratada (Birdman)',
+     'cantidad_sugerida': 5.0, 'unidad': 'g',
+     'peso_bruto_g': 5.0, 'peso_neto_g': 5.0},
+    # GNC Pro Performance 5000 mg: la cucharada pesa 5,1 g y aporta 5 g de
+    # creatina monohidratada (98 g por 100 g)
+    {'alimento': 'Creatina monohidratada (GNC Pro Performance)',
+     'cantidad_sugerida': 5.1, 'unidad': 'g',
+     'peso_bruto_g': 5.1, 'peso_neto_g': 5.1},
+    {'alimento': 'Creatina monohidratada (MuscleTech)',
      'cantidad_sugerida': 5.0, 'unidad': 'g',
      'peso_bruto_g': 5.0, 'peso_neto_g': 5.0},
 ]
@@ -145,6 +175,33 @@ def en_xlsx(aplicar):
     return len(nuevos)
 
 
+def en_catalogo(aplicar):
+    """Deja también las creatinas en catalogo_smae_web.json (misma ficha
+    que _agregar_omega3_gnc_bd.py)."""
+    datos = json.loads(CATALOGO.read_text(encoding='utf-8'))
+    existentes = {normalizar(x.get('n')) for x in datos
+                  if normalizar(x.get('g')) == GRUPO.lower()}
+    faltan = [f for f in SUPLEMENTOS
+              if normalizar(f['alimento']) not in existentes]
+    print('[catalogo] %s: %d alimento(s) del grupo %s, faltan %d' % (
+        CATALOGO.name, len(existentes), GRUPO, len(faltan)))
+    if faltan and aplicar:
+        siguiente = max(int(x.get('i') or 0) for x in datos) + 1
+        for f in faltan:
+            datos.append({
+                'i': siguiente, 'n': f['alimento'],
+                'q': '%g' % f['cantidad_sugerida'], 'w': f['unidad'],
+                'c': '1', 'g': GRUPO, 's': GRUPO,
+                'e': '0', 'p': '0', 'l': '0', 'h': '0'})
+            print('[catalogo] agregado i=%d: %s' % (
+                siguiente, f['alimento']))
+            siguiente += 1
+        CATALOGO.write_text(
+            json.dumps(datos, ensure_ascii=False, separators=(',', ':')),
+            encoding='utf-8')
+    return len(faltan)
+
+
 def main():
     args = [a for a in sys.argv[1:] if not a.startswith('--')]
     aplicar = '--aplicar' in sys.argv
@@ -152,8 +209,10 @@ def main():
     ruta = Path(args[0]) if args else BD
     bd = en_bd(ruta, aplicar, respaldo)
     xlsx = en_xlsx(aplicar)
+    catalogo = en_catalogo(aplicar)
     print(('APLICADO' if aplicar else 'DRY-RUN: nada modificado')
-          + ' (faltaban %d en la BD, %d en el xlsx)' % (bd, xlsx))
+          + ' (faltaban %d en la BD, %d en el xlsx y %d en el catalogo)'
+          % (bd, xlsx, catalogo))
     return 0
 
 

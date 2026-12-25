@@ -97,6 +97,62 @@ aceite de pescado de GNC»):
     congruencia y las dos impresiones los traen con su porción («2
     cápsulas», «1 cápsula»…) y su nombre corto (DHA Xtra (Nordic
     Naturals), Triple Strength 60 cáps (GNC)…).
+Y lo nuevo (24 dic; pedidos del autor: «verifica si incluiste las proteinas
+isolated de GNC», «incluye 2 marcas más de monohidrato de creatina de venta
+en Mexico» y «en el despliegue de suplemento solo es el despliegue no crear
+subgrupos de proteína creatina y omega 3 eso es por que es muy grande la
+lista»):
+  - el despliegue del grupo «Suplemento» se abre en tres listas —Proteína ▸,
+    Creatina ▸ y Omega 3 ▸— porque la completa es muy larga; «Suplemento»
+    sigue siendo una sola entrada del subgrupo (no se crean subgrupos);
+    elegir una lista la reabre sola con sus suplementos y arriba las otras
+    dos, escribir en el campo busca en todos y volver a elegir «Suplemento»
+    regresa a las listas;
+  - dos marcas más de creatina monohidrato de venta en México
+    (_agregar_suplemento_bd.py): GNC Pro Performance 5000 mg (porción de
+    5,1 g con 5 g de creatina) y MuscleTech (5 g), ambas sin energía; en
+    los conteos la de Birdman ahora se llama «Creatina Birdman»;
+  - 23 proteínas aisladas que vende GNC México (_agregar_aisladas_gnc_bd.py,
+    leídas de las fotos de etiqueta de gnc.com.mx; GNC no vende aisladas de
+    marca propia): Isopure Zero Carb (5), Low Carb (3), Infusions (2) y
+    Clear con electrolitos (2), Dymatize ISO 100 (8 sabores), Optimum
+    Nutrition Gold Standard 100 % Isolate vainilla y Platinum Hydrowhey
+    vainilla, y CBUM Itholate vainilla — con todos los nutrientes de su
+    etiqueta, incluidas las vitaminas A y C, que ahora tienen columna en la
+    hoja «Suplemento» del xlsx; quedan fuera las dos que no publican
+    etiqueta propia (Gold Standard 100 % Isolate chocolate y ISO 100 dona
+    glaseada).
+Y lo nuevo (25 dic; pedido del autor: «creatina proteina y aomega 3 ponlos
+como subgrupos en las pestañas equivalentes proteina 25 g creatina 5 g
+omega 3 2 gramos ve cuantas kcal, carbohidratos, proteinas y grasas tienen
+y usalo como el smae los valores que te dí son de porcion o equivalente»):
+  - la pestaña Equivalentes trae 3 subgrupos más después de los 17 del
+    SMAE, con el mismo uso (se reparten por tiempo, suman al total del día,
+    IMPRIMIR los trae y SUGERIR no los toca): «Suplemento (Proteína 25 g)»
+    con 114 kcal · 25 g de proteína · 0.7 g de lípidos · 1.9 g de HC,
+    «Suplemento (Creatina 5 g)» sin energía y «Suplemento (Omega 3 2 g)»
+    con 14 kcal · 1.5 g de lípidos —promedio de las etiquetas cargadas en el
+    grupo «Suplemento», llevado a esa porción—; una porción es un
+    equivalente;
+  - los planes guardados antes de esto (17 renglones) abren con los tres en
+    cero y sin contar como cambio;
+  - en Menús el desplegable sigue con 17 + «Suplemento», pero cada
+    suplemento cuenta para el subgrupo de su categoría: si la distribución
+    le dio equivalentes a ese tiempo, la etiqueta dice lo que queda, no
+    deja pasarse del presupuesto (con aviso), la congruencia lo lista como
+    a los del SMAE (Falta / Completo / Sobra) y el aviso al guardar lo
+    revisa; sin equivalentes distribuidos se agrega como siempre, sin
+    límite; cada celda escrita en la distribución de Equivalentes queda
+    registrada desde el momento (Menús e Intercambiables la ven al abrirse),
+    y DISTRIBUIR ya no pierde equivalentes al repartir (1 equivalente va
+    entero al tiempo de mayor porcentaje; redondeando tiempo por tiempo
+    quedaba en 0 en todos);
+  - Alimentos intercambiables lista los tres subgrupos con los
+    suplementos de su categoría (31 proteínas, 3 creatinas y 5 omega 3);
+  - IMPRIMIR y GUARDAR PDF de Menús (formato SMAE) cuentan las porciones de
+    los suplementos en la gráfica TOTAL EQUIVALENTES por su subgrupo (un
+    menú sin suplementos conserva la gráfica de los 17), y al cargar un menú
+    cada suplemento recibe el subgrupo de su categoría.
 Y lo que se sigue checando de antes:
   - % del 1RM por repeticiones (cuadro 18.8 del NSCA dentro de los
     rangos del ACSM 2009); catálogo completo en la calculadora de 1RM,
@@ -2917,6 +2973,8 @@ import _agregar_whey_gnc_bd as ms_whey_cargador  # noqa: E402
 ms_whey_cargador.en_bd(Path(database.DB_PATH), aplicar=True, respaldo=False)
 import _agregar_omega3_gnc_bd as ms_omega_cargador  # noqa: E402
 ms_omega_cargador.en_bd(Path(database.DB_PATH), aplicar=True, respaldo=False)
+import _agregar_aisladas_gnc_bd as ms_aisladas_cargador  # noqa: E402
+ms_aisladas_cargador.en_bd(Path(database.DB_PATH), aplicar=True, respaldo=False)
 ms_ficha = [a for a in database.get_smae_alimentos_por_grupo(MS_GRUPO)
             if a["alimento"] == "Creatina monohidratada (Birdman)"]
 ms_nombre = ms_ficha[0]["alimento"]
@@ -2946,7 +3004,9 @@ chequear_cierre(
                                   "lipidos_g", "hc_g")]
     == ["Creatina monohidratada (Birdman)", 5.0, "g", 5.0, 0.0, 0.0, 0.0, 0.0]
     and ms_nombre in [a["alimento"] for a in mn._alimentos_subgrupo]
-    and "1 porción = 5 g" in mn.rest_label.cget("text"),
+    and "1 porción = 5 g" in mn.rest_label.cget("text")
+    # el despliegue del grupo se abre en las tres listas (11v)
+    and mn._nivel_suplemento is None,
     f"{list(mn.subgrupo_combo['values'])} {ms_ficha} "
     f"{mn.rest_label.cget('text')}")
 
@@ -2959,14 +3019,14 @@ ms_filas = [mn.ing_tree.item(i, "values") for i in mn.ing_tree.get_children()]
 chequear_cierre(
     "11f. + AÑADIR deja la creatina en el tiempo de comida con porción 1 "
     "(= 5 g), sin energía y sin ocupar equivalentes: no es exceso ni falta "
-    "nada",
+    "nada; su renglón lleva el subgrupo «Creatina 5 g»",
     len(ms_tiempo) == 1
     and [ms_tiempo[0][c] for c in ("grupo", "subgrupo_idx", "eq_cantidad",
                                    "alimento", "cantidad_sugerida", "unidad")]
-    == [MS_GRUPO, None, 1.0, ms_nombre, 5.0, "g"]
+    == [MS_GRUPO, menu_tab._idx_suplemento("Creatina"), 1.0, ms_nombre, 5.0, "g"]
     and not any(ms_tiempo[0][k] for k, _e in menu_tab.MICRO_CAMPOS)
     and [tuple(f) for f in ms_filas]
-    == [(ms_nombre, MS_GRUPO, "1", "0.0", "0.0", "0.0", "0.0")]
+    == [(ms_nombre, "Creatina 5 g", "1", "0.0", "0.0", "0.0", "0.0")]
     and mn._sumar(ms_tiempo)["energia_kcal"] == 0.0
     and mn._excesos_idx() == set() and mn._resumen_faltantes() == "COMPLETO"
     and AVISOS == [],
@@ -2985,11 +3045,11 @@ chequear_cierre(
     "11g. conteo del tiempo: la congruencia lista «Creatina» con sus "
     "porciones y los gramos (sin distribución que cumplir) y el cuadro de "
     "equivalencias del día la cuenta aparte",
-    ("Desayuno", "Creatina", "—", "1", "5 g") in ms_cong
+    ("Desayuno", "Creatina Birdman", "—", "1", "5 g") in ms_cong
     and ("Desayuno", "Frutas", "1", "0", "Falta 1") in ms_cong
-    and len([f for f in ms_cong if "Creatina" in f]) == 1
+    and len([f for f in ms_cong if "Creatina Birdman" in f]) == 1
     and [tuple(mn.eq_tree.item(i, "values"))
-         for i in mn.eq_tree.get_children()][-1] == ("Creatina", "1"),
+         for i in mn.eq_tree.get_children()][-1] == ("Creatina Birdman", "1"),
     f"{ms_cong}")
 
 ms_ask = menu_tab.simpledialog.askstring
@@ -3004,9 +3064,9 @@ chequear_cierre(
     "11h. doble clic cambia las porciones de la creatina (2) y el conteo "
     "pasa a 10 g",
     ms_tiempo[0]["eq_cantidad"] == 2.0
-    and mn._eq_suplementos_dia() == [("Creatina", 2.0)]
+    and mn._eq_suplementos_dia() == [("Creatina Birdman", 2.0)]
     and [tuple(mn.eq_tree.item(i, "values"))
-         for i in mn.eq_tree.get_children()][-1] == ("Creatina", "2"),
+         for i in mn.eq_tree.get_children()][-1] == ("Creatina Birdman", "2"),
     f"{mn._eq_suplementos_dia()}")
 
 # con un platillo cargado en el tiempo: la creatina se conserva aparte
@@ -3031,7 +3091,7 @@ chequear_cierre(
     and len(mn.platillos_partes[("Lunes", 0)][0]["ingredientes"]) == 2
     and ms_hijos[:3] == ["0", "1", "s2"]
     and tuple(mn.ing_tree.item("s2", "values"))
-    == (ms_nombre, MS_GRUPO, "2", "0.0", "0.0", "0.0", "0.0")
+    == (ms_nombre, "Creatina 5 g", "2", "0.0", "0.0", "0.0", "0.0")
     and ms_nivel == ["▸ Pollo con arroz", ms_nombre],
     f"{[(r['alimento'], r['eq_cantidad']) for r in ms_tiempo]} {ms_hijos} "
     f"{ms_nivel}")
@@ -3091,19 +3151,29 @@ ms_texto_semanal = "".join("".join(p.extract_text() for p in PdfReader(
 ms_sin_espacios = "".join(ms_nombre.split())
 chequear_cierre(
     "11k. impresión: en el formato SMAE la creatina sale con fila propia "
-    "(porción 5 g, sin energía) junto al platillo del tiempo, en el semanal "
-    "con sus gramos (10 g y 5 g), y en la gráfica de equivalentes no cuenta",
+    "(porción 5 g, sin energía) junto al platillo del tiempo y cuenta por su "
+    "subgrupo en la gráfica TOTAL EQUIVALENTES («Creatina 5 g», 2; el 25 "
+    "dic), y en el semanal con sus gramos (10 g y 5 g); un menú sin "
+    "suplementos conserva la gráfica de los 17 del SMAE",
     ms_abiertos == [str(ms_pdf["smae"]), str(ms_pdf["menusemanal1"])]
     and "Polloconarroz" in ms_texto_smae
     and ms_texto_smae.count(ms_sin_espacios) == 2
     and ms_texto_smae.count(ms_sin_espacios + "5g0.00kcal0.00g0.00g0.00g") == 2
+    and all(s in ms_texto_smae for s in ("Cerealess/g", "Proteína25g",
+                                         "Creatina5g", "Omega32g"))
     and "10g" + ms_sin_espacios in ms_texto_semanal
     and "5g" + ms_sin_espacios in ms_texto_semanal
-    and menus_print._eq_por_subgrupo(ms_tiempo, len(menu_tab.SUBGRUPOS_CORTO))
-    == menus_print._eq_por_subgrupo(
-        [r for r in ms_tiempo if not menus_print._es_suplemento(r)],
-        len(menu_tab.SUBGRUPOS_CORTO)),
-    f"{ms_abiertos} {ms_texto_smae[:300]}")
+    and menus_print.SUBGRUPOS_SUPLEMENTO == menu_tab.SUBGRUPOS_SUPLEMENTO
+    and menus_print._grafica_equivalentes(ms_tiempo, menu_tab.SUBGRUPOS_CORTO)
+    # ms_tiempo (11j): arroz, pollo y dos renglones de creatina (2 y 1)
+    == ([1.0 if i in (2, 5) else 0.0 for i in range(17)] + [0.0, 3.0, 0.0],
+        list(menu_tab.SUBGRUPOS_CORTO) + ["Proteína 25 g", "Creatina 5 g",
+                                          "Omega 3 2 g"])
+    and menus_print._grafica_equivalentes(
+        [{"subgrupo_idx": 2, "eq_cantidad": 1}], menu_tab.SUBGRUPOS_CORTO)[1]
+    == list(menu_tab.SUBGRUPOS_CORTO),
+    f"{ms_abiertos} {ms_texto_smae[:300]} "
+    f"{[s for s in ('Proteína25g', 'Creatina5g', 'Omega32g') if s not in ms_texto_smae]}")
 
 mn.ing_tree.selection_set("s3")
 mn._eliminar_ingrediente()
@@ -3221,7 +3291,7 @@ chequear_cierre(
     "11p. la congruencia lista la creatina y la whey con porciones y "
     "gramos, y las dos impresiones traen la whey con su porción, sus kcal "
     "y sus gramos",
-    ("Desayuno", "Creatina", "—", "2", "10 g") in ms_cong
+    ("Desayuno", "Creatina Birdman", "—", "2", "10 g") in ms_cong
     and ("Comida", "Whey chocolate (GNC)", "—", "1", "33 g") in ms_cong
     and ms_abiertos == [str(ms_pdf["smae"]), str(ms_pdf["menusemanal1"])]
     and "Comida" in ms_texto_smae
@@ -3364,7 +3434,7 @@ chequear_cierre(
     ms_om_reg["grupo"] == MS_GRUPO
     and ms_om_reg["alimento"] == ms_om_dha[0]
     and ms_om_reg["eq_cantidad"] == 1.0
-    and ms_om_reg["subgrupo_idx"] is None
+    and ms_om_reg["subgrupo_idx"] == menu_tab._idx_suplemento("Omega 3")
     and all(ms_om_reg[c] == ms_omega[c] for c, _e in menu_tab.MICRO_CAMPOS)
     and all(abs(ms_comida_tot[c] - ms_comida_antes[c] - ms_omega[c]) < 1e-9
             for c, _e in menu_tab.MICRO_CAMPOS)
@@ -3427,14 +3497,14 @@ chequear_cierre(
             - (ms_comida_antes["energia_kcal"] + 15.0)) < 1e-9
     and abs(ms_comida_tot["lipidos_g"]
             - (ms_comida_antes["lipidos_g"] + 1.5)) < 1e-9
-    and ("Desayuno", "Creatina", "—", "2", "10 g") in ms_cong
+    and ("Desayuno", "Creatina Birdman", "—", "2", "10 g") in ms_cong
     and ("Comida", "Whey chocolate (GNC)", "—", "1", "33 g") in ms_cong
     and ("Comida", "DHA Xtra (Nordic Naturals)", "—", "1", "2 cápsulas")
     in ms_cong
     and ("Comida", "Triple Strength 60 cáps (GNC)", "—", "1", "1 cápsula")
     in ms_cong
     and mn._eq_suplementos_dia()
-    == [("Creatina", 2.0), ("Whey chocolate (GNC)", 1.0),
+    == [("Creatina Birdman", 2.0), ("Whey chocolate (GNC)", 1.0),
         ("DHA Xtra (Nordic Naturals)", 1.0),
         ("Triple Strength 60 cáps (GNC)", 1.0)]
     and [tuple(mn.eq_tree.item(i, "values"))
@@ -3480,6 +3550,733 @@ chequear_cierre(
     and "2cápsulas" + ms_dha_sin in ms_texto_semanal
     and "1cápsula" + ms_ts60_sin in ms_texto_semanal,
     f"{ms_abiertos} {ms_texto_smae[:500]}")
+
+# ---------------------------------------------------------------- 11v) despliegue del suplemento
+# «Suplemento» sigue siendo una sola entrada del subgrupo, pero su
+# despliegue se abre en tres listas —Proteína, Creatina y Omega 3— porque
+# la completa es muy larga (pedido del autor del 24 dic: «en el despliegue
+# de suplemento solo es el despliegue no crear subgrupos de proteína
+# creatina y omega 3 eso es por que es muy grande la lista»). Dentro de una
+# lista, arriba están las otras dos para saltar a ellas.
+mn.tiempo_var.set("Comida")
+mn._render_tiempo()
+mn.subgrupo_var.set(MS_GRUPO)
+mn._cargar_alimentos_subgrupo()
+app.update()
+ms_flecha = menu_tab._FLECHA_LISTA
+ms_listas = ["Proteína", "Creatina", "Omega 3"]
+ms_sup_bd = database.get_smae_alimentos_por_grupo(MS_GRUPO)
+ms_por_lista = {l: [a["alimento"] for a in ms_sup_bd
+                    if menu_tab._categoria_suplemento(a["alimento"]) == l]
+                for l in ms_listas}
+ms_des = {"inicio": list(mn.alimento_combo["values"]),
+          "etiqueta inicio": mn.rest_label.cget("text")}
+for ms_lista in ms_listas:
+    mn.alimento_var.set(ms_lista + ms_flecha)
+    mn._al_elegido()          # lo que hace el <<ComboboxSelected>>
+    app.update()
+    ms_des[ms_lista] = list(mn.alimento_combo["values"])
+    ms_des[ms_lista + " reabrir"] = mn.alimento_combo.instate(["pressed"])
+    mn.alimento_combo.tk.call("ttk::combobox::Unpost", str(mn.alimento_combo))
+    app.update()
+    ms_des[ms_lista + " etiqueta"] = mn.rest_label.cget("text")
+chequear_cierre(
+    "11v. despliegue del suplemento: «Suplemento» sigue siendo una sola "
+    "entrada del subgrupo y, al elegirla, su despliegue se abre en tres "
+    "listas (Proteína ▸, Creatina ▸, Omega 3 ▸); elegir una la reabre sola "
+    "con sus suplementos y arriba las otras dos: Proteína 31 (8 whey + 23 "
+    "aisladas), Creatina 3 y Omega 3 5",
+    ms_des["inicio"] == [l + ms_flecha for l in ms_listas]
+    and ms_des["etiqueta inicio"]
+    == "Elige una lista: Proteína, Creatina u Omega 3"
+    and [len(v) for v in ms_por_lista.values()] == [31, 3, 5]
+    and sum(ms_des[l] == [o + ms_flecha for o in ms_listas if o != l]
+            + ms_por_lista[l] for l in ms_listas) == 3
+    and all(ms_des[l + " reabrir"] for l in ms_listas)
+    and all(ms_des[l + " etiqueta"] == f"Elige un suplemento de {l}"
+            for l in ms_listas),
+    f"{ms_des['inicio']} {ms_des['etiqueta inicio']} "
+    f"{[len(ms_des[l]) for l in ms_listas]} "
+    f"{[ms_des[l + ' etiqueta'] for l in ms_listas]}")
+
+# 11w) volver a elegir «Suplemento» regresa a las tres listas, y escribir en
+# el campo busca en todos los suplementos
+mn.subgrupo_var.set("Verduras")
+mn._cargar_alimentos_subgrupo()
+mn.subgrupo_var.set(MS_GRUPO)
+mn._cargar_alimentos_subgrupo()
+ms_volver = (list(mn.alimento_combo["values"]), mn._nivel_suplemento)
+mn.alimento_var.set("isopure")
+mn._filtrar_alimentos()
+ms_buscar = list(mn.alimento_combo["values"])
+mn.alimento_var.set("")
+mn._filtrar_alimentos()
+chequear_cierre(
+    "11w. volver a elegir «Suplemento» en el subgrupo regresa a las tres "
+    "listas, y escribir en el campo busca en todos los suplementos (isopure → "
+    "12); al borrar, vuelven las listas",
+    ms_volver == ([l + ms_flecha for l in ms_listas], None)
+    and len(ms_buscar) == 12
+    and all("isopure" in n.lower() for n in ms_buscar)
+    and list(mn.alimento_combo["values"]) == [l + ms_flecha for l in ms_listas],
+    f"{ms_volver} {len(ms_buscar)}")
+
+# 11x) las dos creatinas nuevas —pedido del autor del 24 dic: «incluye 2
+# marcas más de monohidrato de creatina de venta en Mexico»— están en
+# «Creatina» sin energía; la de GNC (porción de 5,1 g) se agrega y se cuenta
+# aparte de la de Birdman
+ms_cr = {a["alimento"]: a for a in ms_sup_bd
+         if a["alimento"].startswith("Creatina")}
+ms_cr_gnc = ms_cr["Creatina monohidratada (GNC Pro Performance)"]
+mn.alimento_var.set("Creatina" + ms_flecha)
+mn._al_elegido()
+app.update()
+mn.alimento_combo.tk.call("ttk::combobox::Unpost", str(mn.alimento_combo))
+mn.alimento_var.set(ms_cr_gnc["alimento"])
+app.update()
+ms_kcal_antes = mn._sumar(mn.datos["Lunes"]["alimentos"][1])["energia_kcal"]
+ms_eti_gnc = mn.rest_label.cget("text")
+mn.eq_var.set("1")
+AVISOS.clear()
+mn._agregar_ingrediente()
+app.update()
+ms_cr_reg = mn.datos["Lunes"]["alimentos"][1][-1]
+chequear_cierre(
+    "11x. creatinas: «Creatina» trae las 3 marcas de monohidrato de venta en "
+    "México (Birdman 5 g, GNC Pro Performance 5,1 g y MuscleTech 5 g), todas "
+    "sin energía; la de GNC se agrega con su porción («1 porción = 5.1 g · no "
+    "aporta energía») y el cuadro del día la cuenta como «Creatina GNC»",
+    set(ms_cr) == {"Creatina monohidratada (Birdman)",
+                   "Creatina monohidratada (GNC Pro Performance)",
+                   "Creatina monohidratada (MuscleTech)"}
+    and [ms_cr[n]["cantidad_sugerida"] for n in ms_cr] == [5.0, 5.1, 5.0]
+    and all(not any(a[c] for c, _e in menu_tab.MICRO_CAMPOS)
+            for a in ms_cr.values())
+    and menu_tab._etiqueta_suplemento(ms_cr_gnc) == "Creatina GNC"
+    and menu_tab._etiqueta_suplemento(
+        ms_cr["Creatina monohidratada (MuscleTech)"]) == "Creatina MuscleTech"
+    and ms_eti_gnc == "1 porción = 5.1 g · no aporta energía"
+    and ms_cr_reg["alimento"] == ms_cr_gnc["alimento"]
+    and ms_cr_reg["grupo"] == MS_GRUPO
+    and ms_cr_reg["subgrupo_idx"] == menu_tab._idx_suplemento("Creatina")
+    and not any(ms_cr_reg[c] for c, _e in menu_tab.MICRO_CAMPOS)
+    and mn._sumar(mn.datos["Lunes"]["alimentos"][1])["energia_kcal"]
+    == ms_kcal_antes
+    and mn._eq_suplementos_dia()[-1] == ("Creatina GNC", 1.0)
+    and [tuple(mn.eq_tree.item(i, "values"))
+         for i in mn.eq_tree.get_children()][-1] == ("Creatina GNC", "1")
+    and AVISOS == [],
+    f"{list(ms_cr)} {ms_eti_gnc} {mn._eq_suplementos_dia()} {AVISOS}")
+
+# 11y) una aislada suma TODOS los nutrientes de su etiqueta al tiempo y al
+# día: ISO 100 cocoa pebbles (120 kcal · 25 g prot · 1 g líp · 2 g HC ·
+# 1 g azúc · 1 g fibra · 200 mg Na · 220 mg K · 120 mg Ca · 1,9 mg Fe); y
+# las vitaminas que declara Isopure Zero Carb vainilla (vit. A 300 µg ·
+# vit. C 15 mg · ác. fólico 100 µg · 370 mg Ca · 190 mg Na · 100 mg K)
+ms_aisladas = {a["alimento"]: a for a in ms_sup_bd
+               if a["alimento"].startswith("Proteína aislada")}
+ms_iso = next(a for a in ms_aisladas.values()
+              if a["alimento"].endswith("ISO 100 cocoa pebbles"))
+ms_zc = ms_aisladas["Proteína aislada de suero Isopure Zero Carb vainilla"]
+mn.alimento_var.set("Proteína" + ms_flecha)
+mn._al_elegido()
+app.update()
+mn.alimento_combo.tk.call("ttk::combobox::Unpost", str(mn.alimento_combo))
+ms_ais = []
+for ms_al in (ms_iso, ms_zc):
+    mn.alimento_var.set(ms_al["alimento"])
+    app.update()
+    ms_etiqueta = mn.rest_label.cget("text")
+    ms_antes = mn._sumar(mn.datos["Lunes"]["alimentos"][1])
+    ms_tarjetas = {c: float(mn.cards_macro[c].cget("text"))
+                   for c in ("energia_kcal", "proteina_g", "hc_g")}
+    mn.eq_var.set("1")
+    AVISOS.clear()
+    mn._agregar_ingrediente()
+    app.update()
+    # las tarjetas se leen aquí (tras SU alta): más arriba se comparan con
+    # las de antes de ella, y al final del ciclo ya sumaría también la otra
+    ms_ais.append({
+        "etiqueta": ms_etiqueta, "antes": ms_antes,
+        "total": mn._sumar(mn.datos["Lunes"]["alimentos"][1]),
+        "reg": mn.datos["Lunes"]["alimentos"][1][-1],
+        "tarjetas": ms_tarjetas,
+        "tarjetas_despues": {c: float(mn.cards_macro[c].cget("text"))
+                             for c in ("energia_kcal", "proteina_g", "hc_g")},
+        "avisos": list(AVISOS)})
+ms_iso_r, ms_zc_r = ms_ais
+chequear_cierre(
+    "11y. proteínas aisladas de GNC México: «Proteína» trae las 23 (Isopure "
+    "12, ISO 100 8, ON 2 y CBUM 1), todas con nombre corto; al elegirlas la "
+    "etiqueta dice su porción («1 porción = 32 g · 120 kcal») y suman TODOS "
+    "los nutrientes de su etiqueta al tiempo y al día: ISO 100 cocoa pebbles "
+    "(120 kcal · 25 g prot · 1 g líp · 2 g HC · 1 g azúc · 1 g fibra · Na "
+    "200 · K 220 · Ca 120 · Fe 1.9) y las vitaminas de Isopure Zero Carb "
+    "vainilla (vit. A 300 µg · vit. C 15 mg · ác. fólico 100 µg)",
+    len(ms_aisladas) == 23
+    and all(menu_tab._etiqueta_suplemento(a) != a["alimento"]
+            for a in ms_aisladas.values())
+    and ms_iso_r["etiqueta"] == "1 porción = 32 g · 120 kcal"
+    and ms_zc_r["etiqueta"] == "1 porción = 31 g · 100 kcal"
+    and all(r["reg"]["alimento"] == a["alimento"]
+            and r["reg"]["grupo"] == MS_GRUPO
+            and r["reg"]["subgrupo_idx"] == menu_tab._idx_suplemento("Proteína")
+            and all(r["reg"][c] == a[c] for c, _e in menu_tab.MICRO_CAMPOS)
+            and all(abs(r["total"][c] - r["antes"][c] - a[c]) < 1e-9
+                    for c, _e in menu_tab.MICRO_CAMPOS)
+            and all(abs(r["tarjetas_despues"][c] - (r["tarjetas"][c] + a[c]))
+                    < 1e-6
+                    for c in ("energia_kcal", "proteina_g", "hc_g"))
+            for r, a in zip(ms_ais, (ms_iso, ms_zc)))
+    and (ms_iso["energia_kcal"], ms_iso["proteina_g"], ms_iso["lipidos_g"],
+         ms_iso["hc_g"], ms_iso["azucar_g"], ms_iso["fibra_g"],
+         ms_iso["sodio_mg"], ms_iso["potasio_mg"], ms_iso["calcio_mg"],
+         ms_iso["hierro_mg"]) == (120.0, 25.0, 1.0, 2.0, 1.0, 1.0,
+                                  200.0, 220.0, 120.0, 1.9)
+    and (ms_zc["vitamina_a_ug"], ms_zc["vitamina_c_mg"], ms_zc["acido_folico_ug"],
+         ms_zc["calcio_mg"], ms_zc["sodio_mg"], ms_zc["potasio_mg"])
+    == (300.0, 15.0, 100.0, 370.0, 190.0, 100.0)
+    and ms_iso_r["avisos"] == [] and ms_zc_r["avisos"] == [],
+    f"{len(ms_aisladas)} {ms_iso_r['etiqueta']} | {ms_zc_r['etiqueta']} "
+    f"{[(c, round(ms_iso_r['total'][c] - ms_iso_r['antes'][c], 3), round(ms_zc_r['total'][c] - ms_zc_r['antes'][c], 3)) for c, _e in menu_tab.MICRO_CAMPOS]} "
+    f"{ms_iso_r['avisos']} {ms_zc_r['avisos']}")
+
+# 11z) la congruencia y las dos impresiones traen la creatina de GNC y las
+# dos aisladas con sus porciones
+eq.dist_datos = {"Lunes": {"valores": [[0, 0], [0, 0]] + [[0, 0]] * 15}}
+mn._actualizar_congruencia()
+ms_cong = [tuple(mn.cong_tree.item(i, "values"))
+           for i in mn.cong_tree.get_children()]
+eq.dist_datos = {}
+mn._actualizar_congruencia()
+ms_pdf = {"smae": TMP / "humo_menu_aisladas_smae.pdf",
+          "menusemanal1": TMP / "humo_menu_aisladas_semanal.pdf"}
+ms_abiertos = []
+ms_orig4 = (mn._elegir_formato_semanal, menus_print.abrir_para_imprimir,
+            menus_print.ruta_temporal_pdf)
+mn._elegir_formato_semanal = lambda padre=None: ms_cola.pop(0)
+menus_print.abrir_para_imprimir = ms_abiertos.append
+menus_print.ruta_temporal_pdf = lambda nombre: str(ms_ruta[-1])
+try:
+    for ms_formato, ms_ruta_pdf in ms_pdf.items():
+        ms_cola.append(ms_formato)
+        ms_ruta.append(ms_ruta_pdf)
+        mn.imprimir()
+        app.update()
+finally:
+    (mn._elegir_formato_semanal, menus_print.abrir_para_imprimir,
+     menus_print.ruta_temporal_pdf) = ms_orig4
+ms_texto_smae = "".join("".join(p.extract_text() for p in PdfReader(
+    str(ms_pdf["smae"])).pages).split())
+ms_texto_semanal = "".join("".join(p.extract_text() for p in PdfReader(
+    str(ms_pdf["menusemanal1"])).pages).split())
+ms_iso_sin = "".join(ms_iso["alimento"].split())
+ms_zc_sin = "".join(ms_zc["alimento"].split())
+ms_cr_gnc_sin = "".join(ms_cr_gnc["alimento"].split())
+chequear_cierre(
+    "11z. la congruencia lista la creatina de GNC y las dos aisladas con sus "
+    "porciones y gramos («5.1 g», «32 g», «31 g»), y las dos impresiones las "
+    "traen con su porción y sus kcal (SMAE) y con sus gramos (semanal)",
+    ("Comida", "Creatina GNC", "—", "1", "5.1 g") in ms_cong
+    and ("Comida", "ISO 100 cocoa pebbles", "—", "1", "32 g") in ms_cong
+    and ("Comida", "Zero Carb vainilla (Isopure)", "—", "1", "31 g") in ms_cong
+    and ("Desayuno", "Creatina Birdman", "—", "2", "10 g") in ms_cong
+    and ms_abiertos == [str(ms_pdf["smae"]), str(ms_pdf["menusemanal1"])]
+    and ms_iso_sin + "32g120.00kcal" in ms_texto_smae
+    and ms_zc_sin + "31g100.00kcal" in ms_texto_smae
+    and "32g" + ms_iso_sin in ms_texto_semanal
+    and "31g" + ms_zc_sin in ms_texto_semanal
+    and "5.1g" + ms_cr_gnc_sin in ms_texto_semanal,
+    f"{ms_cong} {ms_texto_smae[:300]}")
+
+# ------------------------------------- 11ab) subgrupos de suplemento en Equivalentes
+# Pedido del autor del 25 dic (en la cabecera): los suplementos entran a la
+# distribución de Equivalentes como los subgrupos del SMAE. El menú del
+# Lunes trae, del 11e al 11y: 2 porciones de creatina Birdman en el
+# Desayuno y en la Comida la whey, el DHA Xtra, el Triple Strength 60
+# cápsulas, la creatina GNC, el ISO 100 cocoa pebbles y la Isopure Zero
+# Carb vainilla.
+import equivalentes_print  # noqa: E402
+import equivalentes_tab  # noqa: E402
+import intercambiables_tab  # noqa: E402
+
+ms_ic = app.tab_intercamb
+chequear_cierre(
+    "11ab. Equivalentes trae 3 subgrupos más después de los 17 del SMAE —"
+    "Suplemento (Proteína 25 g) con 114 kcal · 25 g prot · 0.7 g líp · 1.9 g "
+    "HC, Suplemento (Creatina 5 g) sin energía y Suplemento (Omega 3 2 g) "
+    "con 14 kcal · 1.5 g líp— en el mismo orden que las listas del despliegue "
+    "y con índices 17, 18 y 19 en la distribución; SUGERIR no los toca y un "
+    "suplemento guardado sin índice se clasifica por su nombre",
+    len(equivalentes_tab.EQUIVALENTES_DATA) == 20
+    and equivalentes_tab.EQUIVALENTES_DATA[17:] == [
+        ("Suplemento", "Proteína 25 g", 114, 25, 0.7, 1.9),
+        ("Suplemento", "Creatina 5 g", 0, 0, 0, 0),
+        ("Suplemento", "Omega 3 2 g", 14, 0, 1.5, 0)]
+    and equivalentes_tab.EQUIVALENTES_DATA[:17]
+    == equivalentes_tab.EQUIVALENTES_SMAE
+    and menu_tab.SUBGRUPOS_SUPLEMENTO
+    == ["Proteína 25 g", "Creatina 5 g", "Omega 3 2 g"]
+    and [menu_tab._idx_suplemento(l) for l in ms_listas] == [17, 18, 19]
+    and menu_tab._idx_suplemento("Otros") is None
+    and menu_tab.SUBGRUPOS_EQUIVALENTES[-3:]
+    == [(17, "Proteína 25 g"), (18, "Creatina 5 g"), (19, "Omega 3 2 g")]
+    and len(eq.equivalentes) == 20 and len(eq.dist_vars) == 20
+    and eq._objetivo_equivalentes()[-3:] == [0, 0, 0]
+    and menu_tab._sg_de({"grupo": MS_GRUPO, "alimento": ms_nombre,
+                         "subgrupo_idx": None}) == 18
+    and menu_tab._sg_de({"grupo": MS_GRUPO,
+                         "alimento": ms_om_dha[0]}) == 19
+    and menu_tab._sg_de({"grupo": "Frutas", "alimento": "Manzana",
+                         "subgrupo_idx": None}) is None,
+    f"{equivalentes_tab.EQUIVALENTES_DATA[17:]} "
+    f"{eq._objetivo_equivalentes()}")
+
+# en el cuadro del día, 1 equivalente de cada suplemento: suma su aporte
+ms_tot_antes = dict(eq.totales_eq)
+for ms_i in (17, 18, 19):
+    eq.equivalentes[ms_i].set("1")
+app.update()
+ms_tot_eq = dict(eq.totales_eq)
+chequear_cierre(
+    "11ac. 1 equivalente de cada suplemento suma al total del día 128 kcal · "
+    "25 g de proteína · 2.2 g de lípidos · 1.9 g de HC, y su renglón del "
+    "cuadro trae el aporte por equivalente y sus totales",
+    all(abs(ms_tot_eq[c] - ms_tot_antes[c] - d) < 1e-9 for c, d in (
+        ("kcal", 128.0), ("prot", 25.0), ("lip", 2.2), ("hc", 1.9)))
+    and tuple(eq.eq_tree.item("17", "values"))
+    == ("Suplemento", "Proteína 25 g", "114", "25", "0.7", "1.9",
+        "0", "1", "114.0", "25.0", "0.7", "1.9")
+    and tuple(eq.eq_tree.item("18", "values"))[2:]
+    == ("0", "0", "0", "0", "0", "1", "0.0", "0.0", "0.0", "0.0")
+    and tuple(eq.eq_tree.item("19", "values"))[2:]
+    == ("14", "0", "1.5", "0", "0", "1", "14.0", "0.0", "1.5", "0.0")
+    and list(eq.eq_tree.get_children())[-4:] == ["19", "total", "objetivo", "dif"]
+    and tuple(eq.eq_tree.item("total", "values"))[-4:]
+    == tuple(f"{ms_tot_eq[k]:.1f}" for k in ("kcal", "prot", "lip", "hc")),
+    f"{ms_tot_antes} {ms_tot_eq} {eq.eq_tree.item('17', 'values')}")
+
+# el cuadro del día queda como la distribución que sigue (Proteína 1,
+# Creatina 2 y Omega 3 2) para que la tabla no marque diferencias
+eq.equivalentes[18].set("2")
+eq.equivalentes[19].set("2")
+
+# en la distribución del Lunes, como se escribe en las celdas: Proteína 1 y
+# Omega 3 2 en la Comida, Creatina 2 en el Desayuno; y a su platillo (Pollo
+# con arroz) lo suyo: 1 de Cereales sin grasa y 1 de AOA MBAG en el Desayuno
+eq._cambiar_dia("Lunes")
+eq.num_tiempos_var.set("2")
+eq.reconstruir_tabla_distribucion()
+for ms_fila in eq.dist_vars:
+    for ms_var in ms_fila:
+        ms_var.set("0")
+eq.dist_nombres_vars[0].set("Desayuno")
+eq.dist_nombres_vars[1].set("Comida")
+eq.dist_vars[2][0].set("1")
+eq.dist_vars[5][0].set("1")
+eq.dist_vars[17][1].set("1")
+eq.dist_vars[18][0].set("2")
+eq.dist_vars[19][1].set("2")
+eq.equivalentes[2].set("1")
+eq.equivalentes[5].set("1")
+app.update()
+ms_filas_dist = [w.cget("text") for w in eq.dist_frame.winfo_children()
+                 if w.winfo_class() == "Label"
+                 and int(w.grid_info()["column"]) == 0]
+chequear_cierre(
+    "11ad. lo escrito en las celdas de la distribución queda registrado "
+    "desde el momento (sin cambiar de día ni guardar): el Lunes trae 20 "
+    "renglones —Proteína 1 y Omega 3 2 en la Comida, Creatina 2 en el "
+    "Desayuno—, la tabla los nombra «Suplemento (Proteína 25 g)», "
+    "«Suplemento (Creatina 5 g)» y «Suplemento (Omega 3 2 g)» con sus "
+    "totales, y las kcal de cada tiempo suman también las de los suplementos "
+    "(Desayuno 110 = 70 + 40; Comida 142 = 114 + 2 × 14)",
+    len(eq.dist_datos["Lunes"]["valores"]) == 20
+    and eq.dist_datos["Lunes"]["valores"][17:] == [["0", "1"], ["2", "0"], ["0", "2"]]
+    and [(i, v) for i, v in enumerate(eq.dist_datos["Lunes"]["valores"][:17])
+         if v != ["0", "0"]] == [(2, ["1", "0"]), (5, ["1", "0"])]
+    and ms_filas_dist[-3:] == ["Suplemento (Proteína 25 g)",
+                               "Suplemento (Creatina 5 g)",
+                               "Suplemento (Omega 3 2 g)"]
+    and len(ms_filas_dist) == 20
+    and [eq.dist_totales_labels[i].cget("text") for i in (17, 18, 19)]
+    == ["1", "2", "2"]
+    and [eq.dist_diferencia_labels[i].cget("text") for i in (17, 18, 19)]
+    == ["0", "0", "0"]
+    and [lbl.cget("text") for lbl in eq.dist_kcal_labels] == ["110.0", "142.0"],
+    f"{eq.dist_datos.get('Lunes')} {ms_filas_dist} "
+    f"{[lbl.cget('text') for lbl in eq.dist_kcal_labels]}")
+
+# Menús (el tiempo actual es la Comida): cada suplemento cuenta para su
+# subgrupo como los del SMAE
+mn._render_tiempo()
+app.update()
+mn._actualizar_congruencia()
+ms_cong = [tuple(mn.cong_tree.item(i, "values"))
+           for i in mn.cong_tree.get_children()]
+ms_eq_dia = [tuple(mn.eq_tree.item(i, "values"))
+             for i in mn.eq_tree.get_children()]
+chequear_cierre(
+    "11ae. en Menús los suplementos cuentan para su subgrupo: la congruencia "
+    "lista «Creatina 5 g» Completo (2 de 2) en el Desayuno, «Omega 3 2 g» "
+    "Completo (2 de 2) en la Comida y «Proteína 25 g» Sobra 2 (3 porciones "
+    "para 1); la creatina GNC de la Comida, sin equivalentes ahí, no se "
+    "compara; el cuadro del día suma cada subgrupo y sigue listando cada "
+    "producto, y la revisión del día marca lo que se pasa",
+    ("Desayuno", "Creatina 5 g", "2", "2", "Completo") in ms_cong
+    and ("Comida", "Omega 3 2 g", "2", "2", "Completo") in ms_cong
+    and ("Comida", "Proteína 25 g", "1", "3", "Sobra 2") in ms_cong
+    and not any(f[0] == "Comida" and f[1] == "Creatina 5 g" for f in ms_cong)
+    and ("Comida", "Creatina GNC", "—", "1", "5.1 g") in ms_cong
+    and ms_eq_dia[17:20] == [("Proteína 25 g", "3"), ("Creatina 5 g", "3"),
+                             ("Omega 3 2 g", "2")]
+    and [tuple(f) for f in ms_eq_dia[20:]] == [
+        ("Creatina Birdman", "2"), ("Whey chocolate (GNC)", "1"),
+        ("DHA Xtra (Nordic Naturals)", "1"),
+        ("Triple Strength 60 cáps (GNC)", "1"), ("Creatina GNC", "1"),
+        ("ISO 100 cocoa pebbles", "1"), ("Zero Carb vainilla (Isopure)", "1")]
+    and mn._revisar_presupuestos_dia() == "• Comida: excede: Proteína 25 g (+2.00)"
+    and mn._diagnostico_subgrupos() == ([], ["Proteína 25 g: excede +2.00 eq"]),
+    f"{ms_cong} {ms_eq_dia[17:]} {mn._revisar_presupuestos_dia()} "
+    f"{mn._diagnostico_subgrupos()}")
+
+mn.alimento_var.set(ms_whey_nombre)
+app.update()
+ms_eti_exceso = (mn.rest_label.cget("text"), mn.rest_label.cget("fg"))
+AVISOS.clear()
+mn._agregar_ingrediente()
+app.update()
+chequear_cierre(
+    "11af. con el presupuesto pasado, la etiqueta del selector lo dice en "
+    "naranja («1 porción = 33 g · 121 kcal · EXCEDE 2.00 de 1.0») y + AÑADIR "
+    "de otra proteína se detiene con el aviso del subgrupo «Proteína 25 g»",
+    ms_eti_exceso == ("1 porción = 33 g · 121 kcal · EXCEDE 2.00 de 1.0",
+                      "#FF6D00")
+    and len(AVISOS) == 1 and AVISOS[0][0] == "showwarning"
+    and "El subgrupo Proteína 25 g excede el presupuesto" in AVISOS[0][1][1]
+    and len(mn.datos["Lunes"]["alimentos"][1]) == 6,
+    f"{ms_eti_exceso} {AVISOS} {len(mn.datos['Lunes']['alimentos'][1])}")
+
+mn.tiempo_var.set("Desayuno")
+mn._render_tiempo()
+mn.alimento_var.set("Creatina" + ms_flecha)
+mn._al_elegido()
+app.update()
+mn.alimento_combo.tk.call("ttk::combobox::Unpost", str(mn.alimento_combo))
+mn.alimento_var.set(ms_nombre)
+app.update()
+chequear_cierre(
+    "11ag. en el Desayuno la creatina tiene su presupuesto completo (2 de 2): "
+    "la etiqueta lo dice en naranja, sin pasar a negativo, y el resumen del "
+    "tiempo queda COMPLETO",
+    mn.rest_label.cget("text")
+    == "1 porción = 5 g · no aporta energía · (0.00 disp de 2.0)"
+    and mn.rest_label.cget("fg") == "#FF6D00"
+    and mn._resumen_faltantes() == "COMPLETO"
+    and mn._excesos_idx() == set(),
+    f"{mn.rest_label.cget('text')} {mn.rest_label.cget('fg')} "
+    f"{mn._resumen_faltantes()}")
+
+# Alimentos intercambiables: los tres subgrupos con los de su categoría
+ms_ic.cargar(pid_b)
+app.update()
+ms_ic.dia_var.set("Lunes")
+ms_ic._refrescar_todo()
+ms_ic_sg = [(ms_ic.sg_tree.item(i, "text"), ms_ic.sg_tree.item(i, "values")[0])
+            for i in ms_ic.sg_tree.get_children()]
+ms_ic_n = {}
+for ms_i, ms_l in ((18, "Creatina"), (19, "Omega 3"), (17, "Proteína")):
+    ms_ic.sg_tree.selection_set(str(ms_i))
+    ms_ic._refrescar_alimentos()
+    ms_ic_n[ms_l] = len(ms_ic._alimentos_actual)
+ms_ic_proteinas = list(ms_ic._alimentos_actual)
+ms_ic_pdf = TMP / "humo_intercambiables_suplemento.pdf"
+intercambiables_tab.generar_pdf_intercambiables(
+    str(ms_ic_pdf), pac_b, "Lunes", [("Proteína 25 g", 1, ms_ic_proteinas)])
+chequear_cierre(
+    "11ah. Alimentos intercambiables lista «Proteína 25 g» (1), «Creatina 5 "
+    "g» (2) y «Omega 3 2 g» (2) después de los del platillo, con los "
+    "suplementos de su categoría (31, 3 y 5), y su PDF trae la sección con "
+    "ellos",
+    ms_ic_sg == [("Cereales s/g", "1"), ("AOA MBAG", "1"),
+                 ("Proteína 25 g", "1"), ("Creatina 5 g", "2"),
+                 ("Omega 3 2 g", "2")]
+    and ms_ic_n == {"Proteína": 31, "Creatina": 3, "Omega 3": 5}
+    and all(a["grupo"] == MS_GRUPO for a in ms_ic_proteinas)
+    and all(menu_tab._categoria_suplemento(a["alimento"]) == "Proteína"
+            for a in ms_ic_proteinas)
+    and "Proteína 25 g — 1 equivalentes" in _texto_pdf(ms_ic_pdf)
+    and "Whey chocolate" not in _texto_pdf(ms_ic_pdf)
+    and ms_whey_sin in "".join(_texto_pdf(ms_ic_pdf).split()),
+    f"{ms_ic_sg} {ms_ic_n} {_texto_pdf(ms_ic_pdf)[:300]}")
+
+# el PDF de Equivalentes trae los tres subgrupos con su aporte y su
+# distribución por tiempo
+ms_eq_pdf = TMP / "humo_equivalentes_suplemento.pdf"
+equivalentes_print.generar_pdf_equivalentes(str(ms_eq_pdf), pac_b, {
+    "tee": 2500.0, "peso": 80.0, "pct_carb": 55.0, "pct_prot": 15.0,
+    "pct_grasa": 30.0,
+    "gramos": {"carbohidratos": 343.75, "proteina": 93.75, "grasa": 83.33},
+    "totales": eq.totales_eq,
+    "filas_equivalentes": [(*equivalentes_tab.EQUIVALENTES_DATA[i],
+                            float(eq.equivalentes[i].get() or 0))
+                           for i in range(20)],
+    "dias": eq.distribuciones_dato(),
+})
+ms_texto_eq = "".join(_texto_pdf(ms_eq_pdf).split())
+ms_frag_eq = ["Suplemento(Proteína25g)Proteína25g1141114.025.00.71.9",
+              "Suplemento(Creatina5g)Creatina5g020.00.00.00.0",
+              "Suplemento(Omega32g)Omega32g14228.00.03.00.0",
+              "Suplemento(Proteína25g)011", "Suplemento(Creatina5g)202",
+              "Suplemento(Omega32g)022"]
+chequear_cierre(
+    "11ai. el PDF de Equivalentes trae los tres subgrupos con su aporte por "
+    "equivalente (114 · 25 · 0.7 · 1.9; 0 kcal; 14 · 0 · 1.5 · 0) y con 1, 2 "
+    "y 2 equivalentes sus totales, y su distribución del día por tiempo",
+    all(f in ms_texto_eq for f in ms_frag_eq),
+    f"{[f for f in ms_frag_eq if f not in ms_texto_eq]} {ms_texto_eq[:400]}")
+
+# guardar y volver a cargar
+ms_guardado = eq.guardar_cambios()
+eq.limpiar()
+eq.cargar(pid_b)
+app.update()
+chequear_cierre(
+    "11aj. GUARDAR guarda los 20 equivalentes y la distribución con sus 20 "
+    "renglones; al volver a cargar el plan regresan los tres subgrupos de "
+    "suplemento con lo repartido y sin contar como cambio",
+    ms_guardado[0]
+    and len(json.loads(database.get_equivalentes(pid_b)[0]["detalle"])
+            ["equivalentes"]) == 20
+    and [float(v.get()) for v in eq.equivalentes][17:] == [1, 2, 2]
+    and eq.dist_datos["Lunes"]["valores"][17:]
+    == [["0", "1"], ["2", "0"], ["0", "2"]]
+    and eq.cambios_pendientes() == [],
+    f"{ms_guardado} {[v.get() for v in eq.equivalentes][17:]} "
+    f"{eq.dist_datos.get('Lunes', {}).get('valores', [])[-3:]}")
+
+# un plan guardado ANTES de los subgrupos de suplemento (17 renglones)
+database.insert_equivalentes({
+    "paciente_id": pid_b, "tee": 2000.0, "peso": 80.0, "pct_carb": 55.0,
+    "pct_prot": 15.0, "pct_grasa": 30.0, "total_kcal": 1.0, "total_prot": 1.0,
+    "total_lip": 1.0, "total_hc": 1.0,
+    "detalle": json.dumps({
+        "equivalentes": [{"grupo": g, "subgrupo": s, "equivalentes": 2}
+                         for g, s, *_x in equivalentes_tab.EQUIVALENTES_DATA[:17]],
+        "dias": {"Martes": {"num_t": 2, "nombres": ["A", "B"],
+                            "valores": [["1", "2"]] * 17},
+                 "Miércoles": {"num_t": 2, "nombres": ["A", "B"],
+                               "valores": []}}}, ensure_ascii=False)})
+eq.limpiar()
+for ms_v in eq.equivalentes[:3]:
+    ms_v.set("7")
+eq.cargar(pid_b)
+app.update()
+eq._cambiar_dia("Martes")
+app.update()
+eq._cambiar_dia("Miércoles")
+app.update()
+eq._cambiar_dia("Lunes")
+app.update()
+chequear_cierre(
+    "11ak. un plan guardado antes de los subgrupos de suplemento (17 "
+    "renglones) abre con los tres en cero, sus días quedan con 20 renglones "
+    "y ni abrirlo ni recorrer sus días cuenta como cambio",
+    [float(v.get()) for v in eq.equivalentes] == [2.0] * 17 + [0, 0, 0]
+    and len(eq.dist_datos["Martes"]["valores"]) == 20
+    and eq.dist_datos["Martes"]["valores"][17:] == [["0", "0"]] * 3
+    and len(eq.dist_datos["Miércoles"]["valores"]) == 20
+    and eq.cambios_pendientes() == [],
+    f"{[v.get() for v in eq.equivalentes]} "
+    f"{[len(d.get('valores', [])) for d in eq.dist_datos.values()]} "
+    f"{eq.cambios_pendientes()}")
+
+# sin equivalentes distribuidos para un subgrupo de suplemento (el plan
+# viejo no trae el Lunes), sus porciones se agregan como siempre: sin
+# límite, sin exceso ni aviso
+eq._cambiar_dia("Lunes")
+mn.tiempo_var.set("Desayuno")
+mn._render_tiempo()
+mn.alimento_var.set("Creatina" + ms_flecha)
+mn._al_elegido()
+app.update()
+mn.alimento_combo.tk.call("ttk::combobox::Unpost", str(mn.alimento_combo))
+mn.alimento_var.set(ms_cr_gnc["alimento"])
+mn.eq_var.set("1")
+app.update()
+AVISOS.clear()
+mn._agregar_ingrediente()
+app.update()
+ms_cong = [tuple(mn.cong_tree.item(i, "values"))
+           for i in mn.cong_tree.get_children()]
+chequear_cierre(
+    "11al. sin equivalentes distribuidos para la creatina en el Desayuno, "
+    "otra porción se agrega sin límite: sin aviso, sin exceso, sin «no "
+    "distribuido», y la congruencia solo lista sus porciones",
+    len(mn.datos["Lunes"]["alimentos"][0]) == 4 and AVISOS == []
+    and mn.rest_label.cget("text") == "Elige un suplemento de Creatina"
+    and mn.rest_label.cget("fg") == "#C6FF00"
+    and mn._excesos_idx() == set()
+    and mn._resumen_faltantes() == "COMPLETO"
+    and not any(f[1] == "Creatina 5 g" for f in ms_cong)
+    and ("Desayuno", "Creatina Birdman", "—", "2", "10 g") in ms_cong
+    and ("Desayuno", "Creatina GNC", "—", "1", "5.1 g") in ms_cong,
+    f"{len(mn.datos['Lunes']['alimentos'][0])} {AVISOS} "
+    f"{mn.rest_label.cget('text')} {ms_cong}")
+mn.tiempo_var.set("Comida")
+
+# DISTRIBUIR no pierde equivalentes: redondeando tiempo por tiempo, 1
+# equivalente quedaba en 0 en todos los tiempos (pasa siempre con los
+# suplementos: 1 proteína o 1 dosis al día)
+eq.num_tiempos_var.set("4")
+eq.reconstruir_tabla_distribucion()
+eq.equivalentes[2].set("7")
+for ms_i in (17, 18, 19):
+    eq.equivalentes[ms_i].set("1")
+eq.distribuir_automatico()
+app.update()
+chequear_cierre(
+    "11am. DISTRIBUIR reparte sin perder equivalentes: 1 de Proteína 25 g, 1 "
+    "de Creatina 5 g y 1 de Omega 3 2 g van enteros al tiempo de mayor "
+    "porcentaje (la Comida) —redondeando tiempo por tiempo quedaban en 0 en "
+    "los cuatro—, y un subgrupo con varios se reparte como siempre (7 de "
+    "Cereales sin grasa → 2 · 1 · 2 · 2)",
+    [eq.dist_datos["Lunes"]["valores"][i] for i in (17, 18, 19)]
+    == [["0", "0", "1", "0"]] * 3
+    and eq.dist_datos["Lunes"]["valores"][2] == ["2", "1", "2", "2"]
+    and eq.dist_datos["Lunes"]["num_t"] == 4
+    and equivalentes_tab._repartir(1, [0.25, 0.15, 0.30, 0.30])
+    == [0, 0, 1, 0]
+    and all(sum(equivalentes_tab._repartir(t, p)) == t
+            for t in range(0, 30)
+            for p in ([0.30, 0.35, 0.35], [0.25, 0.15, 0.30, 0.30],
+                      [0.25, 0.10, 0.30, 0.10, 0.25],
+                      [0.20, 0.10, 0.30, 0.10, 0.20, 0.10], [1 / 7] * 7)),
+    f"{[eq.dist_datos['Lunes']['valores'][i] for i in (2, 17, 18, 19)]}")
+
+# 11an) los botones de Equivalentes oprimidos de verdad (buscados por su
+# texto en la interfaz): GUARDAR, IMPRIMIR y GUARDAR PDF. Los PDF van a la
+# carpeta temporal y no se abre Acrobat.
+def ms_boton(tab, texto):
+    return next((b for b in c_descendientes(tab.marco)
+                 if b.winfo_class() == "Button" and b.cget("text") == texto),
+                None)
+
+
+ms_destinos, ms_abiertos_eq = [], []
+ms_orig_eq = (equivalentes_tab.destino_reporte,
+              equivalentes_print.abrir_para_imprimir)
+
+
+def ms_destino_eq(ruta_estandar, guardar=False, parent=None):
+    ms_destinos.append(bool(guardar))
+    return str(TMP / f"humo_equivalentes_boton_{len(ms_destinos)}.pdf")
+
+
+equivalentes_tab.destino_reporte = ms_destino_eq
+equivalentes_print.abrir_para_imprimir = ms_abiertos_eq.append
+ms_botones_eq = {}
+try:
+    for ms_texto in ("GUARDAR", "IMPRIMIR", "GUARDAR PDF"):
+        ms_b = ms_boton(eq, ms_texto)
+        AVISOS.clear()
+        if ms_b is not None:
+            ms_b.invoke()
+            app.update()
+        ms_botones_eq[ms_texto] = {
+            "boton": ms_b is not None,
+            "guardar": list(ms_destinos), "abiertos": list(ms_abiertos_eq),
+            "avisos": list(AVISOS)}
+finally:
+    (equivalentes_tab.destino_reporte,
+     equivalentes_print.abrir_para_imprimir) = ms_orig_eq
+ms_plan_botones = json.loads(database.get_equivalentes(pid_b)[0]["detalle"])
+ms_txt_eq = {}
+for ms_texto in ("IMPRIMIR", "GUARDAR PDF"):
+    ms_ruta = Path(ms_botones_eq[ms_texto]["abiertos"][-1])
+    ms_txt_eq[ms_texto] = "".join(_texto_pdf(ms_ruta).split()) \
+        if ms_ruta.is_file() else ""
+ms_frag_eq_botones = [
+    "Suplemento(Proteína25g)Proteína25g1141114.025.00.71.9",
+    "Suplemento(Creatina5g)Creatina5g010.00.00.00.0",
+    "Suplemento(Omega32g)Omega32g14114.00.01.50.0",
+    "Suplemento(Proteína25g)00101", "Suplemento(Creatina5g)00101",
+    "Suplemento(Omega32g)00101"]
+chequear_cierre(
+    "11an. los botones GUARDAR, IMPRIMIR y GUARDAR PDF de Equivalentes "
+    "oprimidos de verdad: GUARDAR deja los 20 equivalentes (los 3 de "
+    "suplemento con 1) y la distribución con sus 20 renglones; IMPRIMIR usa "
+    "la ruta estándar y GUARDAR PDF pide la de guardado, y los dos PDF "
+    "traen los tres subgrupos con su aporte (114 · 25 · 0.7 · 1.9; 0 kcal; "
+    "14 · 0 · 1.5 · 0) y su reparto del día",
+    ms_botones_eq["GUARDAR"]["boton"]
+    and ms_botones_eq["GUARDAR"]["guardar"] == []
+    and any(a[0] == "showinfo" and "guardada" in a[1][1]
+            for a in ms_botones_eq["GUARDAR"]["avisos"])
+    and len(ms_plan_botones["equivalentes"]) == 20
+    and [(e["grupo"], e["subgrupo"], e["equivalentes"])
+         for e in ms_plan_botones["equivalentes"][17:]]
+    == [("Suplemento", "Proteína 25 g", 1.0), ("Suplemento", "Creatina 5 g", 1.0),
+        ("Suplemento", "Omega 3 2 g", 1.0)]
+    and len(ms_plan_botones["dias"]["Lunes"]["valores"]) == 20
+    and ms_plan_botones["dias"]["Lunes"]["valores"][17:] == [["0", "0", "1", "0"]] * 3
+    and all(ms_botones_eq[t]["boton"] for t in ("IMPRIMIR", "GUARDAR PDF"))
+    and ms_botones_eq["IMPRIMIR"]["guardar"] == [False]
+    and ms_botones_eq["GUARDAR PDF"]["guardar"] == [False, True]
+    and ms_botones_eq["IMPRIMIR"]["abiertos"] == ms_botones_eq["GUARDAR PDF"]["abiertos"][:1]
+    and len(ms_botones_eq["GUARDAR PDF"]["abiertos"]) == 2
+    and all(any(a[0] == "showinfo" for a in ms_botones_eq[t]["avisos"])
+            for t in ("IMPRIMIR", "GUARDAR PDF"))
+    and all(all(f in ms_txt_eq[t] for f in ms_frag_eq_botones)
+            for t in ("IMPRIMIR", "GUARDAR PDF"))
+    and eq.cambios_pendientes() == [],
+    f"{ms_botones_eq} "
+    f"{[f for f in ms_frag_eq_botones if f not in ms_txt_eq['IMPRIMIR']]}")
+
+# 11ao) un menú guardado ANTES de los subgrupos de suplemento (renglones
+# sin subgrupo_idx): al cargarlo cada suplemento recibe el de su categoría,
+# no cuenta como cambio y la gráfica del PDF lo cuenta por su subgrupo
+# (el menú se guarda con el formato real: tiempos y días)
+ms_menu_sin_idx = {
+    "tiempos": list(mn.tiempos),
+    "dias": json.loads(json.dumps(mn.datos)),
+}
+for ms_info in ms_menu_sin_idx["dias"].values():
+    for ms_lista in ms_info["alimentos"].values():
+        for ms_r in ms_lista:
+            if menu_tab._es_suplemento(ms_r):
+                ms_r["subgrupo_idx"] = None
+assert any(menu_tab._es_suplemento(ms_r)
+           for ms_info in ms_menu_sin_idx["dias"].values()
+           for ms_lista in ms_info["alimentos"].values() for ms_r in ms_lista)
+database.guardar_menu(pid_b, json.dumps(ms_menu_sin_idx, ensure_ascii=False))
+mn.cargar(pid_b)
+app.update()
+ms_idx_cargados = sorted(
+    ms_r.get("subgrupo_idx")
+    for ms_info in mn.datos.values()
+    for ms_lista in ms_info["alimentos"].values() for ms_r in ms_lista
+    if menu_tab._es_suplemento(ms_r))
+ms_todos_mn = [ms_r for ms_info in mn.datos.values()
+               for ms_lista in ms_info["alimentos"].values()
+               for ms_r in ms_lista]
+chequear_cierre(
+    "11ao. al cargar un menú guardado antes de los subgrupos de suplemento, "
+    "cada uno recibe el subgrupo de su categoría (3 creatinas, 3 proteínas y "
+    "2 omega 3 → 18, 17 y 19), no cuenta como cambio y la gráfica de "
+    "equivalentes del PDF los cuenta por sus subgrupos (4 · 3 · 2 porciones)",
+    ms_idx_cargados == [17, 17, 17, 18, 18, 18, 19, 19]
+    and mn.cambios_pendientes() == []
+    and menus_print._grafica_equivalentes(ms_todos_mn, menu_tab.SUBGRUPOS_CORTO)
+    == ([1.0 if i in (2, 5) else 0.0 for i in range(17)] + [3.0, 4.0, 2.0],
+        list(menu_tab.SUBGRUPOS_CORTO) + ["Proteína 25 g", "Creatina 5 g",
+                                          "Omega 3 2 g"]),
+    f"{ms_idx_cargados} {mn.cambios_pendientes()} "
+    f"{menus_print._grafica_equivalentes(ms_todos_mn, menu_tab.SUBGRUPOS_CORTO)}")
+
+# se retira el plan de prueba de Beto y la pestaña queda sin cambios
+database.delete_equivalentes_paciente(pid_b)
+eq.limpiar()
 
 # Beto vuelve a su menú de antes (Café de olla + Huevos revueltos)
 eq.dist_datos = ms_dist_prev

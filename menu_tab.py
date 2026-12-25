@@ -2,12 +2,14 @@
 Pestaña Menús - Elaboración de menús por día de la semana y tiempo de comida.
 
 Toma la distribución de equivalentes por día y tiempo de la pestaña
-Equivalentes (17 subgrupos SMAE-5), permite crear platillos con nombre e
+Equivalentes (17 subgrupos SMAE-5 y los de suplemento: Proteína 25 g,
+Creatina 5 g y Omega 3 2 g), permite crear platillos con nombre e
 ingredientes (alimentos SMAE-5 con cantidad de equivalentes) y calcula
 energía + micronutrientes por tiempo de comida y por día. Los suplementos
-(grupo «Suplemento», sin equivalentes SMAE) se agregan al tiempo de comida
-sin entrar en la distribución ni en los platillos; sus nutrientes suman a
-los totales del tiempo y del día.
+(grupo «Suplemento») se agregan al tiempo de comida y no entran en los
+platillos; sus nutrientes suman a los totales del tiempo y del día y sus
+porciones cuentan contra los equivalentes que la distribución dé a su
+subgrupo (sin equivalentes distribuidos se agregan sin límite).
 """
 import io
 import json
@@ -22,6 +24,7 @@ import cambios
 import database
 import menus_print
 import voz
+from equivalentes_tab import EQUIVALENTES_SUPLEMENTO
 from impresion_utils import destino_reporte
 
 try:
@@ -149,9 +152,10 @@ SUBGRUPOS_CORTO = [
     "Grasas s/prot", "Grasas c/prot", "Azúcares s/g", "Azúcares c/g",
 ]
 
-# Suplementos (creatina, proteína whey…): sin equivalentes SMAE; no entran
-# en la distribución ni en los platillos. Se listan en el tiempo de comida
-# y sus nutrientes suman a los totales del tiempo y del día.
+# Suplementos (creatina, proteína whey…): no entran en los platillos. Se
+# listan en el tiempo de comida, sus nutrientes suman a los totales del
+# tiempo y del día y sus porciones cuentan contra los equivalentes que la
+# distribución (pestaña Equivalentes) dé a su subgrupo.
 GRUPO_SUPLEMENTO = "Suplemento"
 
 
@@ -160,10 +164,83 @@ def _es_suplemento(registro):
     return grupo.strip().lower() == GRUPO_SUPLEMENTO.lower()
 
 
+# El despliegue del suplemento se abre en tres listas porque la lista
+# completa es muy larga; cada alimento va a la suya por cómo empieza su
+# nombre («Proteína …», «Creatina …», «Omega 3 …»). Dentro de una lista,
+# arriba están las otras dos para saltar a ellas.
+SUPLEMENTOS_CORTO = ("Proteína", "Creatina", "Omega 3")
+OTROS_SUPLEMENTOS = "Otros"
+_FLECHA_LISTA = " ▸"
+_INICIO_SUPLEMENTO = {"Proteína": "proteina", "Creatina": "creatina",
+                      "Omega 3": "omega 3"}
+
+
+def _categoria_suplemento(nombre):
+    """La lista del despliegue a la que va un suplemento por su nombre."""
+    inicio = _texto_normal(nombre).strip()
+    for categoria, prefijo in _INICIO_SUPLEMENTO.items():
+        if inicio.startswith(prefijo):
+            return categoria
+    return OTROS_SUPLEMENTOS
+
+
+# Subgrupos con que los suplementos entran en la distribución de
+# Equivalentes (equivalentes_tab.EQUIVALENTES_SUPLEMENTO): el mismo orden
+# que SUPLEMENTOS_CORTO y, en la distribución, el índice va después de los
+# 17 del SMAE (índice alineado con EQUIVALENTES_DATA).
+SUBGRUPOS_SUPLEMENTO = [
+    subgrupo for _grupo, subgrupo, *_aporte in EQUIVALENTES_SUPLEMENTO
+]
+# (índice en la distribución, nombre corto) de todos los subgrupos con
+# equivalentes: los 17 del SMAE y después los de suplemento
+SUBGRUPOS_EQUIVALENTES = (
+    list(enumerate(SUBGRUPOS_CORTO))
+    + list(enumerate(SUBGRUPOS_SUPLEMENTO, start=len(SUBGRUPOS_CORTO)))
+)
+_NOMBRE_SUBGRUPO = dict(SUBGRUPOS_EQUIVALENTES)
+
+
+def _idx_suplemento(categoria):
+    """Índice en la distribución del subgrupo de una categoría de
+    suplemento (Proteína, Creatina u Omega 3); None si no tiene."""
+    if categoria not in SUPLEMENTOS_CORTO:
+        return None
+    return len(SUBGRUPOS_CORTO) + SUPLEMENTOS_CORTO.index(categoria)
+
+
+def _es_sg_suplemento(sg_idx):
+    """Si un índice de subgrupo es de los de suplemento."""
+    return isinstance(sg_idx, int) and sg_idx >= len(SUBGRUPOS_CORTO)
+
+
+def _sg_de(registro):
+    """Índice en la distribución del subgrupo de un renglón (None si no
+    tiene). Los suplementos guardados antes de sus subgrupos de
+    equivalentes no traen el índice: se saca de su categoría."""
+    registro = registro or {}
+    sg_idx = registro.get("subgrupo_idx")
+    if not isinstance(sg_idx, int) and _es_suplemento(registro):
+        sg_idx = _idx_suplemento(
+            _categoria_suplemento(registro.get("alimento")))
+    return sg_idx if isinstance(sg_idx, int) else None
+
+
+def _alimentos_de_subgrupo(sg_idx):
+    """Alimentos de un subgrupo por su índice en la distribución: los del
+    grupo SMAE o, en los de suplemento, los de su categoría."""
+    if not _es_sg_suplemento(sg_idx):
+        return database.get_smae_alimentos_por_grupo(SUBGRUPOS[sg_idx])
+    categoria = SUPLEMENTOS_CORTO[sg_idx - len(SUBGRUPOS_CORTO)]
+    return [a for a in database.get_smae_alimentos_por_grupo(GRUPO_SUPLEMENTO)
+            if _categoria_suplemento(a["alimento"]) == categoria]
+
+
 # Nombre corto en los conteos de los suplementos que lo traen (clave: el
 # nombre completo en minúsculas); los demás se cuentan con su nombre.
 ETIQUETAS_SUPLEMENTO = {
-    "creatina monohidratada (birdman)": "Creatina",
+    "creatina monohidratada (birdman)": "Creatina Birdman",
+    "creatina monohidratada (gnc pro performance)": "Creatina GNC",
+    "creatina monohidratada (muscletech)": "Creatina MuscleTech",
     "proteína whey gnc pro performance 100 % chocolate (no aislada, con lactosa)":
         "Whey chocolate (GNC)",
     "proteína whey gnc pro performance 100 % fresa (no aislada, con lactosa)":
@@ -190,6 +267,53 @@ ETIQUETAS_SUPLEMENTO = {
         "Triple Strength Mini (GNC)",
     "omega 3 triple strength fish oil flex gnc 60 cápsulas (2.14 g por 2 cápsulas)":
         "Triple Strength Flex (GNC)",
+    # proteínas aisladas que vende GNC México (_agregar_aisladas_gnc_bd.py)
+    "proteína aislada de suero isopure zero carb vainilla":
+        "Zero Carb vainilla (Isopure)",
+    "proteína aislada de suero isopure zero carb sin sabor":
+        "Zero Carb sin sabor (Isopure)",
+    "proteína aislada de suero isopure zero carb fresa":
+        "Zero Carb fresa (Isopure)",
+    "proteína aislada de suero isopure zero carb galletas y crema":
+        "Zero Carb galletas y crema (Isopure)",
+    "proteína aislada de suero isopure zero carb plátano con crema":
+        "Zero Carb plátano (Isopure)",
+    "proteína aislada de suero isopure low carb chocolate":
+        "Low Carb chocolate (Isopure)",
+    "proteína aislada de suero isopure low carb + prebióticos chocolate":
+        "Low Carb + prebióticos chocolate (Isopure)",
+    "proteína aislada de suero isopure low carb + prebióticos vainilla":
+        "Low Carb + prebióticos vainilla (Isopure)",
+    "proteína aislada de suero isopure infusions limonada":
+        "Infusions limonada (Isopure)",
+    "proteína aislada de suero isopure infusions moras":
+        "Infusions moras (Isopure)",
+    "proteína aislada de suero isopure clear con electrolitos moras":
+        "Clear moras (Isopure)",
+    "proteína aislada de suero isopure clear con electrolitos sin sabor":
+        "Clear sin sabor (Isopure)",
+    "proteína aislada e hidrolizada de suero dymatize iso 100 chocolate gourmet":
+        "ISO 100 chocolate gourmet",
+    "proteína aislada e hidrolizada de suero dymatize iso 100 vainilla gourmet":
+        "ISO 100 vainilla gourmet",
+    "proteína aislada e hidrolizada de suero dymatize iso 100 chocolate con crema de cacahuate":
+        "ISO 100 chocolate con cacahuate",
+    "proteína aislada e hidrolizada de suero dymatize iso 100 galletas y crema":
+        "ISO 100 galletas y crema",
+    "proteína aislada e hidrolizada de suero dymatize iso 100 birthday cake":
+        "ISO 100 birthday cake",
+    "proteína aislada e hidrolizada de suero dymatize iso 100 cocoa pebbles":
+        "ISO 100 cocoa pebbles",
+    "proteína aislada e hidrolizada de suero dymatize iso 100 fresa":
+        "ISO 100 fresa",
+    "proteína aislada e hidrolizada de suero dymatize iso 100 fruity pebbles":
+        "ISO 100 fruity pebbles",
+    "proteína aislada e hidrolizada de suero optimum nutrition gold standard 100 % isolate vainilla":
+        "GS 100 % Isolate vainilla (ON)",
+    "proteína aislada e hidrolizada de suero optimum nutrition platinum hydrowhey vainilla":
+        "Hydrowhey vainilla (ON)",
+    "proteína aislada de suero cbum itholate vainilla (raw nutrition)":
+        "CBUM Itholate vainilla",
 }
 
 
@@ -340,8 +464,10 @@ class MenusTab:
                 if (
                     nombre
                     and not self.platillos_partes.get((dia, idx))
+                    # los suplementos van con el tiempo, no con el platillo
                     and not any(
-                        isinstance(r.get("subgrupo_idx"), int) for r in lista
+                        isinstance(r.get("subgrupo_idx"), int)
+                        for r in lista if not _es_suplemento(r)
                     )
                 ):
                     del_catalogo = [
@@ -536,7 +662,11 @@ class MenusTab:
         )
         self.alimento_combo.pack(side=tk.LEFT, fill=tk.X, expand=True, padx=2)
         self.alimento_combo.bind("<KeyRelease>", self._filtrar_alimentos)
+        self.alimento_combo.bind(
+            "<<ComboboxSelected>>", self._al_elegido)
         self.alimento_var.trace_add("write", self._al_cambiar_alimento)
+        # lista abierta del despliegue del suplemento (None: las tres)
+        self._nivel_suplemento = None
 
         fila3 = ttk.Frame(ing_frame, style="Gym.TFrame")
         fila3.pack(fill="x", pady=2)
@@ -992,8 +1122,9 @@ class MenusTab:
                     self.platillos_partes[(dia, idx)] = nuevas
                     partes = nuevas
                     lista = self.datos[dia]["alimentos"].get(idx, [])
+                    # los suplementos van con el tiempo, no con el platillo
                     if not any(isinstance(r.get("subgrupo_idx"), int)
-                               for r in lista):
+                               for r in lista if not _es_suplemento(r)):
                         self._sincronizar_alimentos_de_partes(dia, idx)
         i = self._parte_activa_idx
         activa = partes[i] if i is not None and 0 <= i < len(partes) else None
@@ -1020,18 +1151,71 @@ class MenusTab:
             grupo = SUBGRUPOS[SUBGRUPOS_CORTO.index(nombre)]
         else:
             self._alimentos_subgrupo = []
+            self._nivel_suplemento = None
             self.alimento_combo["values"] = []
             self.alimento_var.set("")
             return
         alimentos = database.get_smae_alimentos_por_grupo(grupo)
         self._alimentos_subgrupo = alimentos
-        self.alimento_combo["values"] = [a["alimento"] for a in alimentos]
+        if nombre == GRUPO_SUPLEMENTO:
+            # el despliegue arranca en las listas (Proteína ▸, Creatina ▸, …)
+            self._nivel_suplemento = None
+            self.alimento_combo["values"] = self._despliegue_suplemento()
+        else:
+            self._nivel_suplemento = None
+            self.alimento_combo["values"] = [a["alimento"] for a in alimentos]
         self.alimento_var.set("")
         self._actualizar_restante()
+
+    def _despliegue_suplemento(self, texto=""):
+        """Filas del despliegue del suplemento: primero las listas
+        (Proteína, Creatina y Omega 3) y, dentro de una, las otras dos
+        listas y sus suplementos. Con texto escrito busca en todos."""
+        alimentos = getattr(self, "_alimentos_subgrupo", [])
+        if texto:
+            return [a["alimento"] for a in alimentos
+                    if texto in a["alimento"].lower()]
+        nivel = getattr(self, "_nivel_suplemento", None)
+        categorias = {_categoria_suplemento(a["alimento"]) for a in alimentos}
+        listas = [c for c in SUPLEMENTOS_CORTO + (OTROS_SUPLEMENTOS,)
+                  if c in categorias]
+        if nivel is None:
+            return [f"{c}{_FLECHA_LISTA}" for c in listas]
+        return ([f"{c}{_FLECHA_LISTA}" for c in listas if c != nivel]
+                + [a["alimento"] for a in alimentos
+                   if _categoria_suplemento(a["alimento"]) == nivel])
+
+    def _al_elegido(self, _event=None):
+        """Al elegir en el despliegue del suplemento: una lista abre sus
+        suplementos (y arriba las otras listas)."""
+        if self.subgrupo_var.get() != GRUPO_SUPLEMENTO:
+            return
+        elegido = self.alimento_var.get()
+        if not elegido.endswith(_FLECHA_LISTA):
+            return  # ya es un suplemento
+        lista = elegido[:-len(_FLECHA_LISTA)]
+        if lista == getattr(self, "_nivel_suplemento", None):
+            return
+        self._nivel_suplemento = lista
+        self.alimento_combo["values"] = self._despliegue_suplemento()
+        self.alimento_var.set("")
+        # reabrir el despliegue ya en la lista elegida
+        self.alimento_combo.after_idle(self._abrir_despliegue)
+
+    def _abrir_despliegue(self):
+        try:
+            self.alimento_combo.tk.call(
+                "ttk::combobox::Post", str(self.alimento_combo))
+        except tk.TclError:
+            pass  # no se pudo reabrir: se abre con la flecha
 
     def _filtrar_alimentos(self, _event=None):
         texto = self.alimento_var.get().lower()
         alimentos = getattr(self, "_alimentos_subgrupo", [])
+        if self.subgrupo_var.get() == GRUPO_SUPLEMENTO:
+            self.alimento_combo["values"] = self._despliegue_suplemento(
+                texto.strip())
+            return
         if not texto:
             self.alimento_combo["values"] = [a["alimento"] for a in alimentos]
         else:
@@ -1046,6 +1230,21 @@ class MenusTab:
         if self.subgrupo_var.get() == GRUPO_SUPLEMENTO:
             self._actualizar_restante()
 
+    def _presupuesto_suplemento(self, categoria):
+        """(presupuesto, usado) del subgrupo de una categoría de suplemento
+        en el tiempo actual; (0, 0) si la categoría no tiene subgrupo."""
+        sg_idx = _idx_suplemento(categoria)
+        if sg_idx is None:
+            return 0.0, 0.0
+        idx = self._tiempo_idx()
+        usado = self._usado(
+            self.datos[self.dia_actual]["alimentos"].get(idx, []), sg_idx)
+        return self._presupuesto(idx, sg_idx), usado
+
+    def _usado(self, lista, sg_idx):
+        """Equivalentes usados de un subgrupo en una lista de renglones."""
+        return sum(_eq_de(a) for a in lista if _sg_de(a) == sg_idx)
+
     def _actualizar_restante(self):
         if not hasattr(self, "rest_label"):
             return
@@ -1056,15 +1255,41 @@ class MenusTab:
                 (a for a in getattr(self, "_alimentos_subgrupo", [])
                  if a["alimento"] == objetivo), None
             )
-            porcion = "Sin equivalentes"
-            if alimento and alimento.get("cantidad_sugerida"):
+            nivel = getattr(self, "_nivel_suplemento", None)
+            if alimento is None:
+                porcion = ("Elige una lista: Proteína, Creatina u Omega 3"
+                           if nivel is None
+                           else f"Elige un suplemento de {nivel}")
+            elif alimento.get("cantidad_sugerida"):
                 porcion = (f"1 porción = {alimento['cantidad_sugerida']:g} "
                            f"{alimento.get('unidad') or ''}").strip()
                 if alimento.get("energia_kcal"):
                     porcion += f" · {alimento['energia_kcal']:g} kcal"
                 else:
                     porcion += " · no aporta energía"
-            self.rest_label.configure(text=porcion, fg=NEON)
+            else:
+                porcion = "Sin equivalentes"
+            color = NEON
+            # con equivalentes distribuidos para su subgrupo en este tiempo,
+            # lo que queda de ellos (como en los subgrupos del SMAE)
+            categoria = (
+                _categoria_suplemento(alimento["alimento"]) if alimento
+                else nivel
+            )
+            presupuesto, usado = self._presupuesto_suplemento(categoria)
+            if presupuesto > 0:
+                restante = presupuesto - usado
+                if restante > 1e-9:
+                    porcion += (
+                        f" · ({restante:.2f} disp de {presupuesto:.1f})")
+                elif restante > -1e-9:
+                    porcion += (f" · (0.00 disp de {presupuesto:.1f})")
+                    color = NARANJA
+                else:
+                    porcion += (
+                        f" · EXCEDE {-restante:.2f} de {presupuesto:.1f}")
+                    color = NARANJA
+            self.rest_label.configure(text=porcion, fg=color)
             return
         if nombre not in SUBGRUPOS_CORTO:
             self.rest_label.configure(text=self._resumen_faltantes())
@@ -1072,11 +1297,8 @@ class MenusTab:
         sg_idx = SUBGRUPOS_CORTO.index(nombre)
         idx = self._tiempo_idx()
         presupuesto = self._presupuesto(idx, sg_idx)
-        usado = sum(
-            a["eq_cantidad"] * 1.0
-            for a in self.datos[self.dia_actual]["alimentos"].get(idx, [])
-            if a["subgrupo_idx"] == sg_idx
-        )
+        usado = self._usado(
+            self.datos[self.dia_actual]["alimentos"].get(idx, []), sg_idx)
         restante = presupuesto - usado
         faltante = max(0.0, restante)
         exceso = max(0.0, -restante)
@@ -1098,23 +1320,29 @@ class MenusTab:
                 fg=NEON if faltante > 0 else NARANJA,
             )
 
+    def _por_subgrupo(self, idx, lista):
+        """[(índice, nombre corto, objetivo, usado)] de los subgrupos del
+        tiempo `idx` frente a la distribución de Equivalentes. Los de
+        suplemento sin equivalentes distribuidos no entran: sus porciones
+        se agregan sin límite."""
+        filas = []
+        for sg_idx, corto in SUBGRUPOS_EQUIVALENTES:
+            objetivo = self._presupuesto(idx, sg_idx)
+            if objetivo <= 0 and _es_sg_suplemento(sg_idx):
+                continue
+            filas.append((sg_idx, corto, objetivo,
+                          self._usado(lista or [], sg_idx)))
+        return filas
+
     def _resumen_faltantes(self):
         """Resumen de subgrupos con equivalentes faltantes o excedidos."""
         idx = self._tiempo_idx()
         lista = self.datos[self.dia_actual]["alimentos"].get(idx, [])
-        hay_objetivos = any(
-            self._presupuesto(idx, sg) > 0
-            for sg in range(len(SUBGRUPOS_CORTO))
-        )
+        filas = self._por_subgrupo(idx, lista)
+        hay_objetivos = any(objetivo > 0 for _sg, _corto, objetivo, _u in filas)
         faltan = []
         exceden = []
-        for sg_idx, corto in enumerate(SUBGRUPOS_CORTO):
-            objetivo = self._presupuesto(idx, sg_idx)
-            usado = sum(
-                a["eq_cantidad"] * 1.0
-                for a in lista
-                if a["subgrupo_idx"] == sg_idx
-            )
+        for sg_idx, corto, objetivo, usado in filas:
             if objetivo <= 0:
                 if usado > 0 and hay_objetivos:
                     exceden.append(f"{corto} (+{usado:.2f} no distrib.)")
@@ -1137,10 +1365,11 @@ class MenusTab:
             messagebox.showwarning("Menús", "Selecciona un paciente primero.")
             return
         nombre = self.subgrupo_var.get()
-        if nombre == GRUPO_SUPLEMENTO:
-            sg_idx = None
-        elif nombre in SUBGRUPOS_CORTO:
+        es_suplemento = nombre == GRUPO_SUPLEMENTO
+        if nombre in SUBGRUPOS_CORTO:
             sg_idx = SUBGRUPOS_CORTO.index(nombre)
+        elif es_suplemento:
+            sg_idx = None   # el de su categoría, hasta conocer el alimento
         else:
             messagebox.showwarning("Menús", "Selecciona un subgrupo.")
             return
@@ -1155,6 +1384,9 @@ class MenusTab:
         if alimento is None:
             messagebox.showwarning("Menús", "Alimento no encontrado en el grupo.")
             return
+        if es_suplemento:
+            # el subgrupo de su categoría (Proteína, Creatina u Omega 3)
+            sg_idx = _idx_suplemento(_categoria_suplemento(alimento["alimento"]))
         try:
             eq = float(self.eq_var.get().replace(",", "."))
         except ValueError:
@@ -1163,23 +1395,18 @@ class MenusTab:
             eq = 1.0
 
         idx = self._tiempo_idx()
-        if sg_idx is None:
-            # suplemento: no lleva distribución de equivalentes
-            presupuesto = restante = 0.0
-        else:
+        presupuesto = restante = 0.0
+        if sg_idx is not None:
             presupuesto = self._presupuesto(idx, sg_idx)
-            usado = sum(
-                a["eq_cantidad"] * 1.0
-                for a in self.datos[self.dia_actual]["alimentos"].get(idx, [])
-                if a["subgrupo_idx"] == sg_idx
-            )
-            restante = presupuesto - usado
+            restante = presupuesto - self._usado(
+                self.datos[self.dia_actual]["alimentos"].get(idx, []), sg_idx)
         if presupuesto > 0 and eq > restante + 1e-9:
             messagebox.showwarning(
                 "Menús",
-                f"El subgrupo {SUBGRUPOS_CORTO[sg_idx]} excede el presupuesto "
+                f"El subgrupo {_NOMBRE_SUBGRUPO[sg_idx]} excede el presupuesto "
                 f"del tiempo.\nObjetivo: {presupuesto:.2f} eq  |  "
-                f"Usado: {usado:.2f} eq  |  Disponible: {max(0.0, restante):.2f} eq.\n"
+                f"Usado: {presupuesto - restante:.2f} eq  |  "
+                f"Disponible: {max(0.0, restante):.2f} eq.\n"
                 f"Intenta con {max(0.0, restante):.2f} eq o menos.",
             )
             return
@@ -1195,7 +1422,7 @@ class MenusTab:
         registro["peso_neto_g"] = alimento.get("peso_neto_g") or 0
 
         parte = self._parte_activa()
-        if parte is not None and sg_idx is not None:
+        if parte is not None and not es_suplemento:
             parte["ingredientes"].append(dict(registro))
             self._sincronizar_alimentos_de_partes(self.dia_actual, idx)
             self._actualizar_menu_dia()
@@ -1251,11 +1478,9 @@ class MenusTab:
                     marco.configure(text="Platillo e ingredientes")
 
         def _valores(reg):
-            sg = reg.get("subgrupo_idx")
-            if isinstance(sg, int) and 0 <= sg < len(SUBGRUPOS_CORTO):
-                grupo = SUBGRUPOS_CORTO[sg]
-            else:
-                grupo = reg.get("grupo") or "—"
+            # el nombre corto de su subgrupo (los suplementos, el suyo)
+            grupo = (_NOMBRE_SUBGRUPO.get(_sg_de(reg))
+                     or reg.get("grupo") or "—")
             eq = reg["eq_cantidad"]
             return (
                 reg["alimento"],
@@ -1269,8 +1494,7 @@ class MenusTab:
 
         excesos = self._excesos_idx()
         for i, reg in enumerate(lista):
-            sg = reg.get("subgrupo_idx")
-            tags = ("exceso",) if sg in excesos else ()
+            tags = ("exceso",) if _sg_de(reg) in excesos else ()
             self.ing_tree.insert(
                 "", tk.END, iid=str(i), tags=tags, values=_valores(reg)
             )
@@ -1286,20 +1510,11 @@ class MenusTab:
         # Filas de referencia (blancas): grupos que faltan del presupuesto
         # del tiempo y cuántos equivalentes faltan.
         if parte is not None:
-            usados = {}
-            for reg in self.datos[self.dia_actual]["alimentos"].get(idx, []):
-                sg = reg.get("subgrupo_idx")
-                if isinstance(sg, int):
-                    try:
-                        usados[sg] = usados.get(sg, 0.0) + float(
-                            reg.get("eq_cantidad") or 0)
-                    except (TypeError, ValueError):
-                        pass
-            for sg, corto in enumerate(SUBGRUPOS_CORTO):
-                objetivo = self._presupuesto(idx, sg)
+            sueltos = self.datos[self.dia_actual]["alimentos"].get(idx, [])
+            for sg, corto, objetivo, usado in self._por_subgrupo(idx, sueltos):
                 if objetivo <= 0:
                     continue
-                falta = objetivo - usados.get(sg, 0.0)
+                falta = objetivo - usado
                 if falta > 0.01:
                     self.ing_tree.insert(
                         "", tk.END, iid=f"falta-{sg}",
@@ -1387,18 +1602,10 @@ class MenusTab:
         """Subgrupos excedidos (o sin presupuesto) en el tiempo actual."""
         idx = self._tiempo_idx()
         lista = self.datos[self.dia_actual]["alimentos"].get(idx, [])
-        hay_objetivos = any(
-            self._presupuesto(idx, sg) > 0
-            for sg in range(len(SUBGRUPOS_CORTO))
-        )
+        filas = self._por_subgrupo(idx, lista)
+        hay_objetivos = any(objetivo > 0 for _sg, _c, objetivo, _u in filas)
         excesos = set()
-        for sg_idx in range(len(SUBGRUPOS_CORTO)):
-            objetivo = self._presupuesto(idx, sg_idx)
-            usado = sum(
-                a["eq_cantidad"] * 1.0
-                for a in lista
-                if a["subgrupo_idx"] == sg_idx
-            )
+        for sg_idx, _corto, objetivo, usado in filas:
             if usado <= 0:
                 continue
             if objetivo <= 0:
@@ -1428,18 +1635,10 @@ class MenusTab:
         como exceso."""
         idx = self._tiempo_idx()
         lista = self.datos[self.dia_actual]["alimentos"].get(idx, [])
-        hay_objetivos = any(
-            self._presupuesto(idx, sg) > 0
-            for sg in range(len(SUBGRUPOS_CORTO))
-        )
+        filas = self._por_subgrupo(idx, lista)
+        hay_objetivos = any(objetivo > 0 for _sg, _c, objetivo, _u in filas)
         faltan, exceden = [], []
-        for sg_idx, corto in enumerate(SUBGRUPOS_CORTO):
-            objetivo = self._presupuesto(idx, sg_idx)
-            usado = sum(
-                a["eq_cantidad"] * 1.0
-                for a in lista
-                if a["subgrupo_idx"] == sg_idx
-            )
+        for sg_idx, corto, objetivo, usado in filas:
             if objetivo <= 0:
                 if usado > 0 and hay_objetivos:
                     exceden.append(
@@ -2664,6 +2863,7 @@ class MenusTab:
                             if isinstance(r.get("subgrupo_idx"), int)]
                 if ings:
                     self.datos[dia]["alimentos"][t_idx] = ings
+        self._clasificar_suplementos()
         self.nombre_menu_actual = m["nombre"]
         self._menu_actual_id = m["id_menu_guardado"]
         self._set_platillo_var_en(self.menu_smae_combo, m["nombre"])
@@ -2844,6 +3044,18 @@ class MenusTab:
         self._mg_constr.delete(*self._mg_constr.get_children())
         self._mg_titulo.configure(text="Selecciona un menú de la lista")
 
+    def _clasificar_suplementos(self):
+        """Los suplementos de un menú guardado antes de sus subgrupos de
+        equivalentes no traen subgrupo_idx: se les pone el de su categoría
+        (Proteína, Creatina u Omega 3), igual que los que se añaden hoy."""
+        for dia in DIAS_SEMANA:
+            for lista in self.datos[dia]["alimentos"].values():
+                for reg in lista or []:
+                    if (_es_suplemento(reg)
+                            and not isinstance(reg.get("subgrupo_idx"), int)):
+                        reg["subgrupo_idx"] = _idx_suplemento(
+                            _categoria_suplemento(reg.get("alimento")))
+
     # ------------------------------------------------------------------
     # Totales
     # ------------------------------------------------------------------
@@ -2876,15 +3088,19 @@ class MenusTab:
         for clave, lbl in self.cards_macro.items():
             lbl.configure(text=f"{tot_dia[clave]:.2f}")
 
-        # Equivalencias por grupo del día
+        # Equivalencias por grupo del día (los subgrupos de suplemento solo
+        # cuando el menú los trae)
         eqs = self._eq_dia()
         self.eq_tree.delete(*self.eq_tree.get_children())
-        for corto, valor in zip(SUBGRUPOS_CORTO, eqs):
+        for sg_idx, corto in SUBGRUPOS_EQUIVALENTES:
+            valor = eqs[sg_idx]
+            if _es_sg_suplemento(sg_idx) and valor <= 0:
+                continue
             self.eq_tree.insert(
                 "", tk.END, values=(corto, f"{valor:g}"),
                 tags=("con_eq",) if valor > 0 else (),
             )
-        # ...y las porciones de los suplementos (no son equivalentes SMAE)
+        # ...y las porciones de cada suplemento
         for etiqueta, eq in self._eq_suplementos_dia():
             self.eq_tree.insert(
                 "", tk.END, values=(etiqueta, f"{eq:g}"), tags=("con_eq",),
@@ -3020,18 +3236,8 @@ class MenusTab:
         alimentos = self.datos[self.dia_actual]["alimentos"]
         filas = 0
         for t_idx, tiempo in enumerate(tiempos):
-            por_sub = {}
-            for reg in alimentos.get(t_idx, []):
-                sg = reg.get("subgrupo_idx")
-                if isinstance(sg, int) and 0 <= sg < len(SUBGRUPOS_CORTO):
-                    try:
-                        eq = float(reg.get("eq_cantidad") or 0)
-                    except (TypeError, ValueError):
-                        eq = 0.0
-                    por_sub[sg] = por_sub.get(sg, 0.0) + eq
-            for sg, corto in enumerate(SUBGRUPOS_CORTO):
-                objetivo = self._presupuesto(t_idx, sg)
-                en_menu = por_sub.get(sg, 0.0)
+            for sg, corto, objetivo, en_menu in self._por_subgrupo(
+                    t_idx, alimentos.get(t_idx, [])):
                 if objetivo <= 0 and en_menu <= 0:
                     continue
                 dif = objetivo - en_menu
@@ -3045,8 +3251,8 @@ class MenusTab:
                 arbol.insert("", tk.END, tags=(tag,), values=(
                     tiempo, corto, f"{objetivo:g}", f"{en_menu:g}", estado))
                 filas += 1
-            # suplementos: no tienen distribución; se cuentan sus porciones
-            # y los gramos que suman (cada porción pesa lo de su ficha)
+            # suplementos: se cuentan sus porciones y los gramos que suman
+            # (cada porción pesa lo de su ficha)
             conteo = {}
             for reg in alimentos.get(t_idx, []) or []:
                 if not _es_suplemento(reg):
@@ -3071,17 +3277,17 @@ class MenusTab:
                                  "están vacíos", "", "", ""))
 
     def _eq_dia(self):
-        """Equivalentes acumulados por subgrupo en el día actual."""
-        eqs = [0.0] * len(SUBGRUPOS)
+        """Equivalentes acumulados por subgrupo en el día actual (los del
+        SMAE y los de suplemento)."""
+        eqs = [0.0] * len(SUBGRUPOS_EQUIVALENTES)
         for lista in self.datos[self.dia_actual]["alimentos"].values():
             for reg in lista:
                 try:
                     eq = float(reg.get("eq_cantidad") or 0)
                 except (TypeError, ValueError):
                     eq = 0.0
-                idx = reg.get("subgrupo_idx")
-                if not isinstance(idx, int):
-                    idx = None
+                idx = _sg_de(reg)
+                if idx is None:
                     nombre = (reg.get("grupo") or "").strip().lower()
                     for i, sg in enumerate(SUBGRUPOS):
                         if nombre == sg.lower():
@@ -3154,15 +3360,10 @@ class MenusTab:
             lista = alimentos.get(t_idx, [])
             faltan = []
             exceden = []
-            for sg_idx, corto in enumerate(SUBGRUPOS_CORTO):
-                objetivo = self._presupuesto(t_idx, sg_idx)
+            for sg_idx, corto, objetivo, usado in self._por_subgrupo(
+                    t_idx, lista):
                 if objetivo <= 0:
                     continue
-                usado = sum(
-                    a["eq_cantidad"] * 1.0
-                    for a in lista
-                    if a["subgrupo_idx"] == sg_idx
-                )
                 if usado + 1e-9 < objetivo:
                     faltan.append(f"{corto} ({objetivo - usado:.2f})")
                 elif usado - 1e-9 > objetivo:
@@ -3396,6 +3597,7 @@ class MenusTab:
             self.tiempo_var.set(tiempos[0])
         else:
             self.sincronizar_distribucion()
+        self._clasificar_suplementos()
         self._render_tiempo()
         self._actualizar_totales()
         self._foto = self._estado()
